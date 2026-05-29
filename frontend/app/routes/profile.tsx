@@ -744,7 +744,7 @@ function Settings({
 
 export function meta() {
   return [
-    { title: "Profile - AlgoUniversity" },
+    { title: "Profile | AlgoUniversity" },
     { name: "description", content: "Your learning profile and progress." },
   ];
 }

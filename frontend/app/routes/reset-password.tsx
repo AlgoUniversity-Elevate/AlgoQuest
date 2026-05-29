@@ -4,8 +4,8 @@ import { api } from "~/lib/api";
 
 export function meta() {
   return [
-    { title: "Reset Password - AlgoElevate" },
-    { name: "description", content: "Set a new password for your AlgoElevate account." },
+    { title: "Reset Password | AlgoUniversity" },
+    { name: "description", content: "Set a new password for your AlgoUniversity account." },
   ];
 }
 

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 export function meta() {
   return [
-    { title: "Privacy Policy - AlgoUniversity" },
+    { title: "Privacy Policy | AlgoUniversity" },
     { name: "description", content: "AlgoUniversity Privacy Policy" },
   ];
 }

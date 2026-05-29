@@ -16,7 +16,7 @@ import {
 
 export function meta() {
   return [
-    { title: "Dashboard - AlgoUniversity" },
+    { title: "Dashboard | AlgoUniversity" },
     { name: "description", content: "View your enrolled courses and track your progress." },
   ];
 }

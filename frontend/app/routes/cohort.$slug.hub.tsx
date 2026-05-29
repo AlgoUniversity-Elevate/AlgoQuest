@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 export function meta() {
-  return [{ title: "Course Hub — AlgoUniversity" }];
+  return [{ title: "Course Hub | AlgoUniversity" }];
 }
 
 function formatDate(iso: string): string {

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 export function meta() {
   return [
-    { title: "Sign Up - AlgoUniversity" },
+    { title: "Sign Up | AlgoUniversity" },
     { name: "description", content: "Create your AlgoUniversity account." },
   ];
 }

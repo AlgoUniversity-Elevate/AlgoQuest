@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router";
 import { useAuth } from "~/lib/auth";
 import { api, type CurriculumModule, type CurriculumLesson, type CurriculumMCQ, type CurriculumResponse, type CurriculumEmbed } from "~/lib/api";
+import type { Route } from "./+types/cohort.$slug.curriculum";
 import {
   Play,
   FileText,
@@ -22,8 +23,18 @@ import {
   X as XIcon,
 } from "lucide-react";
 
-export function meta() {
-  return [{ title: "Course — AlgoUniversity" }];
+export async function loader({ params }: Route.LoaderArgs) {
+  try {
+    const response = await api.getCohortBySlug(params.slug);
+    return { cohortName: response.cohort.name };
+  } catch {
+    return { cohortName: null };
+  }
+}
+
+export function meta({ data }: Route.MetaArgs) {
+  const name = data?.cohortName;
+  return [{ title: name ? `${name} | Curriculum | AlgoUniversity` : "Curriculum | AlgoUniversity" }];
 }
 
 

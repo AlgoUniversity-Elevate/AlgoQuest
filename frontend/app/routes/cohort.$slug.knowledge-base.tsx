@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 export function meta() {
-  return [{ title: "Knowledge Base — AlgoUniversity" }];
+  return [{ title: "Knowledge Base | AlgoUniversity" }];
 }
 
 function escHtml(s: string): string {

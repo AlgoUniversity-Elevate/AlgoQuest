@@ -103,7 +103,7 @@ const DEFAULT_TRANSFORMATIONS: Transformation[] = [
 export function meta({ data }: { data: { cohort: Cohort } | undefined }) {
   const cohort = data?.cohort;
   return [
-    { title: cohort ? `${cohort.name} - AlgoUniversity` : "Cohort - AlgoUniversity" },
+    { title: cohort ? `${cohort.name} | AlgoUniversity` : "Cohort | AlgoUniversity" },
     { name: "description", content: cohort?.description || "Join our cohort program" },
   ];
 }
