@@ -16,4 +16,5 @@ export default [
   route("reset-password", "routes/reset-password.tsx"),
   // Legal pages
   route("privacy", "routes/privacy.tsx"),
+  route("faq", "routes/faq.tsx"),
 ] satisfies RouteConfig;

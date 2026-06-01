@@ -83,9 +83,9 @@ export function Footer({ variant = "default", contact }: FooterProps) {
                 </a>
               </li>
               <li>
-                <a href="/#faq" className="text-gray-400 hover:text-primary transition-colors text-sm">
+                <Link to="/faq" className="text-gray-400 hover:text-primary transition-colors text-sm">
                   FAQ
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

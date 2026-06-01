@@ -117,13 +117,13 @@ class BonusSerializer(serializers.ModelSerializer):
 class FAQSerializer(serializers.ModelSerializer):
     class Meta:
         model = FAQ
-        fields = ['id', 'question', 'answer']
+        fields = ['id', 'question', 'answer', 'category']
 
     def to_representation(self, instance):
-        """Transform to frontend expected format."""
         return {
             'question': instance.question,
             'answer': instance.answer,
+            'category': instance.category,
         }
 
 

@@ -227,8 +227,20 @@ class Bonus(models.Model):
 
 class FAQ(models.Model):
     """Frequently asked questions."""
+
+    class Category(models.TextChoices):
+        PROGRAM = 'Program', 'Program'
+        PAYMENTS = 'Payments', 'Payments'
+        SUPPORT = 'Support', 'Support'
+        CAREER = 'Career', 'Career'
+
     question = models.TextField()
     answer = models.TextField()
+    category = models.CharField(
+        max_length=20,
+        choices=Category.choices,
+        default=Category.PROGRAM,
+    )
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 
