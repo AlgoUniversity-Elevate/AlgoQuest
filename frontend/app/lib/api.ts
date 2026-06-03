@@ -569,6 +569,14 @@ export const api = {
     );
   },
 
+  async getCalendarEvents(cohortSlug: string): Promise<CalendarEventsResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<CalendarEventsResponse>(`/api/curriculum/${cohortSlug}/calendar`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   async getKnowledgeBase(cohortSlug: string): Promise<KnowledgeBaseResponse> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
@@ -649,6 +657,19 @@ export interface CurriculumResponse {
   modules: CurriculumModule[];
 }
 
+
+// Calendar types
+export interface CalendarEvent {
+  id: number;
+  date: string; // YYYY-MM-DD
+  event_type: "video" | "notes" | "quiz";
+  title: string;
+  lesson_id: number;
+}
+
+export interface CalendarEventsResponse {
+  events: CalendarEvent[];
+}
 
 // Knowledge Base types
 export interface KnowledgeBaseArticle {

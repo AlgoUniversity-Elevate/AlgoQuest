@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from cohorts.models import Cohort
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
-from .models import Module, Lesson
+from .models import Module, Lesson, ContentEvent
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer
 
 
@@ -100,6 +100,44 @@ def lesson_detail(request, cohort_slug, lesson_id):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
     return Response({'lesson': LessonSerializer(lesson, context={'request': request}).data})
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def calendar_events(request, cohort_slug):
+    try:
+        cohort = Cohort.objects.get(slug=cohort_slug, is_active=True)
+    except Cohort.DoesNotExist:
+        return Response({'error': 'Cohort not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if not _is_enrolled(request.user, cohort):
+        return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
+
+    batch = _user_batch(request.user, cohort)
+
+    from django.db.models import Q as _Q
+    qs_filter = _Q(cohort=cohort, batch__isnull=True)
+    if batch is not None:
+        qs_filter |= _Q(cohort=cohort, batch=batch)
+
+    events = (
+        ContentEvent.objects
+        .filter(qs_filter)
+        .select_related('lesson')
+        .order_by('-date', '-created_at')
+    )
+
+    data = [
+        {
+            'id': e.id,
+            'date': e.date.isoformat(),
+            'event_type': e.event_type,
+            'title': e.title,
+            'lesson_id': e.lesson_id,
+        }
+        for e in events
+    ]
+    return Response({'events': data})
 
 
 @api_view(['GET'])
