@@ -409,7 +409,7 @@ function LessonContent({ lesson }: { lesson: CurriculumLesson }) {
 
   const showVideo = !!lesson.video;
   const showNotes = !!(lesson.notes && lesson.notes.length > 0);
-  const showMCQ = !!(lesson.mcqs && lesson.mcqs.length > 0);
+  // const showMCQ = !!(lesson.mcqs && lesson.mcqs.length > 0);
   const showEmbeds = !!(lesson.embeds && lesson.embeds.length > 0);
 
   return (
@@ -464,15 +464,15 @@ function LessonContent({ lesson }: { lesson: CurriculumLesson }) {
         <EmbedViewer embeds={lesson.embeds} />
       )}
 
-      {showMCQ && lesson.mcqs && (
+      {/* {MCQ && lesson.mcqs && (
         <div>
           <h2 className="text-base font-semibold text-foreground mb-4 flex items-center gap-2">
             <HelpCircle className="w-4 h-4" /> Practice Questions
-          </h2>
+        show  </h2>
           <MCQQuiz mcqs={lesson.mcqs} />
           
         </div>
-      )}
+      )} */}
     </div>
   );
 }
