@@ -470,6 +470,7 @@ function LessonContent({ lesson }: { lesson: CurriculumLesson }) {
             <HelpCircle className="w-4 h-4" /> Practice Questions
           </h2>
           <MCQQuiz mcqs={lesson.mcqs} />
+          
         </div>
       )}
     </div>

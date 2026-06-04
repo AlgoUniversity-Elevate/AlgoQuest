@@ -206,6 +206,44 @@ export default function CohortHub() {
           )}
         </section>
 
+                {/* ── Assignments ── */}
+        <section>
+          {isEnrolled ? (
+            <Link
+              to={`/cohort/${slug}/assignments`}
+              className="group block rounded-2xl border border-border bg-surface-1 px-6 py-5 hover:border-primary/40 hover:bg-surface-2 transition-all w-full"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
+                  <PlayCircle className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground text-sm">Assignments</p>
+                  <p className="text-xs text-muted mt-0.5">MCQ Assignments</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary group-hover:gap-3 transition-all">
+                Go to Assignments <ArrowRight className="w-4 h-4" />
+              </span>
+            </Link>
+          ) : (
+            <div className="block rounded-2xl border border-border bg-surface-1 px-6 py-5 opacity-60 w-full">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <PlayCircle className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground text-sm">Assignments</p>
+                  <p className="text-xs text-muted mt-0.5">MCQ Assignments</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                <Lock className="w-3.5 h-3.5" /> Enroll to unlock
+              </span>
+            </div>
+          )}
+        </section>
+
         {/* ── Knowledge Base ── */}
         {cohort.hasKnowledgeBase && (
           <section>
