@@ -1,0 +1,34 @@
+From 427967539927a8317acfa4acda46ccbce5bd9d8c Mon Sep 17 00:00:00 2001
+From: Anjali Sahu <anjalisahu0122@gmail.com>
+Date: Mon, 1 Jun 2026 10:55:25 +0530
+Subject: [PATCH] fix: make footer copyright year dynamic
+
+---
+ frontend/app/components/layout/Footer.tsx | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/frontend/app/components/layout/Footer.tsx b/frontend/app/components/layout/Footer.tsx
+index 5e81eac..dd053b0 100644
+--- a/frontend/app/components/layout/Footer.tsx
++++ b/frontend/app/components/layout/Footer.tsx
+@@ -44,7 +44,7 @@ export function Footer({ variant = "default", contact }: FooterProps) {
+               </a>
+             </div>
+             <p className="text-gray-500 text-sm">
+-              © 2025 AlgoUniversity. All rights reserved.
++              © {new Date().getFullYear()} AlgoUniversity. All rights reserved.
+             </p>
+           </div>
+         </div>
+@@ -145,7 +145,7 @@ export function Footer({ variant = "default", contact }: FooterProps) {
+               {tagline}
+             </p>
+             <p className="text-gray-500 text-sm">
+-              © 2025 AlgoUniversity. All rights reserved.
++              © {new Date().getFullYear()} AlgoUniversity. All rights reserved.
+             </p>
+           </div>
+         </div>
+-- 
+2.54.0.windows.1
+

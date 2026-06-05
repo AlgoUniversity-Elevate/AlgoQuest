@@ -7,6 +7,7 @@ import {
   type Enrollment,
   type KnowledgeBase,
   type KnowledgeBaseArticle,
+  type CalendarEvent,
 } from "~/lib/api";
 import {
   ArrowRight,
@@ -17,6 +18,7 @@ import {
   FileText,
   PlayCircle,
 } from "lucide-react";
+import { CourseCalendar } from "~/components/CourseCalendar";
 
 export function meta() {
   return [{ title: "Course Hub — AlgoUniversity" }];
@@ -39,6 +41,7 @@ export default function CohortHub() {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [kb, setKb] = useState<KnowledgeBase | null>(null);
   const [kbLoading, setKbLoading] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,13 +69,20 @@ export default function CohortHub() {
         );
         setIsEnrolled(enrolled);
 
-        if (enrolled && cohortRes.cohort.hasKnowledgeBase) {
-          setKbLoading(true);
+        if (enrolled) {
           api
-            .getKnowledgeBase(slug)
-            .then((res) => setKb(res.knowledgeBase))
-            .catch(() => setKb(null))
-            .finally(() => setKbLoading(false));
+            .getCalendarEvents(slug)
+            .then((res) => setCalendarEvents(res.events))
+            .catch(() => setCalendarEvents([]));
+
+          if (cohortRes.cohort.hasKnowledgeBase) {
+            setKbLoading(true);
+            api
+              .getKnowledgeBase(slug)
+              .then((res) => setKb(res.knowledgeBase))
+              .catch(() => setKb(null))
+              .finally(() => setKbLoading(false));
+          }
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load cohort");
@@ -237,12 +247,33 @@ export default function CohortHub() {
                   <p className="text-xs text-muted mt-0.5">MCQ Assignments</p>
                 </div>
               </div>
+        {/* ── Calendar ── */}
+        {isEnrolled ? (
+          <section>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">
+                Schedule
+              </h2>
+            </div>
+            <CourseCalendar events={calendarEvents} cohortSlug={slug!} />
+          </section>
+        ) : (
+          <section>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs font-semibold text-muted uppercase tracking-widest">
+                Schedule
+              </h2>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface-1 px-6 py-5 opacity-60 w-full">
+              <p className="text-sm text-muted mb-3">Track when new classes, notes and quizzes drop.</p>
               <span className="inline-flex items-center gap-1.5 text-xs text-muted">
                 <Lock className="w-3.5 h-3.5" /> Enroll to unlock
               </span>
             </div>
           )}
         </section>
+          </section>
+        )}
 
         {/* ── Knowledge Base ── */}
         {cohort.hasKnowledgeBase && (

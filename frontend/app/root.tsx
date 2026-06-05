@@ -1,6 +1,7 @@
 import {
   isRouteErrorResponse,
   Links,
+  Link,
   Meta,
   Outlet,
   Scripts,
@@ -85,11 +86,25 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1 className="text-4xl font-bold text-primary">{message}</h1>
-      <p className="text-muted mt-4">{details}</p>
+    <main className="min-h-screen bg-background flex flex-col items-center justify-center p-4 text-center">
+      <h1 className="text-6xl font-bold text-primary mb-4">{message}</h1>
+      <p className="text-muted text-lg mb-8 max-w-md">{details}</p>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Link
+          to="/"
+          className="px-6 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
+        >
+          Go to Home
+        </Link>
+        <Link
+          to="/signin"
+          className="px-6 py-3 rounded-xl border border-border text-foreground font-semibold hover:bg-surface-2 transition-colors"
+        >
+          Sign In
+        </Link>
+      </div>
       {stack && (
-        <pre className="w-full p-4 overflow-x-auto bg-surface-1 rounded-lg mt-4">
+        <pre className="w-full max-w-2xl p-4 overflow-x-auto bg-surface-1 rounded-lg mt-8 text-left">
           <code className="text-sm">{stack}</code>
         </pre>
       )}

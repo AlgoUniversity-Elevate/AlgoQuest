@@ -205,11 +205,11 @@ class BonusAdmin(ImportExportModelAdmin):
 @admin.register(FAQ)
 class FAQAdmin(ImportExportModelAdmin):
     resource_class = FAQResource
-    list_display = ['question_preview', 'display_order', 'is_active']
-    list_filter = ['is_active']
-    list_editable = ['display_order', 'is_active']
+    list_display = ['question_preview', 'category', 'display_order', 'is_active']
+    list_filter = ['is_active', 'category']
+    list_editable = ['category', 'display_order', 'is_active']
     search_fields = ['question', 'answer']
-    ordering = ['display_order']
+    ordering = ['category', 'display_order']
 
     def question_preview(self, obj):
         return obj.question[:60] + '...' if len(obj.question) > 60 else obj.question
