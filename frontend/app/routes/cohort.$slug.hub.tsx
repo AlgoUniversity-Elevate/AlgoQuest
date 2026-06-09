@@ -229,7 +229,7 @@ export default function CohortHub() {
                 </div>
                 <div>
                   <p className="font-semibold text-foreground text-sm">Assignments</p>
-                  <p className="text-xs text-muted mt-0.5">MCQ Assignments</p>
+                  <p className="text-xs text-muted mt-0.5">Submit Assignments</p>
                 </div>
               </div>
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary group-hover:gap-3 transition-all">
@@ -244,7 +244,7 @@ export default function CohortHub() {
                 </div>
                 <div>
                   <p className="font-semibold text-foreground text-sm">Assignments</p>
-                  <p className="text-xs text-muted mt-0.5">MCQ Assignments</p>
+                  <p className="text-xs text-muted mt-0.5">Submit Assignments</p>
                 </div>
               </div>
         {/* ── Calendar ── */}
