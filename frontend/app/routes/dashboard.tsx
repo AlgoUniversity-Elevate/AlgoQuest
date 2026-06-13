@@ -6,6 +6,7 @@ import { Container, Section, Button, Card, CardContent, Badge } from "~/componen
 import { DashboardSkeleton, CourseCardsSkeleton } from "~/components/DashboardSkeleton";
 import { useAuth } from "~/lib/auth";
 import { api, type Enrollment, type Cohort, type BatchEnrollment } from "~/lib/api";
+import { StickyHeader } from "~/components/vsl";
 import {
   BookOpen,
   Clock,
@@ -82,19 +83,11 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="bg-surface-1 border-b border-border">
-        <Container>
-          <div className="py-6">
-            <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
-            </Link>
-          </div>
-        </Container>
-      </div>
+       {/* Sticky Header — same as landing page, includes UserMenu */}
+      <StickyHeader alwaysVisible urgencyText="" />
 
       {/* Dashboard Content */}
-      <Section padding="lg">
+      <Section padding="lg" className="pt-16">
         <Container>
           {/* Welcome Section */}
           <div className="mb-8">

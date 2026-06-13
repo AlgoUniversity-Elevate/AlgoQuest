@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
       2. `manage.py migrate` and `makemigrations` stay clean
     """
     dependencies = [
-        ('progress', '0002_add_checklist_fields'),
+        ('progress', '0001_initial'),
     ]
     operations = [
         migrations.SeparateDatabaseAndState(

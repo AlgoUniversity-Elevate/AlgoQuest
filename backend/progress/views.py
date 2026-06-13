@@ -266,20 +266,12 @@ def submit_mcq(request, lesson_id):
     )
 
     return Response({
-<<<<<<< HEAD
         'lessonId':       lesson_id,
         'checklist':      checklist,
         'completedCount': completed_count,
         'totalCount':     total_count,
         'lessonComplete': lesson_complete,
     })
-=======
-        'id': attempt.id,
-        'score': attempt.score,
-        'total': attempt.total,
-        'attemptedAt': attempt.attempted_at.isoformat(),
-    }, status=status.HTTP_201_CREATED)
->>>>>>> d3f7d7a (remove patch files modify migration and integrate weekly and monthly unlock)
 
 
 @api_view(['GET', 'PATCH'])

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { User, LogOut, ChevronDown, LayoutDashboard, Settings, Layers } from "lucide-react";
 import { useAuth } from "~/lib/auth";
@@ -9,6 +9,7 @@ import { cn } from "~/lib/utils";
 
 export function UserMenu() {
   const { user, logout, isLoading } = useAuth();
+  const { pathname } = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -84,14 +85,16 @@ export function UserMenu() {
 
             {/* Menu Items */}
             <div className="py-1">
-              <Link
-                to="/dashboard"
-                onClick={() => setIsOpen(false)}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-              >
-                <LayoutDashboard className="w-4 h-4 text-muted" />
-                Dashboard
-              </Link>
+              {pathname !== "/dashboard" && (
+                <Link
+                  to="/dashboard"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-muted" />
+                  Dashboard
+                </Link>
+              )}
               <Link
                 to="/showcase"
                 onClick={() => setIsOpen(false)}
