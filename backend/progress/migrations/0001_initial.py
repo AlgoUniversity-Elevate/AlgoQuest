@@ -63,6 +63,8 @@ class Migration(migrations.Migration):
                 ("longest_streak", models.IntegerField(default=0)),
                 ("last_active_date", models.DateField(blank=True, null=True)),
                 ("total_active_days", models.IntegerField(default=0)),
+                ("week_unlocked_at", models.DateTimeField(blank=True, null=True)),
+                ("month_unlocked_at", models.DateTimeField(blank=True, null=True)),
                 (
                     "user",
                     models.OneToOneField(

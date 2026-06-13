@@ -50,6 +50,10 @@ class UserStreak(models.Model):
     last_active_date = models.DateField(null=True, blank=True)
     total_active_days = models.IntegerField(default=0)
 
+    # Timestamps for streak-based badge unlockedAt
+    week_unlocked_at = models.DateTimeField(null=True, blank=True)
+    month_unlocked_at = models.DateTimeField(null=True, blank=True)
+
     def __str__(self):
         return f"{self.user.email} — streak: {self.current_streak}"
 

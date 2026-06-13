@@ -522,18 +522,32 @@ export const api = {
   },
 
   async submitMCQ(
+    _cohortSlug: string,
     lessonId: number,
-    answers: Record<number, number>
-  ): Promise<{ score: number; total: number; results: { id: number; correct: boolean; correctAnswer: number; explanation: string }[] }> {
+    _mcqId: number,
+    selectedAnswer: number,
+    correctAnswer: number,
+    totalQuestions: number,
+
+  ): Promise<{ correct: boolean; correctAnswer: number; explanation: string }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    const stringifiedAnswers: Record<string, number> = {};
-    Object.entries(answers).forEach(([k, v]) => { stringifiedAnswers[k] = v; });
-    return apiFetch(`/api/progress/lesson/${lessonId}/mcq/submit`, {
+
+    const correct = selectedAnswer === correctAnswer;
+    const score = correct ? 1 : 0;
+    // Record the attempt so quiz_master badge can be tracked
+    await apiFetch(`/api/progress/lesson/${lessonId}/mcq`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ answers: stringifiedAnswers }),
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ score, total: 1 }),
+    }).catch(() => {
+      // Non-blocking — badge tracking failure shouldn't break the MCQ UX
     });
+    return {
+      correct,
+      correctAnswer,
+      explanation: "",
+    };
   },
 
   async fetchProfile(): Promise<ProfileData> {

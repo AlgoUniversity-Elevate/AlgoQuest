@@ -602,7 +602,6 @@ function Overview({
   const [range, setRange] = useState<"3m" | "6m" | "1y">("3m");
   const { user, stats, enrollments, activityHeatmap, recentActivity, badges } = profile;
   const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [range, setRange] = useState<"3m" | "6m" | "1y">("1y");
 
   const joinDate = new Date(user.dateJoined).toLocaleDateString("en-US", {
     month: "long",

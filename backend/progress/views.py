@@ -59,6 +59,13 @@ def mark_lesson_complete(request, lesson_id):
     cohort = lesson.module.cohort
     if not Enrollment.objects.filter(user=request.user, cohort=cohort, status='active').exists():
         return Response({'error': 'Not enrolled in this course'}, status=status.HTTP_403_FORBIDDEN)
+    
+    completed = request.data.get('completed')
+    if not isinstance(completed, bool):
+        return Response(
+            {'error': 'completed must be boolean'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
     # 4. Get or create progress record
     progress, _ = LessonProgress.objects.get_or_create(
@@ -68,6 +75,7 @@ def mark_lesson_complete(request, lesson_id):
     )
 
     today = timezone.now().date()
+    was_completed = progress.completed
 
     # 5. Update completion state
     progress.completed = completed
@@ -207,13 +215,71 @@ def lesson_checklist(request, lesson_id):
     total_count     = len(applicable)
     lesson_complete = (total_count > 0 and completed_count == total_count)
 
+    # Update streak — only once per calendar day
+    streak, _ = UserStreak.objects.get_or_create(user=request.user)
+    current_streak = streak.current_streak
+    if completed and streak.last_active_date != today:
+        if streak.last_active_date == today - timedelta(days=1):
+            streak.current_streak += 1
+        else:
+            streak.current_streak = 1
+        streak.longest_streak = max(streak.longest_streak, streak.current_streak)
+        streak.last_active_date = today
+        streak.total_active_days += 1
+        # Record streak milestone timestamps for week_warrior / month_champion badge unlockedAt
+        if streak.current_streak >= 7 and not getattr(streak, 'week_unlocked_at', None):
+            streak.week_unlocked_at = timezone.now()
+        if streak.current_streak >= 30 and not getattr(streak, 'month_unlocked_at', None):
+            streak.month_unlocked_at = timezone.now()
+        streak.save()
+        current_streak = streak.current_streak
+    return Response({'completed': progress.completed, 'streakDay': current_streak})
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def submit_mcq(request, lesson_id):
+    """Record an MCQ attempt — used to unlock the quiz_master badge."""
+    try:
+        lesson = Lesson.objects.select_related('module__cohort').get(
+            id=lesson_id, is_published=True
+        )
+    except Lesson.DoesNotExist:
+        return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
+    cohort = lesson.module.cohort
+    if not Enrollment.objects.filter(user=request.user, cohort=cohort, status='active').exists():
+        return Response({'error': 'Not enrolled in this course'}, status=status.HTTP_403_FORBIDDEN)
+    score = request.data.get('score')
+    total = request.data.get('total')
+    if score is None or total is None:
+        return Response({'error': 'score and total are required'}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        score = int(score)
+        total = int(total)
+    except (TypeError, ValueError):
+        return Response({'error': 'score and total must be integers'}, status=status.HTTP_400_BAD_REQUEST)
+    if total <= 0:
+        return Response({'error': 'total must be > 0'}, status=status.HTTP_400_BAD_REQUEST)
+    attempt = MCQAttempt.objects.create(
+        user=request.user,
+        lesson=lesson,
+        score=score,
+        total=total,
+    )
+
     return Response({
+<<<<<<< HEAD
         'lessonId':       lesson_id,
         'checklist':      checklist,
         'completedCount': completed_count,
         'totalCount':     total_count,
         'lessonComplete': lesson_complete,
     })
+=======
+        'id': attempt.id,
+        'score': attempt.score,
+        'total': attempt.total,
+        'attemptedAt': attempt.attempted_at.isoformat(),
+    }, status=status.HTTP_201_CREATED)
+>>>>>>> d3f7d7a (remove patch files modify migration and integrate weekly and monthly unlock)
 
 
 @api_view(['GET', 'PATCH'])
@@ -342,7 +408,7 @@ def _get_profile(request):
         for lp in recent_progress
     ]
 
-    # First ever completion for "First Step" badge
+    # Badge conditions
     first_lp = next(
         (
             lp for lp in sorted(
@@ -357,6 +423,8 @@ def _get_profile(request):
     course_complete = any(ed['progressPercent'] >= 100 for ed in enrollment_data)
     quiz_master = len(mcq_attempts) >= 10 and mcq_accuracy >= 90.0
 
+    # Early Bird: enrolled on or before (batch start date + 7 days), directional
+
     early_bird = False
     early_bird_at = None
     for enrollment in enrollments:
@@ -364,11 +432,16 @@ def _get_profile(request):
             user=user, batch__cohort=enrollment.cohort
         ).select_related('batch').first()
         if batch_e and batch_e.batch.start_date:
-            delta = abs((enrollment.enrolled_at.date() - batch_e.batch.start_date).days)
-            if delta <= 7:
+            enrolled_date = enrollment.enrolled_at.date()
+            deadline = batch_e.batch.start_date + timedelta(days=7)
+            if enrolled_date <= deadline:
                 early_bird = True
                 early_bird_at = enrollment.enrolled_at.isoformat()
                 break
+    
+    # Streak milestone timestamps (new fields — graceful fallback if migration not yet run)
+    week_unlocked_at = getattr(streak, 'week_unlocked_at', None)
+    month_unlocked_at = getattr(streak, 'month_unlocked_at', None)
 
     badges = [
         {
@@ -385,7 +458,7 @@ def _get_profile(request):
             'description': 'Maintained a 7-day learning streak',
             'icon': '🔥',
             'unlocked': streak.longest_streak >= 7,
-            'unlockedAt': None,
+            'unlockedAt': week_unlocked_at.isoformat() if week_unlocked_at else None,
         },
         {
             'id': 'month_champion',
@@ -393,7 +466,7 @@ def _get_profile(request):
             'description': 'Maintained a 30-day learning streak',
             'icon': '🏆',
             'unlocked': streak.longest_streak >= 30,
-            'unlockedAt': None,
+            'unlockedAt': month_unlocked_at.isoformat() if month_unlocked_at else None,
         },
         {
             'id': 'quiz_master',
