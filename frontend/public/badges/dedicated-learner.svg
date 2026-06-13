@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="hex-grad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#99f6e4"/>
+      <stop offset="22%" stop-color="#0d9488"/>
+      <stop offset="52%" stop-color="#14b8a6"/>
+      <stop offset="78%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#5eead4"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.40"/>
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="60%" stop-color="#000000" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+    </linearGradient>
+    <radialGradient id="body-bg" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#0a1e1c"/>
+      <stop offset="100%" stop-color="#051210"/>
+    </radialGradient>
+    <radialGradient id="accent-glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stripe-g" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="50%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="silver-g" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="50%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="star-g" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#99f6e4"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <filter id="glow-fx">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+    <filter id="icon-fx">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+  </defs>
+
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="none" stroke="#14b8a6" stroke-width="3" stroke-opacity="0.28" filter="url(#glow-fx)"/>
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#hex-grad)"/>
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#bevel)" opacity="0.7"/>
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#body-bg)"/>
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#accent-glow)"/>
+
+  <!-- Military rank insignia icon — scaled to 82% so bars fit inside the narrower top of the hex -->
+  <g transform="translate(100,97) scale(0.82)" filter="url(#icon-fx)">
+    <!-- Silver top bar -->
+    <rect x="-40" y="-52" width="80" height="12" rx="2" fill="url(#silver-g)"/>
+    <rect x="-40" y="-52" width="80" height="2.5" rx="1" fill="#ffffff" opacity="0.22"/>
+    <!-- Teal second bar -->
+    <rect x="-34" y="-32" width="68" height="11" rx="2" fill="url(#stripe-g)"/>
+    <rect x="-34" y="-32" width="68" height="2.5" rx="1" fill="#99f6e4" opacity="0.28"/>
+    <!-- 5-pointed star -->
+    <polygon points="0,-12 4.4,-3.8 14,-3.8 7,2.5 9.5,12 0,6.5 -9.5,12 -7,2.5 -14,-3.8 -4.4,-3.8"
+      fill="url(#star-g)"/>
+    <polygon points="0,-12 3,-5 9,-5 4,0 6,7 0,3 -6,7 -4,0 -9,-5 -3,-5"
+      fill="#ccfbf1" opacity="0.22"/>
+    <!-- Chevron 1 -->
+    <polyline points="-40,22 0,40 40,22" fill="none" stroke="url(#stripe-g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="-40,22 0,40 40,22" fill="none" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.28"/>
+    <!-- Chevron 2 -->
+    <polyline points="-30,42 0,58 30,42" fill="none" stroke="url(#stripe-g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.70"/>
+    <polyline points="-30,42 0,58 30,42" fill="none" stroke="#99f6e4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+  </g>
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="hex-grad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="25%" stop-color="#94a3b8"/>
+      <stop offset="55%" stop-color="#cbd5e1"/>
+      <stop offset="80%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.40"/>
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="60%" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.42"/>
+    </linearGradient>
+    <radialGradient id="body-bg" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#1e2a3a"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <radialGradient id="accent-glow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyan-gem" cx="38%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#cffafe"/>
+      <stop offset="45%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </radialGradient>
+    <filter id="glow-fx">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+    <filter id="icon-fx">
+      <feGaussianBlur stdDeviation="2" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Outer hex glow -->
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="none" stroke="#94a3b8" stroke-width="3" stroke-opacity="0.25" filter="url(#glow-fx)"/>
+
+  <!-- Outer hex border -->
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#hex-grad)"/>
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#bevel)" opacity="0.7"/>
+
+  <!-- Inner hex body -->
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#body-bg)"/>
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#accent-glow)"/>
+
+  <!-- Compass icon -->
+  <g transform="translate(100,93)" filter="url(#icon-fx)">
+    <circle r="34" fill="none" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.35"/>
+    <circle r="27" fill="none" stroke="#64748b" stroke-width="0.7" stroke-opacity="0.3"/>
+    <!-- N (white-silver) -->
+    <polygon points="0,-36 -5.5,-10 0,-15 5.5,-10" fill="#e2e8f0"/>
+    <!-- S (dim) -->
+    <polygon points="0,36 5.5,10 0,15 -5.5,10" fill="#94a3b8"/>
+    <!-- E -->
+    <polygon points="36,0 10,5.5 15,0 10,-5.5" fill="#cbd5e1"/>
+    <!-- W -->
+    <polygon points="-36,0 -10,-5.5 -15,0 -10,5.5" fill="#cbd5e1"/>
+    <!-- NE cyan -->
+    <polygon points="25,-25 7,-5 11,-11 5,-7" fill="#22d3ee" opacity="0.95"/>
+    <!-- SW cyan -->
+    <polygon points="-25,25 -7,5 -11,11 -5,7" fill="#22d3ee" opacity="0.95"/>
+    <!-- NW lighter -->
+    <polygon points="-25,-25 -5,-7 -11,-11 -7,-5" fill="#67e8f9" opacity="0.7"/>
+    <!-- SE lighter -->
+    <polygon points="25,25 5,7 11,11 7,5" fill="#67e8f9" opacity="0.7"/>
+    <!-- Center -->
+    <circle r="6.5" fill="url(#cyan-gem)"/>
+    <circle r="3" fill="#f0fdff" opacity="0.9"/>
+    <circle r="1.2" fill="#ffffff"/>
+  </g>
+
+  <!-- Number inside hex, no box -->
+  <text x="100" y="158" text-anchor="middle"
+    font-family="'Arial Black', Arial, sans-serif" font-size="9" font-weight="900"
+    fill="#94a3b8" opacity="0.85">01</text>
+</svg>

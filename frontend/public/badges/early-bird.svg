@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="hex-grad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="22%" stop-color="#ea580c"/>
+      <stop offset="52%" stop-color="#f97316"/>
+      <stop offset="78%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="60%" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.46"/>
+    </linearGradient>
+    <radialGradient id="body-bg" cx="50%" cy="55%" r="62%">
+      <stop offset="0%" stop-color="#1c0e04"/>
+      <stop offset="100%" stop-color="#0f0602"/>
+    </radialGradient>
+    <radialGradient id="accent-glow" cx="50%" cy="65%" r="58%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sun-core" cx="38%" cy="34%" r="62%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="38%" stop-color="#fbbf24"/>
+      <stop offset="78%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </radialGradient>
+    <linearGradient id="feather-g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+    <filter id="glow-fx">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+    <filter id="icon-fx">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feComposite in="SourceGraphic" in2="b" operator="over"/>
+    </filter>
+  </defs>
+
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="none" stroke="#f97316" stroke-width="3" stroke-opacity="0.3" filter="url(#glow-fx)"/>
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#hex-grad)"/>
+  <polygon points="100,13 173.6,55 173.6,145 100,187 26.4,145 26.4,55"
+    fill="url(#bevel)" opacity="0.7"/>
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#body-bg)"/>
+  <polygon points="100,23 164.8,61 164.8,139 100,177 35.2,139 35.2,61"
+    fill="url(#accent-glow)"/>
+
+  <!-- Phoenix sunrise icon -->
+  <g transform="translate(100,95)" filter="url(#icon-fx)">
+    <!-- Left wing feathers -->
+    <path d="M -8,8 Q -42,-8 -60,4 Q -48,16 -40,22 Q -24,16 -8,20 Z" fill="url(#feather-g)" opacity="0.82"/>
+    <path d="M -8,8 Q -32,-24 -54,-20 Q -44,-6 -38,8 Q -24,6 -8,12 Z" fill="url(#feather-g)" opacity="0.65"/>
+    <path d="M -6,2 Q -26,-38 -48,-36 Q -40,-22 -36,-8 Q -20,-8 -6,4 Z" fill="url(#feather-g)" opacity="0.50"/>
+    <!-- Right wing feathers -->
+    <path d="M 8,8 Q 42,-8 60,4 Q 48,16 40,22 Q 24,16 8,20 Z" fill="url(#feather-g)" opacity="0.82"/>
+    <path d="M 8,8 Q 32,-24 54,-20 Q 44,-6 38,8 Q 24,6 8,12 Z" fill="url(#feather-g)" opacity="0.65"/>
+    <path d="M 6,2 Q 26,-38 48,-36 Q 40,-22 36,-8 Q 20,-8 6,4 Z" fill="url(#feather-g)" opacity="0.50"/>
+    <!-- Horizon line -->
+    <line x1="-54" y1="20" x2="54" y2="20" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.75"/>
+    <!-- Rising sun semi-circle -->
+    <path d="M -22,20 A 22,22 0 0,1 22,20" fill="url(#sun-core)"/>
+    <!-- Sun rays -->
+    <line x1="0" y1="-4" x2="0" y2="-20" stroke="#fde68a" stroke-width="2.5" stroke-linecap="round" opacity="0.9"/>
+    <line x1="12" y1="-1" x2="22" y2="-13" stroke="#fde68a" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <line x1="-12" y1="-1" x2="-22" y2="-13" stroke="#fde68a" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <line x1="6" y1="-3" x2="11" y2="-16" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <line x1="-6" y1="-3" x2="-11" y2="-16" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <!-- Reflection strip -->
+    <rect x="-40" y="22" width="80" height="12" rx="2" fill="#9a3412" opacity="0.42"/>
+    <line x1="-18" y1="26" x2="-8" y2="26" stroke="#f97316" stroke-width="1.5" stroke-opacity="0.5"/>
+    <line x1="-2" y1="28" x2="12" y2="28" stroke="#fbbf24" stroke-width="1.5" stroke-opacity="0.6"/>
+    <line x1="16" y1="26" x2="26" y2="26" stroke="#f97316" stroke-width="1.5" stroke-opacity="0.5"/>
+  </g>
+</svg>

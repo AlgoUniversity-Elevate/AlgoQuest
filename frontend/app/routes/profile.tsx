@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -20,6 +20,214 @@ import { useAuth } from "~/lib/auth";
 import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
+
+// ── Badge SVG mapping ─────────────────────────────────────────────────────────
+const BADGE_SVG: Record<string, string> = {
+  first_step:       "/badges/first-step.svg",
+  week_warrior:     "/badges/week-warrior.svg",
+  month_champion:   "/badges/month-champion.svg",
+  quiz_master:      "/badges/quiz-master.svg",
+  half_way:         "/badges/half-way-there.svg",
+  course_complete:  "/badges/course-complete.svg",
+  early_bird:       "/badges/early-bird.svg",
+  dedicated_learner:"/badges/dedicated-learner.svg",
+};
+// ── Confetti Canvas ────────────────────────────────────────────────────────────
+function ConfettiCanvas({ run }: { run: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!run) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const COLORS = [
+      "#10b981", "#34d399", "#6ee7b7",
+      "#f59e0b", "#fbbf24", "#fcd34d",
+      "#8b5cf6", "#a78bfa", "#c4b5fd",
+      "#06b6d4", "#22d3ee", "#67e8f9",
+      "#f43f5e", "#fb7185", "#fda4af",
+    ];
+    type Particle = {
+      x: number; y: number;
+      vx: number; vy: number;
+      color: string;
+      alpha: number;
+      size: number;
+      rot: number; rotSpeed: number;
+      shape: "rect" | "circle" | "ribbon";
+    };
+    const particles: Particle[] = Array.from({ length: 180 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 2 + Math.random() * 5,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      alpha: 1,
+      size: 6 + Math.random() * 8,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.15,
+      shape: (["rect", "circle", "ribbon"] as const)[Math.floor(Math.random() * 3)],
+    }));
+    let animId: number;
+    let startTime = performance.now();
+    function draw(now: number) {
+      if (!ctx || !canvas) return;
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let allDone = true;
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.12; // gravity
+        p.rot += p.rotSpeed;
+        p.vx *= 0.995;
+        if (elapsed > 2200) {
+          p.alpha = Math.max(0, p.alpha - 0.018);
+        }
+        if (p.alpha > 0 && p.y < canvas.height + 40) allDone = false;
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === "rect") {
+          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        } else if (p.shape === "circle") {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size / 6, p.size, p.size / 5);
+        }
+        ctx.restore();
+      }
+      if (!allDone && elapsed < 5000) {
+        animId = requestAnimationFrame(draw);
+      } else {
+        canvas.style.pointerEvents = "none";
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+    animId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(animId);
+  }, [run]);
+  if (!run) return null;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="fixed inset-0 z-50 pointer-events-none"
+      style={{ width: "100vw", height: "100vh" }}
+    />
+  );
+}
+// ── Badge SVG icon ─────────────────────────────────────────────────────────────
+function BadgeSvgIcon({ id, name }: { id: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = BADGE_SVG[id];
+  if (!src || failed) {
+    return <span className="text-4xl select-none">🏅</span>;
+  }
+  return (
+    <img
+      src={src}
+      alt={name}
+      className="w-20 h-20 object-contain drop-shadow-lg"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+// ── Premium BadgeCard ──────────────────────────────────────────────────────────
+const BADGE_GLOW: Record<string, string> = {
+  first_step:        "rgba(6,182,212,0.45)",
+  week_warrior:      "rgba(217,119,6,0.45)",
+  month_champion:    "rgba(168,85,247,0.45)",
+  quiz_master:       "rgba(6,182,212,0.45)",
+  half_way:          "rgba(234,179,8,0.45)",
+  course_complete:   "rgba(16,185,129,0.45)",
+  early_bird:        "rgba(245,158,11,0.45)",
+  dedicated_learner: "rgba(59,130,246,0.45)",
+};
+const BADGE_RING: Record<string, string> = {
+  first_step:        "#06b6d4",
+  week_warrior:      "#d97706",
+  month_champion:    "#a855f7",
+  quiz_master:       "#22d3ee",
+  half_way:          "#eab308",
+  course_complete:   "#10b981",
+  early_bird:        "#f59e0b",
+  dedicated_learner: "#3b82f6",
+};
+function BadgeCard({ badge }: { badge: { id: string; name: string; description: string; icon: string; unlocked: boolean; unlockedAt: string | null } }) {
+  const isNew = badge.unlockedAt
+    ? Date.now() - new Date(badge.unlockedAt).getTime() < 7 * 86400000
+    : false;
+  const ringColor = BADGE_RING[badge.id] ?? "#10b981";
+  const glowColor = BADGE_GLOW[badge.id] ?? "rgba(16,185,129,0.4)";
+  return (
+    <motion.div
+      whileHover={badge.unlocked ? { scale: 1.04, y: -3 } : {}}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+      className="relative group"
+    >
+      <div
+        className={`relative rounded-2xl border transition-all duration-300 overflow-hidden ${
+          badge.unlocked
+            ? "bg-gray-900/80 border-white/10 shadow-xl"
+            : "bg-gray-900/40 border-white/5 opacity-45 grayscale"
+        }`}
+        style={badge.unlocked ? { boxShadow: `0 0 32px 0 ${glowColor}, 0 2px 16px 0 rgba(0,0,0,0.5)` } : {}}
+      >
+        {/* Shimmer on unlock */}
+        {badge.unlocked && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
+            <div className="absolute -inset-full bg-gradient-to-r from-transparent via-white/6 to-transparent -skew-x-12 animate-[shimmer_3.5s_ease-in-out_infinite]" />
+          </div>
+        )}
+        {/* NEW pill */}
+        {badge.unlocked && isNew && (
+          <div className="absolute top-2 left-2 z-10">
+            <span className="text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/40">
+              NEW
+            </span>
+          </div>
+        )}
+        {/* Lock icon */}
+        {!badge.unlocked && (
+          <div className="absolute top-2 right-2 z-10">
+            <Lock className="w-3.5 h-3.5 text-gray-500" />
+          </div>
+        )}
+        <div className="p-5 flex flex-col items-center text-center gap-3">
+          {/* Ring + icon */}
+          <div
+            className="relative flex items-center justify-center w-24 h-24 rounded-full"
+            style={badge.unlocked ? {
+              background: `radial-gradient(circle at 60% 35%, ${glowColor} 0%, transparent 70%)`,
+              boxShadow: `0 0 0 2px ${ringColor}55, 0 0 18px 2px ${glowColor}`,
+            } : { background: "transparent" }}
+          >
+            <BadgeSvgIcon id={badge.id} name={badge.name} />
+          </div>
+          <div>
+            <p className="font-bold text-sm text-white leading-snug">{badge.name}</p>
+            <p className="text-[11px] text-gray-400 mt-1 leading-snug">{badge.description}</p>
+            {badge.unlocked && (
+              <p className="text-[10px] font-semibold mt-2" style={{ color: ringColor }}>
+                {badge.unlockedAt ? `✓ Unlocked ${relativeTime(badge.unlockedAt)}` : "✓ Unlocked"}
+              </p>
+            )}
+            {!badge.unlocked && (
+              <p className="text-[10px] text-gray-600 mt-2">🔒 Locked</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -391,6 +599,7 @@ function Overview({
   profile: ProfileData;
   onEditProfile: () => void;
 }) {
+  const [range, setRange] = useState<"3m" | "6m" | "1y">("3m");
   const { user, stats, enrollments, activityHeatmap, recentActivity, badges } = profile;
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [range, setRange] = useState<"3m" | "6m" | "1y">("1y");
@@ -597,37 +806,15 @@ function Overview({
         animate="visible"
         transition={{ duration: 0.35, delay: 0.28 }}
       >
-        <h2 className="text-xl font-semibold text-white mb-4">
-          Badges &amp; Achievements
-        </h2>
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-xl font-semibold text-white">Badges &amp; Achievements</h2>
+          <span className="text-sm text-gray-400">
+            {badges.filter((b) => b.unlocked).length}/{badges.length} unlocked
+          </span>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {badges.map((badge) => (
-            <Card
-              key={badge.id}
-              className={!badge.unlocked ? "opacity-40" : ""}
-            >
-              <CardContent className="p-4 flex flex-col items-center text-center relative">
-                {!badge.unlocked && (
-                  <div className="absolute top-2 right-2">
-                    <Lock className="w-3.5 h-3.5 text-gray-500" />
-                  </div>
-                )}
-                <div className="text-3xl mb-2">{badge.icon}</div>
-                <p className="font-semibold text-sm text-white leading-snug">
-                  {badge.name}
-                </p>
-                <p className="text-[11px] text-gray-400 mt-1 leading-snug">
-                  {badge.description}
-                </p>
-                {badge.unlocked && (
-                  <p className="text-[10px] text-emerald-400 mt-1.5">
-                    {badge.unlockedAt
-                      ? `Unlocked ${relativeTime(badge.unlockedAt)}`
-                      : "Unlocked"}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+           <BadgeCard key={badge.id} badge={badge} />
           ))}
         </div>
       </motion.div>
@@ -932,6 +1119,8 @@ export function meta() {
   ];
 }
 
+const SEEN_BADGES_KEY = "algoquest_seen_badges";
+
 export default function Profile() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -942,22 +1131,42 @@ export default function Profile() {
     "overview",
   );
 
+const [runConfetti, setRunConfetti] = useState(false);
+
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       navigate("/signin?redirect=/profile");
     }
   }, [authLoading, isAuthenticated, navigate]);
 
+  const checkAndFireConfetti = useCallback((data: ProfileData) => {
+    const unlockedIds = data.badges.filter((b) => b.unlocked).map((b) => b.id);
+    if (unlockedIds.length === 0) return;
+    const raw = localStorage.getItem(SEEN_BADGES_KEY) ?? "";
+    const seen = new Set(raw ? raw.split(",") : []);
+    const hasNew = unlockedIds.some((id) => !seen.has(id));
+    if (hasNew) {
+      setRunConfetti(true);
+      localStorage.setItem(SEEN_BADGES_KEY, unlockedIds.join(","));
+      // Reset flag after animation so it can re-fire if more badges unlock
+      setTimeout(() => setRunConfetti(false), 5000);
+    }
+  }, []);
+
+
   useEffect(() => {
     if (!isAuthenticated) return;
     api
       .fetchProfile()
-      .then(setProfile)
+      .then((data) => {
+        setProfile(data);
+        checkAndFireConfetti(data);
+      })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to load profile"),
       )
       .finally(() => setIsLoading(false));
-  }, [isAuthenticated]);
+   }, [isAuthenticated, checkAndFireConfetti]);
 
   if (authLoading) {
     return (
@@ -971,6 +1180,7 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-background">
+       <ConfettiCanvas run={runConfetti} />
       {/* Header */}
       <div className="bg-surface-1 border-b border-border sticky top-0 z-10">
         <Container>
