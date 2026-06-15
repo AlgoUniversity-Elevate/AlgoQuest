@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from cohorts.models import Cohort
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
-from progress.models import ActivityEvent, DailyActivity
+from progress.models import DailyActivity
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer
 
