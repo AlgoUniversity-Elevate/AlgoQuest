@@ -34,6 +34,20 @@ npm run dev
 
 Your application will be available at `http://localhost:5173`.
 
+### Testing
+
+Run the component test suite:
+
+```bash
+npm run test
+```
+
+Generate coverage:
+
+```bash
+npm run test:coverage
+```
+
 ## Building for Production
 
 Create a production build:
