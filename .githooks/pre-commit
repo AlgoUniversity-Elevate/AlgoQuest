@@ -1,0 +1,18 @@
+#!/bin/sh
+
+if [ ! -f "./scripts/run-tests.sh" ]; then
+    echo "❌ scripts/run-tests.sh not found"
+    exit 1
+fi
+
+echo "Running pre-commit checks..."
+
+./scripts/run-tests.sh
+
+if [ $? -ne 0 ]; then
+    echo "❌ Commit blocked because tests failed."
+    exit 1
+fi
+
+echo "✅ Pre-commit checks passed."
+exit 0

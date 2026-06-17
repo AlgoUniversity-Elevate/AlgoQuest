@@ -94,6 +94,16 @@ make migrate
 make seed
 ```
 
+## Setup
+
+```bash
+# Make scripts executable
+chmod +x scripts/run-tests.sh .githooks/pre-commit
+
+# Register githooks
+git config core.hooksPath .githooks
+```
+
 ## Project Structure
 
 ```
