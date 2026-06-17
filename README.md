@@ -94,15 +94,9 @@ make migrate
 make seed
 ```
 
-## Setup
+## For test
 
 ```bash
-# Install frontend dependencies
-cd frontend && npm install
-
-# Install backend dependencies
-cd ../backend && . venv/bin/activate && pip install -r requirements.txt
-
 # Register pre-commit hooks (runs tests on every commit)
 git config core.hooksPath .husky
 ```
