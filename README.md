@@ -97,11 +97,14 @@ make seed
 ## Setup
 
 ```bash
-# Make scripts executable
-chmod +x scripts/run-tests.sh .githooks/pre-commit
+# Install frontend dependencies
+cd frontend && npm install
 
-# Register githooks
-git config core.hooksPath .githooks
+# Install backend dependencies
+cd ../backend && . venv/bin/activate && pip install -r requirements.txt
+
+# Register pre-commit hooks (runs tests on every commit)
+git config core.hooksPath .husky
 ```
 
 ## Project Structure

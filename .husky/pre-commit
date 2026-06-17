@@ -1,0 +1,8 @@
+#!/bin/sh
+
+echo "Running frontend tests..."
+cd frontend && npm run test:coverage || exit 1
+
+# TODO: 
+# echo "Running backend tests..."
+# cd ../backend && .venv/bin/python manage.py test --keepdb || exit 1
