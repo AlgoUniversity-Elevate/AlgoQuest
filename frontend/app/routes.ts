@@ -7,6 +7,7 @@ export default [
   route("cohort/:slug/hub", "routes/cohort.$slug.hub.tsx"),
   route("cohort/:slug/knowledge-base", "routes/cohort.$slug.knowledge-base.tsx"),
   route("cohort/:slug/leaderboard", "routes/cohort.$slug.leaderboard.tsx"),
+  route("cohort/:slug/discussion", "routes/cohort.$slug.discussion.tsx"),
   route("cohort/:slug/notes", "routes/cohort.$slug.notes.tsx"),
   // User pages
   route("dashboard", "routes/dashboard.tsx"),

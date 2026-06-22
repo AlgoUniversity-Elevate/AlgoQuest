@@ -48,6 +48,7 @@ import {
   LayoutDashboard,
   User,
   LogOut,
+  ArrowRight,
 } from "lucide-react";
 
 export function meta() {
@@ -346,6 +347,12 @@ function TopNav({
             Knowledge Base
           </Link>
 
+          <Link
+            to={`/cohort/${slug}/discussion`}
+            className={`${tabBase} ${tabInactive} px-3 py-1.5`}
+          >
+            Discussion
+          </Link>
           <Link
             to={`/cohort/${slug}/leaderboard`}
             className={`${tabBase} ${tabInactive} px-3 py-1.5`}
@@ -1418,7 +1425,17 @@ function LessonContent({
       )}
 
       <div className="border-t border-border pt-8">
-        <LectureThread lessonId={lesson.id} cohortSlug={cohortSlug} />
+        <Link
+          to={`/cohort/${cohortSlug}/discussion?lesson=${lesson.id}`}
+          className="flex items-center gap-3 w-full px-5 py-4 rounded-xl border border-border bg-surface-1 hover:bg-surface-2 hover:border-primary/40 transition-all group"
+        >
+          <MessageSquare className="w-5 h-5 text-primary shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground">View lesson discussion</p>
+            <p className="text-xs text-muted mt-0.5">Ask questions, share insights, see what others are saying</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+        </Link>
       </div>
     </div>
   );
