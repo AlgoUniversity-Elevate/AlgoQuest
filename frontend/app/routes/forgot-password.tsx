@@ -71,7 +71,7 @@ export default function ForgotPassword() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500
+                className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover active:scale-[0.98]
                            disabled:opacity-60 disabled:cursor-not-allowed
                            text-white text-sm font-semibold transition-colors"
               >
