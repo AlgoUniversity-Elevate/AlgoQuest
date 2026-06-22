@@ -73,15 +73,15 @@ export function Footer({ variant = "default", contact }: FooterProps) {
             <h4 className="text-white font-semibold mb-4">Program</h4>
             <ul className="space-y-2">
               <li>
-                <a href="/#cohorts" className="text-gray-400 hover:text-primary transition-colors text-sm">
+                <a href="/#upcoming-cohorts" className="text-gray-400 hover:text-primary transition-colors text-sm">
                   Cohorts
                 </a>
               </li>
-              <li>
+              {/* <li>
                 <a href="/#features" className="text-gray-400 hover:text-primary transition-colors text-sm">
                   Features
                 </a>
-              </li>
+              </li> */}
               <li>
                 <Link to="/faq" className="text-gray-400 hover:text-primary transition-colors text-sm">
                   FAQ

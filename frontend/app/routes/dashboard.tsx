@@ -324,8 +324,8 @@ export default function Dashboard() {
                           <div className="flex items-start gap-4 min-w-0">
                             {/* Icon tile */}
                             <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-red-500/10 to-red-500/5 border border-red-500/20 flex items-center justify-center shrink-0">
-  {getCohortIcon(cohort?.name || "")}
-</div>
+                              {getCohortIcon(cohort?.name || "")}
+                            </div>
 
                             {/* Title + description */}
                             <div className="min-w-0">
@@ -408,7 +408,7 @@ export default function Dashboard() {
           {/* Browse More Courses */}
           {enrolledCohorts.length > 0 && (
             <div className="mt-8 text-center">
-              <Link to="/#cohorts">
+              <Link to="/#upcoming-cohorts">
                 <Button variant="outline" className="gap-2">
                   Browse More Courses
                   <ArrowRight className="w-4 h-4" />
