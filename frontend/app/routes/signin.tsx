@@ -28,7 +28,7 @@ export default function SignIn() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link to="/">
-            <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-9 mx-auto mb-6" />
+            <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-16 mx-auto mb-6" />
           </Link>
           <h1 className="text-2xl font-bold text-white mb-2">Welcome back</h1>
           <p className="text-sm text-gray-400">Sign in to continue your learning journey.</p>

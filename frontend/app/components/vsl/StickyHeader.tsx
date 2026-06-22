@@ -51,12 +51,12 @@ export function StickyHeader({
       className="fixed top-0 left-0 right-0 z-50 bg-surface-1/80 backdrop-blur-lg border-b border-border"
     >
       <Container>
-        <div className="flex items-center justify-between h-16">
+        <div className="flex items-center justify-between h-20">
           {/* Logo */}
           <div className="flex items-center gap-4">
             <Link to="/">
               {logo || (
-                <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+                <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-14" />
               )}
             </Link>
           </div>

@@ -14,7 +14,7 @@ export default function PrivacyPolicy() {
       <div className="bg-gradient-to-b from-black to-[#0a0a0a] border-b border-gray-800">
         <div className="max-w-4xl mx-auto px-6 py-8">
           <Link to="/" className="inline-block mb-8">
-            <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-10" />
+            <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-14" />
           </Link>
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">Privacy Policy</h1>
           <p className="text-gray-400">Effective Date: January 1, 2025</p>
