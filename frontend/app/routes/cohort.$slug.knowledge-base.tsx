@@ -191,10 +191,9 @@ function buildUl(collected: CollectedList): string {
     collected.items
       .map(
         (it) =>
-          `<li>${it.text}${
-            it.children.length
-              ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
-              : ""
+          `<li>${it.text}${it.children.length
+            ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
+            : ""
           }</li>`
       )
       .join("") +
@@ -208,10 +207,9 @@ function buildOl(collected: CollectedList): string {
     collected.items
       .map(
         (it) =>
-          `<li>${it.text}${
-            it.children.length
-              ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
-              : ""
+          `<li>${it.text}${it.children.length
+            ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
+            : ""
           }</li>`
       )
       .join("") +
@@ -279,7 +277,7 @@ function TopNav({
   return (
     <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur-md">
       {/* ── Top bar ── */}
-      <div className="bg-surface-1 border-b border-border h-14 flex items-center justify-between px-4 shrink-0 z-10">
+      <div className="bg-surface-1 border-b border-border h-16 flex items-center justify-between px-4 shrink-0 z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={onMobileSidebarToggle}
@@ -290,7 +288,7 @@ function TopNav({
           </button>
           <div className="py-3">
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
             </Link>
           </div>
         </div>
@@ -448,8 +446,8 @@ export default function KnowledgeBasePage() {
 
   const filteredArticles = kb
     ? kb.articles.filter((a) =>
-        a.title.toLowerCase().includes(search.toLowerCase())
-      )
+      a.title.toLowerCase().includes(search.toLowerCase())
+    )
     : [];
 
   if (authLoading || isLoading) {
@@ -550,17 +548,15 @@ export default function KnowledgeBasePage() {
                   <button
                     key={article.id}
                     onClick={() => selectArticle(article.id)}
-                    className={`w-full text-left px-4 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-surface-2 border-l-2 ${
-                      isActive ? "bg-primary/10 border-primary" : "border-transparent"
-                    }`}
+                    className={`w-full text-left px-4 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-surface-2 border-l-2 ${isActive ? "bg-primary/10 border-primary" : "border-transparent"
+                      }`}
                   >
                     <FileText
                       className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${isActive ? "text-primary" : "text-muted"}`}
                     />
                     <span
-                      className={`text-sm leading-snug ${
-                        isActive ? "text-primary font-medium" : "text-muted"
-                      }`}
+                      className={`text-sm leading-snug ${isActive ? "text-primary font-medium" : "text-muted"
+                        }`}
                     >
                       {article.title}
                     </span>

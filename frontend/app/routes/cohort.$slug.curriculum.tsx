@@ -240,7 +240,7 @@ function TopNav({
   return (
     <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur-md">
       {/* ── Top bar ── */}
-      <div className="bg-surface-1 border-b border-border h-14 flex items-center justify-between px-4 shrink-0 z-10">
+      <div className="bg-surface-1 border-b border-border h-16 flex items-center justify-between px-4 shrink-0 z-10">
         <div className="flex items-center gap-3">
           <button
             onClick={onMobileSidebarToggle}
@@ -251,7 +251,7 @@ function TopNav({
           </button>
           <div className="py-3">
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
             </Link>
           </div>
         </div>
@@ -404,9 +404,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
 }>(function VideoPlayer({ videoUrl, thumbnailUrl }, ref) {
   const { user } = useAuth();
   const youtubeVideoId = extractYouTubeId(videoUrl);
-  const ytContainerRef  = useRef<HTMLDivElement>(null);
-  const ytPlayerRef     = useRef<any>(null);
-  const nativeVideoRef  = useRef<HTMLVideoElement>(null);
+  const ytContainerRef = useRef<HTMLDivElement>(null);
+  const ytPlayerRef = useRef<any>(null);
+  const nativeVideoRef = useRef<HTMLVideoElement>(null);
   // Ref for the outermost wrapper — used by our custom fullscreen button
   const videoWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -429,10 +429,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   // Track browser fullscreen state
   useEffect(() => {
     const onChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange",       onChange);
+    document.addEventListener("fullscreenchange", onChange);
     document.addEventListener("webkitfullscreenchange", onChange);
     return () => {
-      document.removeEventListener("fullscreenchange",       onChange);
+      document.removeEventListener("fullscreenchange", onChange);
       document.removeEventListener("webkitfullscreenchange", onChange);
     };
   }, []);
@@ -447,19 +447,19 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         width: "100%",
         height: "100%",
         playerVars: {
-          rel:           0, // limit related videos to same channel
+          rel: 0, // limit related videos to same channel
           modestbranding: 1, // reduced YouTube branding
           iv_load_policy: 3, // hide annotations
-          fs:            0, // disable YouTube's own fullscreen button
-                            // → we provide our own button that fullscreens
-                            //   the OUTER container so the canvas watermark
-                            //   stays visible in fullscreen
+          fs: 0, // disable YouTube's own fullscreen button
+          // → we provide our own button that fullscreens
+          //   the OUTER container so the canvas watermark
+          //   stays visible in fullscreen
         },
         events: {
           onStateChange: (event: any) => {
             // YT.PlayerState.ENDED === 0
             if (event.data === 0) setYtEnded(true);
-            else                  setYtEnded(false);
+            else setYtEnded(false);
           },
         },
       });
@@ -478,9 +478,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     const wrapper = videoWrapperRef.current;
     if (!wrapper) return;
     if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
+      document.exitFullscreen().catch(() => { });
     } else {
-      wrapper.requestFullscreen().catch(() => {});
+      wrapper.requestFullscreen().catch(() => { });
     }
   };
 
@@ -647,7 +647,7 @@ function NotesViewer({
               </div>
             </div>
 
-            {}
+            { }
             {isOpen && (
               <div className="border-t border-border bg-background">
                 {note.fileType === "pdf" ? (
@@ -824,14 +824,13 @@ function MCQQuiz({
               })}
             </ul>
 
-            {}
+            { }
             {submitted && mcq.explanation && (
               <div
-                className={`flex gap-2.5 p-3 rounded-lg text-sm ${
-                  answeredCorrectly
+                className={`flex gap-2.5 p-3 rounded-lg text-sm ${answeredCorrectly
                     ? "bg-green-500/10 border border-green-500/30 text-green-700 dark:text-green-400"
                     : "bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400"
-                }`}
+                  }`}
               >
                 <span className="shrink-0 font-semibold">
                   {answeredCorrectly ? "✓" : "→"}
@@ -840,7 +839,7 @@ function MCQQuiz({
               </div>
             )}
 
-            {}
+            { }
             {submitted && answeredWrong && !mcq.explanation && correct >= 0 && (
               <p className="text-xs text-muted pl-1">
                 Correct answer:{" "}
@@ -927,7 +926,7 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
     setLoading(true);
     api.getDiscussion(cohortSlug, lessonId)
       .then((r) => setPosts(r.posts))
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, [lessonId, cohortSlug]);
 
@@ -1054,137 +1053,136 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                 </div>
               ) : (
                 <div className="space-y-4 p-4">
-                {posts.map((post) => {
-                const repliesOpen = expandedReplies.has(post.id);
-                return (
-                  <div key={post.id} className="rounded-lg border border-border bg-surface-1 overflow-hidden">
-                    <div className="p-4">
-                      <div className="flex items-start gap-3">
-                        <Avatar initials={post.authorInitials} size="md" />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <span className="text-sm font-medium text-foreground">{post.authorName}</span>
-                            {post.isPinned && (
-                              <span className="flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
-                                <Pin className="w-2.5 h-2.5" /> Pinned
-                              </span>
-                            )}
-                            <span className="text-xs text-muted ml-auto">{timeAgo(post.createdAt)}</span>
-                          </div>
-                          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{post.content}</p>
-                        </div>
-                      </div>
-
-                      {/* Actions row */}
-                      <div className="flex items-center gap-4 mt-3 ml-12">
-                        <button
-                          onClick={() => handleUpvote(post.id)}
-                          className={`flex items-center gap-1 text-xs transition-colors ${
-                            post.hasUpvoted ? "text-primary font-semibold" : "text-muted hover:text-foreground"
-                          }`}
-                        >
-                          <ThumbsUp className="w-3.5 h-3.5" />
-                          {post.upvoteCount > 0 && post.upvoteCount}
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            if (replyingTo === post.id) { setReplyingTo(null); setReplyContent(""); }
-                            else { setReplyingTo(post.id); setReplyContent(""); }
-                          }}
-                          className="flex items-center gap-1 text-xs text-muted hover:text-foreground transition-colors"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          Reply
-                        </button>
-
-                        {post.replyCount > 0 && (
-                          <button
-                            onClick={() => toggleReplies(post.id)}
-                            className="flex items-center gap-1 text-xs text-muted hover:text-foreground transition-colors"
-                          >
-                            {repliesOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                            {post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}
-                          </button>
-                        )}
-
-                        {post.isOwn && (
-                          <button
-                            onClick={() => handleDeletePost(post.id)}
-                            className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-red-500 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Inline reply composer */}
-                    {replyingTo === post.id && (
-                      <div className="px-4 pb-4 border-t border-border pt-3 bg-surface-2/50">
-                        <textarea
-                          autoFocus
-                          value={replyContent}
-                          onChange={(e) => setReplyContent(e.target.value)}
-                          placeholder="Write a reply…"
-                          rows={2}
-                          className="w-full text-sm bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleReply(post.id);
-                            if (e.key === "Escape") { setReplyingTo(null); setReplyContent(""); }
-                          }}
-                        />
-                        <div className="flex gap-2 justify-end mt-1.5">
-                          <button
-                            onClick={() => { setReplyingTo(null); setReplyContent(""); }}
-                            className="text-xs text-muted hover:text-foreground px-2 py-1 rounded border border-border"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => handleReply(post.id)}
-                            disabled={!replyContent.trim() || replying}
-                            className="flex items-center gap-1 text-xs font-medium bg-primary text-white px-3 py-1 rounded disabled:opacity-50"
-                          >
-                            {replying ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
-                            Reply
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Replies */}
-                    {repliesOpen && post.replies.length > 0 && (
-                      <div className="border-t border-border divide-y divide-border/60">
-                        {post.replies.map((reply) => (
-                          <div key={reply.id} className="px-4 py-3 pl-14 bg-surface-2/30 group">
-                            <div className="flex items-start gap-2">
-                              <Avatar initials={reply.authorInitials} />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                                  <span className="text-xs font-medium text-foreground">{reply.authorName}</span>
-                                  <span className="text-xs text-muted">{timeAgo(reply.createdAt)}</span>
-                                  {reply.isOwn && (
-                                    <button
-                                      onClick={() => handleDeleteReply(post.id, reply.id)}
-                                      className="ml-auto opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                </div>
-                                <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{reply.content}</p>
+                  {posts.map((post) => {
+                    const repliesOpen = expandedReplies.has(post.id);
+                    return (
+                      <div key={post.id} className="rounded-lg border border-border bg-surface-1 overflow-hidden">
+                        <div className="p-4">
+                          <div className="flex items-start gap-3">
+                            <Avatar initials={post.authorInitials} size="md" />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-1">
+                                <span className="text-sm font-medium text-foreground">{post.authorName}</span>
+                                {post.isPinned && (
+                                  <span className="flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                                    <Pin className="w-2.5 h-2.5" /> Pinned
+                                  </span>
+                                )}
+                                <span className="text-xs text-muted ml-auto">{timeAgo(post.createdAt)}</span>
                               </div>
+                              <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{post.content}</p>
                             </div>
                           </div>
-                        ))}
+
+                          {/* Actions row */}
+                          <div className="flex items-center gap-4 mt-3 ml-12">
+                            <button
+                              onClick={() => handleUpvote(post.id)}
+                              className={`flex items-center gap-1 text-xs transition-colors ${post.hasUpvoted ? "text-primary font-semibold" : "text-muted hover:text-foreground"
+                                }`}
+                            >
+                              <ThumbsUp className="w-3.5 h-3.5" />
+                              {post.upvoteCount > 0 && post.upvoteCount}
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                if (replyingTo === post.id) { setReplyingTo(null); setReplyContent(""); }
+                                else { setReplyingTo(post.id); setReplyContent(""); }
+                              }}
+                              className="flex items-center gap-1 text-xs text-muted hover:text-foreground transition-colors"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              Reply
+                            </button>
+
+                            {post.replyCount > 0 && (
+                              <button
+                                onClick={() => toggleReplies(post.id)}
+                                className="flex items-center gap-1 text-xs text-muted hover:text-foreground transition-colors"
+                              >
+                                {repliesOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                {post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}
+                              </button>
+                            )}
+
+                            {post.isOwn && (
+                              <button
+                                onClick={() => handleDeletePost(post.id)}
+                                className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-red-500 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Inline reply composer */}
+                        {replyingTo === post.id && (
+                          <div className="px-4 pb-4 border-t border-border pt-3 bg-surface-2/50">
+                            <textarea
+                              autoFocus
+                              value={replyContent}
+                              onChange={(e) => setReplyContent(e.target.value)}
+                              placeholder="Write a reply…"
+                              rows={2}
+                              className="w-full text-sm bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleReply(post.id);
+                                if (e.key === "Escape") { setReplyingTo(null); setReplyContent(""); }
+                              }}
+                            />
+                            <div className="flex gap-2 justify-end mt-1.5">
+                              <button
+                                onClick={() => { setReplyingTo(null); setReplyContent(""); }}
+                                className="text-xs text-muted hover:text-foreground px-2 py-1 rounded border border-border"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                onClick={() => handleReply(post.id)}
+                                disabled={!replyContent.trim() || replying}
+                                className="flex items-center gap-1 text-xs font-medium bg-primary text-white px-3 py-1 rounded disabled:opacity-50"
+                              >
+                                {replying ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                                Reply
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Replies */}
+                        {repliesOpen && post.replies.length > 0 && (
+                          <div className="border-t border-border divide-y divide-border/60">
+                            {post.replies.map((reply) => (
+                              <div key={reply.id} className="px-4 py-3 pl-14 bg-surface-2/30 group">
+                                <div className="flex items-start gap-2">
+                                  <Avatar initials={reply.authorInitials} />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                                      <span className="text-xs font-medium text-foreground">{reply.authorName}</span>
+                                      <span className="text-xs text-muted">{timeAgo(reply.createdAt)}</span>
+                                      {reply.isOwn && (
+                                        <button
+                                          onClick={() => handleDeleteReply(post.id, reply.id)}
+                                          className="ml-auto opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{reply.content}</p>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -1219,14 +1217,14 @@ function LessonContent({
     if (!showVideo) return;
     api.getLessonNotes(cohortSlug, lesson.id)
       .then((r) => setVideoNotes(r.notes))
-      .catch(() => {});
+      .catch(() => { });
   }, [lesson.id, cohortSlug, showVideo]);
 
   useEffect(() => {
     if (!showMCQ) return;
     api.getLessonMCQAttempt(cohortSlug, lesson.id)
       .then((attempt) => setMcqAttempt(attempt))
-      .catch(() => {});
+      .catch(() => { });
   }, [lesson.id, cohortSlug, showMCQ]);
 
   const handleAddNote = () => {
@@ -1531,7 +1529,7 @@ export default function CurriculumPage() {
   };
 
   const handleCompleteLesson = async (lessonId: number, completed: boolean) => {
-        // Optimistic update — toggle immediately so the circle responds on click
+    // Optimistic update — toggle immediately so the circle responds on click
     setCurriculum((prev) => {
       if (!prev) return prev;
       return {
@@ -1564,7 +1562,7 @@ export default function CurriculumPage() {
         };
       });
     }
-  
+
   };
 
   if (authLoading || isLoading) {
@@ -1691,7 +1689,7 @@ export default function CurriculumPage() {
               <LessonContent
                 lesson={currentLesson}
                 cohortSlug={slug!}
-                onLessonComplete={() => {}}
+                onLessonComplete={() => { }}
               />
             ) : (
               <div className="flex flex-col items-center justify-center py-24 text-center">

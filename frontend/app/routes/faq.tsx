@@ -186,7 +186,7 @@ export default function FAQPage() {
         <Container>
           <div className="flex items-center justify-between h-16">
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-14" />
+              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
             </Link>
             <Link to="/signin">
               <Button variant="ghost" size="sm">Sign In</Button>

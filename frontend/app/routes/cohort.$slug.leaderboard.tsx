@@ -77,7 +77,7 @@ function TopNav({
   return (
     <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur-md">
       {/* ── Header ── */}
-      <header className="bg-surface-1 border-b border-border h-14 flex items-center justify-between px-4 shrink-0 z-10">
+      <header className="bg-surface-1 border-b border-border h-16 flex items-center justify-between px-4 shrink-0 z-10">
         <div className="flex items-center gap-3">
           <button
 
@@ -87,7 +87,7 @@ function TopNav({
           </button>
           <div className="py-3">
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
             </Link>
           </div>
         </div>
@@ -158,14 +158,14 @@ function TopNav({
               </div>
             </div>
           )}
-        </div>                
+        </div>
 
       </header>
 
       <div className="w-full px-4 h-12 flex items-center gap-4">
         {/* Logo */}
-         <div className="bg-surface-1 border-b border-border">
-      </div>
+        <div className="bg-surface-1 border-b border-border">
+        </div>
 
         {/* Center nav */}
         <nav className="flex items-center gap-1 flex-1">
@@ -200,7 +200,7 @@ function TopNav({
             Leaderboard
           </span>
         </nav>
-        </div>  
+      </div>
     </header>
   );
 }
@@ -248,9 +248,8 @@ function Avatar({
   }
   return (
     <div
-      className={`${sizes[size]} rounded-full bg-gradient-to-br ${
-        ring ? gradients[ring] : gradients.default
-      } flex items-center justify-center font-bold text-white shrink-0 ${ring ? rings[ring] : ""}`}
+      className={`${sizes[size]} rounded-full bg-gradient-to-br ${ring ? gradients[ring] : gradients.default
+        } flex items-center justify-center font-bold text-white shrink-0 ${ring ? rings[ring] : ""}`}
     >
       {initials || "?"}
     </div>
@@ -453,11 +452,10 @@ function RankingRow({ entry }: { entry: LeaderboardEntry }) {
   const isMe = entry.isCurrentUser;
   return (
     <div
-      className={`grid grid-cols-12 items-center px-4 py-3.5 transition-colors duration-150 ${
-        isMe
+      className={`grid grid-cols-12 items-center px-4 py-3.5 transition-colors duration-150 ${isMe
           ? "bg-primary/5 border-l-2 border-primary"
           : "hover:bg-surface-2/60"
-      }`}
+        }`}
     >
       {/* Rank */}
       <div className="col-span-1">
@@ -571,13 +569,13 @@ function computeVisibility(data: LeaderboardResponse): LeaderboardVisibility {
   const all = getAllEntries(data);
 
   const qualifiedEntries = all.filter((e) => e.score >= 3).sort((a, b) => a.rank - b.rank);
-  const almostEntries    = all.filter((e) => e.score >= 2);
-  const anyEntries       = all.filter((e) => e.score >= 1);
+  const almostEntries = all.filter((e) => e.score >= 2);
+  const anyEntries = all.filter((e) => e.score >= 1);
 
   const isQualified =
     qualifiedEntries.length >= 1 &&
-    almostEntries.length    >= 2 &&
-    anyEntries.length       >= 3;
+    almostEntries.length >= 2 &&
+    anyEntries.length >= 3;
 
   if (!isQualified) {
     return {
@@ -590,7 +588,7 @@ function computeVisibility(data: LeaderboardResponse): LeaderboardVisibility {
 
   const top10 = qualifiedEntries.slice(0, 10);
   const podiumEntries = top10.slice(0, 3);
-  const tableEntries  = top10.slice(3);
+  const tableEntries = top10.slice(3);
   const myEntry = data.currentUserEntry;
   const currentUserInTop10 = !!myEntry && top10.some((e) => e.userId === myEntry.userId);
 
