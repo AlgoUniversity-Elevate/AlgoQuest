@@ -10,6 +10,7 @@ export interface AnimatedCounterProps {
   prefix?: string;
   duration?: number;
   className?: string;
+  decimals?: number;
 }
 
 export function AnimatedCounter({
@@ -18,6 +19,7 @@ export function AnimatedCounter({
   prefix = "",
   duration = 2,
   className,
+  decimals = 0,
 }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const isInView = useInView(ref, { once: true });
@@ -35,13 +37,14 @@ export function AnimatedCounter({
         duration,
         ease: "easeOut",
         onUpdate: (latest) => {
-          setDisplayValue(Math.round(latest));
+          const factor = Math.pow(10, decimals);
+          setDisplayValue(Math.round(latest * factor) / factor);
         },
       });
 
       return () => controls.stop();
     }
-  }, [isInView, value, duration, reducedMotion]);
+  }, [isInView, value, duration, reducedMotion, decimals]);
 
   return (
     <motion.span
@@ -52,7 +55,10 @@ export function AnimatedCounter({
       transition={{ duration: 0.3 }}
     >
       {prefix}
-      {displayValue.toLocaleString()}
+      {displayValue.toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })}
       {suffix}
     </motion.span>
   );

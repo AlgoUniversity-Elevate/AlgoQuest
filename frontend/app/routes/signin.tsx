@@ -16,7 +16,7 @@ export default function SignIn() {
   const [searchParams] = useSearchParams();
   const { isAuthenticated, isLoading } = useAuth();
   const { colorMode } = useTheme();
-  const isLight = colorMode === 'light';
+  const logoSrc = colorMode === "dark" ? "/AlgoU_yc_white.png" : "/AlgoU_yc_black.png";
 
   const redirectTo = searchParams.get("redirect") || "/dashboard";
 
@@ -31,9 +31,7 @@ export default function SignIn() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link to="/" className="inline-block mb-6">
-            <div className={isLight ? 'bg-zinc-900 rounded-xl px-3 py-1.5 inline-block' : ''}>
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-9 mx-auto" />
-            </div>
+            <img src={logoSrc} alt="AlgoUniversity" className="h-9 mx-auto" />
           </Link>
           <h1 className="text-2xl font-bold text-foreground mb-2">Welcome back</h1>
           <p className="text-sm text-muted">Sign in to continue your learning journey.</p>

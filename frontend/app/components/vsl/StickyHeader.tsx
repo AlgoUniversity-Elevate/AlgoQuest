@@ -41,6 +41,8 @@ export function StickyHeader({
   }, [showAfterScroll, alwaysVisible]);
 
   const isVisible = alwaysVisible || scrollVisible;
+  const isDark = colorMode === "dark";
+  const defaultLogoSrc = isDark ? "/AlgoU_yc_white.png" : "/AlgoU_yc_black.png";
 
   if (!isVisible) return null;
 
@@ -50,7 +52,11 @@ export function StickyHeader({
       initial={{ y: -100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.3 }}
-      className="fixed top-0 left-0 right-0 z-50 bg-zinc-900/90 backdrop-blur-lg border-b border-zinc-800"
+      className={`fixed top-0 left-0 right-0 z-50 backdrop-blur-lg border-b ${
+        isDark
+          ? "bg-zinc-900/90 border-zinc-800"
+          : "bg-white/90 border-zinc-200"
+      }`}
     >
       <Container>
         <div className="flex items-center justify-between h-16">
@@ -58,7 +64,7 @@ export function StickyHeader({
           <div className="flex items-center gap-4">
             <Link to="/">
               {logo || (
-                <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
+                <img src={defaultLogoSrc} alt="AlgoUniversity" className="h-12" />
               )}
             </Link>
           </div>
@@ -83,8 +89,8 @@ export function StickyHeader({
             )}
           </div>
 
-          {/* Auth — force-dark so these always render with dark vars (nav is always dark) */}
-          <div className="force-dark flex items-center gap-3">
+          {/* Auth */}
+          <div className={`${isDark ? "force-dark" : ""} flex items-center gap-3`}>
             <button
               onClick={toggleColorMode}
               aria-label="Toggle color mode"

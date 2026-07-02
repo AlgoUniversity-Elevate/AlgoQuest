@@ -1,0 +1,46 @@
+{
+  "cookies": [
+    {
+      "name": "rzp_unified_session_id",
+      "value": "T7tid3Hfmo7YUo",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1782836314,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:3000",
+      "localStorage": [
+        {
+          "name": "auth_token",
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzgyODM1NzE1LCJpYXQiOjE3ODI4MzQ1MTUsImp0aSI6IjRlOTkzMDNkOWI1OTRiMTFhMzYyYTg3Y2RhN2Y5ZGFiIiwidXNlcl9pZCI6IjQifQ.czezzihKNGtRe7BJj0ZCPU0esAQoEaZbVUW9ylCku_g"
+        },
+        {
+          "name": "rzp_device_id",
+          "value": "1.a2402279cc177558b7ca48e5c191eee1776f0a87.1782834514377.52240195"
+        },
+        {
+          "name": "algoquest-theme",
+          "value": "red-500"
+        },
+        {
+          "name": "rzp_checkout_anon_id",
+          "value": "055b2e3edecc4aa8bfabc7e3217735f4"
+        }
+      ]
+    },
+    {
+      "origin": "https://api.razorpay.com",
+      "localStorage": [
+        {
+          "name": "rzp_device_id",
+          "value": "1.a2402279cc177558b7ca48e5c191eee1776f0a87.1782834514377.52240195"
+        }
+      ]
+    }
+  ]
+}

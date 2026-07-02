@@ -9,6 +9,7 @@ import { api } from "~/lib/api";
 import { cn } from "~/lib/utils";
 import { useAuth } from "~/lib/auth";
 import { UserMenu } from "~/components/auth";
+import { useTheme } from "~/lib/theme";
 
 export async function loader() {
   const content = await api.getLandingPageContent().catch(() => null);
@@ -172,6 +173,9 @@ export default function FAQPage() {
   const [activeCategory, setActiveCategory] = useState<Category>("All");
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { colorMode } = useTheme();
+  const isDark = colorMode === "dark";
+  const logoSrc = isDark ? "/AlgoU_yc_white.png" : "/AlgoU_yc_black.png";
 
   const faqList = (apiFaqs && apiFaqs.length > 0 ? apiFaqs : fallbackFaqs) as FAQ[];
   const filtered =
@@ -185,11 +189,18 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-zinc-900/90 backdrop-blur-lg border-b border-zinc-800 sticky top-0 z-50">
+      <header
+        className={cn(
+          "backdrop-blur-lg border-b sticky top-0 z-50",
+          isDark
+            ? "bg-zinc-900/90 border-zinc-800"
+            : "bg-white/90 border-zinc-200"
+        )}
+      >
         <Container>
-          <div className="force-dark flex items-center justify-between h-16">
+          <div className={cn("flex items-center justify-between h-16", isDark && "force-dark")}>
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
+              <img src={logoSrc} alt="AlgoUniversity" className="h-12" />
             </Link>
             {!authLoading && (
               isAuthenticated ? (

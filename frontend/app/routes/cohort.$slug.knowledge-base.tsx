@@ -1,8 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
+import mermaid from "mermaid";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "~/lib/auth";
 import { useTheme } from "~/lib/theme";
-import { api, type KnowledgeBase, type KnowledgeBaseArticle, type KnowledgeBaseSection } from "~/lib/api";
+import {
+  api,
+  type KnowledgeBase,
+  type KnowledgeBaseArticle,
+  type KnowledgeBaseSection,
+} from "~/lib/api";
 import {
   BookOpen,
   ChevronRight,
@@ -41,7 +53,7 @@ function inlineMd(text: string): string {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(
       /\[([^\]]+)\]\((https?:\/\/[^\)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
     );
 }
 
@@ -63,11 +75,20 @@ function renderMarkdown(md: string): string {
         codeLines.push(lines[i]);
         i++;
       }
-      out.push(
-        `<pre data-lang="${escHtml(lang)}"><code>${escHtml(
-          codeLines.join("\n")
-        )}</code></pre>`
-      );
+      if (lang === "mermaid") {
+        // Mermaid blocks: store raw source in a data attribute; rendered by useEffect
+        out.push(
+          `<pre data-mermaid data-lang="mermaid"><code>${escHtml(
+            codeLines.join("\n"),
+          )}</code></pre>`,
+        );
+      } else {
+        out.push(
+          `<pre data-lang="${escHtml(lang)}"><code>${escHtml(
+            codeLines.join("\n"),
+          )}</code></pre>`,
+        );
+      }
       i++;
       continue;
     }
@@ -164,7 +185,7 @@ interface CollectedList {
 function collectListItems(
   lines: string[],
   start: number,
-  ordered: boolean
+  ordered: boolean,
 ): CollectedList {
   const topRe = ordered ? /^\d+\. (.+)/ : /^(?:[-*]) (.+)/;
   const subRe = /^([ \t]+)[-*] (.+)/;
@@ -196,9 +217,11 @@ function buildUl(collected: CollectedList): string {
         (it) =>
           `<li>${it.text}${
             it.children.length
-              ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
+              ? "<ul>" +
+                it.children.map((c) => `<li>${c}</li>`).join("") +
+                "</ul>"
               : ""
-          }</li>`
+          }</li>`,
       )
       .join("") +
     "</ul>"
@@ -213,9 +236,11 @@ function buildOl(collected: CollectedList): string {
         (it) =>
           `<li>${it.text}${
             it.children.length
-              ? "<ul>" + it.children.map((c) => `<li>${c}</li>`).join("") + "</ul>"
+              ? "<ul>" +
+                it.children.map((c) => `<li>${c}</li>`).join("") +
+                "</ul>"
               : ""
-          }</li>`
+          }</li>`,
       )
       .join("") +
     "</ol>"
@@ -247,7 +272,9 @@ export default function KnowledgeBasePage() {
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
+  const [collapsedSections, setCollapsedSections] = useState<Set<number>>(
+    new Set(),
+  );
 
   const articleId = searchParams.get("article")
     ? Number(searchParams.get("article"))
@@ -261,7 +288,10 @@ export default function KnowledgeBasePage() {
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
         setDropdownOpen(false);
       }
     }
@@ -289,7 +319,9 @@ export default function KnowledgeBasePage() {
       .getKnowledgeBase(slug)
       .then((res) => setKb(res.knowledgeBase))
       .catch((err) =>
-        setError(err instanceof Error ? err.message : "Failed to load knowledge base")
+        setError(
+          err instanceof Error ? err.message : "Failed to load knowledge base",
+        ),
       )
       .finally(() => setIsLoading(false));
   }, [isAuthenticated, slug]);
@@ -309,7 +341,7 @@ export default function KnowledgeBasePage() {
       setSearchParams({ article: String(id) }, { replace: true });
       setSidebarOpen(false);
     },
-    [setSearchParams]
+    [setSearchParams],
   );
 
   const toggleSection = useCallback((id: number) => {
@@ -329,7 +361,7 @@ export default function KnowledgeBasePage() {
         .map((s) => ({
           ...s,
           articles: s.articles.filter((a) =>
-            a.title.toLowerCase().includes(search.toLowerCase())
+            a.title.toLowerCase().includes(search.toLowerCase()),
           ),
         }))
         .filter((s) => s.articles.length > 0)
@@ -368,7 +400,9 @@ export default function KnowledgeBasePage() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center max-w-sm">
           <FileText className="w-12 h-12 text-muted mx-auto mb-4" />
-          <h2 className="text-lg font-semibold text-foreground mb-2">No articles yet</h2>
+          <h2 className="text-lg font-semibold text-foreground mb-2">
+            No articles yet
+          </h2>
           <p className="text-sm text-muted mb-6">
             The knowledge base is empty. Check back later.
           </p>
@@ -397,7 +431,11 @@ export default function KnowledgeBasePage() {
           </button>
           <div className="py-3">
             <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+              <img
+                src="/AlgoU_yc_white.png"
+                alt="AlgoUniversity"
+                className="h-8"
+              />
             </Link>
           </div>
         </div>
@@ -407,63 +445,71 @@ export default function KnowledgeBasePage() {
             aria-label="Toggle color mode"
             className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
           >
-            {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {colorMode === "dark" ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
           </button>
-        <div className="relative shrink-0" ref={dropdownRef}>
-          <button
-            onClick={() => setDropdownOpen((o) => !o)}
-            className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
-            aria-label="User menu"
-            aria-haspopup="true"
-            aria-expanded={dropdownOpen}
-          >
-            {userInitials}
-          </button>
+          <div className="relative shrink-0" ref={dropdownRef}>
+            <button
+              onClick={() => setDropdownOpen((o) => !o)}
+              className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
+              aria-label="User menu"
+              aria-haspopup="true"
+              aria-expanded={dropdownOpen}
+            >
+              {userInitials}
+            </button>
 
-          {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface-1 shadow-xl shadow-black/40 overflow-hidden z-50">
-              <div className="px-4 py-3 border-b border-border/50">
-                <p className="text-sm font-semibold text-foreground truncate">{user?.name || "User"}</p>
-                <p className="text-xs text-muted truncate mt-0.5">{user?.email || ""}</p>
+            {dropdownOpen && (
+              <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface-1 shadow-xl shadow-black/40 overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-border/50">
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    {user?.name || "User"}
+                  </p>
+                  <p className="text-xs text-muted truncate mt-0.5">
+                    {user?.email || ""}
+                  </p>
+                </div>
+                <div className="py-1.5">
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-muted" />
+                    Dashboard
+                  </Link>
+                  <Link
+                    to="/showcase"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+                  >
+                    <Layers className="w-4 h-4 text-muted" />
+                    Showcase
+                  </Link>
+                  <Link
+                    to="/profile"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+                  >
+                    <User className="w-4 h-4 text-muted" />
+                    Profile
+                  </Link>
+                </div>
+                <div className="border-t border-border/50 py-1.5">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-primary/5 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Sign out
+                  </button>
+                </div>
               </div>
-              <div className="py-1.5">
-                <Link
-                  to="/dashboard"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-muted" />
-                  Dashboard
-                </Link>
-                <Link
-                  to="/showcase"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <Layers className="w-4 h-4 text-muted" />
-                  Showcase
-                </Link>
-                <Link
-                  to="/profile"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <User className="w-4 h-4 text-muted" />
-                  Profile
-                </Link>
-              </div>
-              <div className="border-t border-border/50 py-1.5">
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-primary/5 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -488,7 +534,9 @@ export default function KnowledgeBasePage() {
             Knowledge Base
           </button>
           <button
-            onClick={() => (window.location.href = `/cohort/${slug}/leaderboard`)}
+            onClick={() =>
+              (window.location.href = `/cohort/${slug}/leaderboard`)
+            }
             className="px-3 py-1 text-sm text-muted hover:text-foreground hover:bg-surface-2 rounded-md transition-colors"
           >
             Leaderboard
@@ -619,6 +667,37 @@ function ArticleView({ article }: { article: KnowledgeBaseArticle }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const readTime = estimateReadTime(article.content);
 
+  // Render Mermaid diagrams after the HTML is injected into the DOM
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container) return;
+
+    mermaid.initialize({ startOnLoad: false, theme: "default" });
+
+    const mermaidBlocks =
+      container.querySelectorAll<HTMLPreElement>("pre[data-mermaid]");
+    mermaidBlocks.forEach(async (pre, idx) => {
+      // Skip if already rendered
+      if (pre.dataset.mermaidRendered) return;
+      pre.dataset.mermaidRendered = "1";
+
+      const code = pre.querySelector("code")?.textContent ?? "";
+      const id = `kb-mermaid-${Date.now()}-${idx}`;
+
+      try {
+        const { svg } = await mermaid.render(id, code);
+        const wrapper = document.createElement("div");
+        wrapper.className = "kb-mermaid-wrapper";
+        wrapper.innerHTML = svg;
+        pre.replaceWith(wrapper);
+      } catch {
+        // Fallback: leave the pre/code block visible as plain text
+        pre.removeAttribute("data-mermaid");
+        pre.dataset.lang = "mermaid";
+      }
+    });
+  }); // no deps — re-runs after every render; guard (dataset flag) prevents double-render
+
   useLayoutEffect(() => {
     const container = contentRef.current;
     if (!container) return;
@@ -631,11 +710,14 @@ function ArticleView({ article }: { article: KnowledgeBaseArticle }) {
       btn.textContent = "Copy";
 
       btn.addEventListener("click", async () => {
-        const text = pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
+        const text =
+          pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
         try {
           await navigator.clipboard.writeText(text);
           btn.textContent = "Copied!";
-          setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+          setTimeout(() => {
+            btn.textContent = "Copy";
+          }, 2000);
         } catch {
           // clipboard API unavailable
         }
@@ -733,6 +815,7 @@ function ArticleView({ article }: { article: KnowledgeBaseArticle }) {
           color: #f9a8d4;
         }
         .kb-article-body pre {
+          white-space: pre;
           background: #1a1b26;
           color: #c0caf5;
           border-radius: 10px;
@@ -775,10 +858,13 @@ function ArticleView({ article }: { article: KnowledgeBaseArticle }) {
         .kb-article-body pre[data-lang]:not([data-lang=""])::before {
           right: 70px;
         }
-        .kb-article-body pre code {
-          background: none;
-          color: inherit;
-          padding: 0;
+        .kb-article-body pre > code {
+          display: block;
+          white-space: pre;
+          color: #c0caf5 !important;
+          background: transparent !important;
+          padding: 0 !important;
+          border: none;
           border-radius: 0;
           font-size: .88em;
           line-height: 1.6;
@@ -805,6 +891,16 @@ function ArticleView({ article }: { article: KnowledgeBaseArticle }) {
           text-underline-offset: 2px;
         }
         .kb-article-body a:hover { opacity: .8; }
+        /* Mermaid diagram wrapper */
+        .kb-mermaid-wrapper {
+          margin: 1.2em 0;
+          overflow-x: auto;
+          text-align: center;
+        }
+        .kb-mermaid-wrapper svg {
+          max-width: 100%;
+          height: auto;
+        }
       `}</style>
     </article>
   );

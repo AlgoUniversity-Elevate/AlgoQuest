@@ -15,7 +15,7 @@ export default function SignUp() {
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useAuth();
   const { colorMode } = useTheme();
-  const isLight = colorMode === 'light';
+  const logoSrc = colorMode === "dark" ? "/AlgoU_yc_white.png" : "/AlgoU_yc_black.png";
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -28,9 +28,7 @@ export default function SignUp() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link to="/" className="inline-block mb-6">
-            <div className={isLight ? 'bg-zinc-900 rounded-xl px-3 py-1.5 inline-block' : ''}>
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-9 mx-auto" />
-            </div>
+            <img src={logoSrc} alt="AlgoUniversity" className="h-9 mx-auto" />
           </Link>
           <h1 className="text-2xl font-bold text-foreground mb-2">Create your account</h1>
           <p className="text-sm text-muted">Join 20,000+ engineers leveling up their careers.</p>

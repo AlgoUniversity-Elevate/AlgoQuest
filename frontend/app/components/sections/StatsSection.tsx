@@ -17,10 +17,10 @@ interface StatsSectionProps {
 
 export function StatsSection({ stats }: StatsSectionProps) {
   const displayStats = [
-    { value: stats?.totalEnrolled ?? 5000, suffix: "+", label: "Students Enrolled" },
+    { value: stats?.totalEnrolled ?? 500, suffix: "+", label: "Students Enrolled" },
     { value: stats?.completionRate ?? 95, suffix: "%", label: "Completion Rate" },
     { value: stats?.companiesHiring ?? 150, suffix: "+", label: "Companies Hiring" },
-    { value: stats?.averageRating ?? 4.9, suffix: "/5", label: "Average Rating" },
+    { value: stats?.averageRating ?? 4.9, suffix: "/5", label: "Average Rating", decimals: 1 },
   ];
 
   return (
@@ -35,6 +35,7 @@ export function StatsSection({ stats }: StatsSectionProps) {
                     value={stat.value}
                     suffix={stat.suffix}
                     duration={2.5}
+                    decimals={stat.decimals ?? 0}
                   />
                 </div>
                 <p className="text-muted text-sm md:text-base">{stat.label}</p>
