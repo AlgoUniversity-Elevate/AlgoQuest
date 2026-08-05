@@ -403,3 +403,66 @@ class VideoNote(models.Model):
 
     def __str__(self):
         return f"Note by {self.user} at {self.timestamp:.0f}s on {self.lesson.title}"
+
+
+class Assignment(models.Model):
+    module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name='assignments')
+    title = models.CharField(max_length=300)
+    description = models.TextField(blank=True)
+    attachment = models.FileField(upload_to='assignments/attachments/', null=True, blank=True)
+    due_date = models.DateTimeField()
+    allow_late_submission = models.BooleanField(default=True)
+    max_marks = models.DecimalField(max_digits=5, decimal_places=2, default=100.00)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='created_assignments')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-published_at', 'due_date', '-created_at']
+
+    def __str__(self):
+        return f"Assignment: {self.title} (Module: {self.module.title})"
+
+
+class AssignmentSubmission(models.Model):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='assignment_submissions')
+    latest_attempt = models.ForeignKey(
+        'SubmissionAttempt', 
+        null=True, 
+        blank=True, 
+        on_delete=models.SET_NULL, 
+        related_name='+'
+    )
+    obtained_marks = models.DecimalField(null=True, blank=True, max_digits=5, decimal_places=2)
+    feedback = models.TextField(blank=True)
+    graded_at = models.DateTimeField(null=True, blank=True)
+    graded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='graded_submissions')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["assignment", "student"],
+                name="unique_assignment_student_submission"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student} - {self.assignment.title}"
+
+
+class SubmissionAttempt(models.Model):
+    submission = models.ForeignKey(AssignmentSubmission, on_delete=models.CASCADE, related_name='attempts')
+    attempt_number = models.PositiveIntegerField()
+    text_answer = models.TextField(blank=True)
+    file_upload = models.FileField(upload_to='assignments/submissions/', null=True, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-attempt_number']
+
+    def __str__(self):
+        return f"Attempt {self.attempt_number} for {self.submission}"

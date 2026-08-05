@@ -902,3 +902,68 @@ def toggle_bookmark(request, lesson_id):
         is_bookmarked = True
 
     return Response({'isBookmarked': is_bookmarked})
+
+from curriculum.models import Assignment, AssignmentSubmission
+from curriculum.serializers import AssignmentSerializer
+from django.utils import timezone
+from batches.models import BatchEnrollment
+from enrollments.models import Enrollment
+from django.db.models import Prefetch
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_assignments(request):
+    user = request.user
+    
+    enrolled_cohort_ids = Enrollment.objects.filter(
+        user=user, status='active'
+    ).values_list('cohort_id', flat=True)
+
+    assignments = Assignment.objects.filter(
+        module__cohort_id__in=enrolled_cohort_ids,
+        published_at__lte=timezone.now()
+    ).select_related('module__cohort').prefetch_related(
+        Prefetch('submissions', queryset=AssignmentSubmission.objects.filter(student=user), to_attr='my_submission')
+    ).order_by('due_date')
+
+    upcoming = []
+    submitted = []
+    overdue = []
+    graded = []
+    
+    now = timezone.now()
+
+    for assignment in assignments:
+        module_batches = list(assignment.module.batches.all())
+        if module_batches:
+            batch_enrollment = BatchEnrollment.objects.filter(
+                user=user, batch__cohort=assignment.module.cohort
+            ).first()
+            user_batch = batch_enrollment.batch if batch_enrollment else None
+            if user_batch not in module_batches:
+                continue
+
+        submission = assignment.my_submission[0] if assignment.my_submission else None
+        
+        data = AssignmentSerializer(assignment, context={'request': request}).data
+        data['cohortSlug'] = assignment.module.cohort.slug
+
+        if submission:
+            if submission.graded_at:
+                graded.append(data)
+            elif submission.latest_attempt and submission.latest_attempt.submitted_at > assignment.due_date:
+                overdue.append(data)
+            else:
+                submitted.append(data)
+        else:
+            if now > assignment.due_date:
+                overdue.append(data)
+            else:
+                upcoming.append(data)
+                
+    return Response({
+        'upcoming': upcoming,
+        'submitted': submitted,
+        'overdue': overdue,
+        'graded': graded
+    })

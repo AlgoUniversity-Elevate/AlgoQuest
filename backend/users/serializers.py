@@ -18,6 +18,7 @@ class UserSerializer(serializers.ModelSerializer):
             'name': instance.first_name or instance.username,
             'phone': instance.phone or '',
             'avatar': instance.avatar or '',
+            'isStaff': instance.is_staff,
         }
 
 

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
-import { User, LogOut, ChevronDown, LayoutDashboard, Settings, Layers } from "lucide-react";
+import { User, LogOut, ChevronDown, LayoutDashboard, Settings, Layers, PenLine, ShieldAlert } from "lucide-react";
 import { useAuth } from "~/lib/auth";
 import { cn } from "~/lib/utils";
 
@@ -104,6 +104,14 @@ export function UserMenu() {
                 Showcase
               </Link>
               <Link
+                to="/my-assignments"
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+              >
+                <PenLine className="w-4 h-4 text-muted" />
+                My Assignments
+              </Link>
+              <Link
                 to="/profile"
                 onClick={() => setIsOpen(false)}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
@@ -111,6 +119,16 @@ export function UserMenu() {
                 <Settings className="w-4 h-4 text-muted" />
                 Profile
               </Link>
+              {user.isStaff && (
+                <Link
+                  to="/mentor"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
+                >
+                  <ShieldAlert className="w-4 h-4 text-primary" />
+                  Mentor Dashboard
+                </Link>
+              )}
               <div className="my-1 border-t border-border" />
               <button
                 onClick={handleLogout}

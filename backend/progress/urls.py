@@ -8,4 +8,5 @@ urlpatterns = [
     path('/lesson/<int:lesson_id>/mcq', views.submit_mcq, name='lesson-mcq-submit'),
     path('/lesson/<int:lesson_id>/bookmark', views.toggle_bookmark, name='toggle-bookmark'),
     path('/bookmarks', views.list_bookmarks, name='list-bookmarks'),
+    path('/my-assignments', views.my_assignments, name='my-assignments'),
 ]

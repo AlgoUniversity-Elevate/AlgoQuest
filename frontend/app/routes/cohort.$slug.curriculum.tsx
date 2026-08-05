@@ -16,6 +16,7 @@ import {
 } from "~/lib/api";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
+import { AssignmentContent } from "~/components/curriculum/AssignmentContent";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 
@@ -92,7 +93,9 @@ function Sidebar({
 }: {
   modules: CurriculumModule[];
   currentLessonId: number | null;
+  currentAssignmentId?: number | null;
   onSelectLesson: (lessonId: number) => void;
+  onSelectAssignment?: (assignmentId: number) => void;
   onCompleteLesson: (lessonId: number, completed: boolean) => void;
   onMobileSidebarToggle?: () => void;
   bookmarkedLessonIds?: Set<number>;
@@ -214,6 +217,50 @@ function Sidebar({
                               <>
                                 <span className="mx-1">&#8226;</span>
                                 <span>{formatDuration(lesson.estimatedDurationSeconds ?? 0)}</span>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                  {mod.assignments?.map((assignment) => {
+                    const isActive = assignment.id === currentAssignmentId;
+                    return (
+                      <li
+                        key={`assignment-${assignment.id}`}
+                        className={[
+                          "relative flex items-start gap-3 px-4 py-2.5 cursor-pointer transition-colors",
+                          isActive
+                            ? "bg-primary/10 border-l-2 border-primary"
+                            : "border-l-2 border-transparent hover:bg-surface-2",
+                        ].join(" ")}
+                        onClick={() => onSelectAssignment?.(assignment.id)}
+                      >
+                        <div className="shrink-0 mt-0.5">
+                          {assignment.status === "GRADED" ? (
+                            <CheckCircle className="w-4 h-4 text-green-500" />
+                          ) : assignment.status === "SUBMITTED" ? (
+                            <CheckCircle className="w-4 h-4 text-primary" />
+                          ) : assignment.status === "LATE" ? (
+                            <CheckCircle className="w-4 h-4 text-yellow-500" />
+                          ) : (
+                            <Circle className={`w-4 h-4 ${isActive ? "text-primary" : "text-muted"}`} />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-sm leading-snug ${isActive ? "text-primary font-medium" : "text-foreground"}`}>
+                            {assignment.title}
+                          </p>
+                          <p className="flex items-center gap-1 text-xs text-muted mt-0.5">
+                            <PenLine className="w-3 h-3" />
+                            <span>Assignment</span>
+                            {assignment.status === "GRADED" && assignment.mySubmission && (
+                              <>
+                                <span className="mx-1">&#8226;</span>
+                                <span className="text-green-500 font-medium">
+                                  {assignment.mySubmission.obtainedMarks} / {assignment.maxMarks}
+                                </span>
                               </>
                             )}
                           </p>
@@ -1856,6 +1903,31 @@ export default function CurriculumPage() {
   const [currentLesson, setCurrentLesson] = useState<CurriculumLesson | null>(
     null,
   );
+  const [currentAssignment, setCurrentAssignment] = useState<CurriculumAssignment | null>(null);
+
+  useEffect(() => {
+    if (currentLesson && curriculum && slug) {
+      // Find the module containing this lesson to get its ID
+      let moduleId = 0;
+      for (const mod of curriculum.modules) {
+        if (mod.lessons.some(l => l.id === currentLesson.id)) {
+          moduleId = mod.id;
+          break;
+        }
+      }
+
+      addRecentLesson({
+        lessonId: currentLesson.id,
+        lessonTitle: currentLesson.title,
+        lessonUrl: `/cohort/${slug}/curriculum?lesson=${currentLesson.id}`,
+        cohortSlug: slug,
+        cohortName: curriculum.cohort?.name || "Course",
+        type: "video" in currentLesson ? "video" : "notes" in currentLesson ? "notes" : "mcqs" in currentLesson ? "mcq" : "unknown",
+        moduleId,
+      });
+    }
+  }, [currentLesson?.id]);
+
 
   const { isBlackedOut } = useScreenProtection({
     user,
@@ -1875,6 +1947,7 @@ export default function CurriculumPage() {
   );
 
   const lessonIdParam = searchParams.get("lesson");
+  const assignmentIdParam = searchParams.get("assignment");
 
   // Redirect unauthenticated users to signin, preserving destination
   useEffect(() => {
@@ -1903,11 +1976,23 @@ export default function CurriculumPage() {
         }
         setCurriculum(data);
 
-        // Determine initial lesson
-        const requestedId = lessonIdParam ? parseInt(lessonIdParam, 10) : null;
+        // Determine initial lesson or assignment
+        const requestedLessonId = lessonIdParam ? parseInt(lessonIdParam, 10) : null;
+        const requestedAssignmentId = assignmentIdParam ? parseInt(assignmentIdParam, 10) : null;
         const firstLesson = data.modules[0]?.lessons[0];
-        const initialLesson = requestedId
-          ? (findLesson(data.modules, requestedId) ?? firstLesson)
+        
+        if (requestedAssignmentId) {
+          const foundAssignment = findAssignment(data.modules, requestedAssignmentId);
+          if (foundAssignment) {
+            setCurrentAssignment(foundAssignment);
+            setCurrentLesson(null);
+            setIsLoading(false);
+            return;
+          }
+        }
+        
+        const initialLesson = requestedLessonId
+          ? (findLesson(data.modules, requestedLessonId) ?? firstLesson)
           : firstLesson;
 
         if (initialLesson) {
@@ -1936,6 +2021,19 @@ export default function CurriculumPage() {
     return undefined;
   };
 
+  const findAssignment = (
+    modules: CurriculumModule[],
+    assignmentId: number,
+  ): CurriculumAssignment | undefined => {
+    for (const mod of modules) {
+      if (mod.assignments) {
+        const found = mod.assignments.find((a) => a.id === assignmentId);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  };
+
   const loadLesson = useCallback(
     async (
       cohortSlug: string,
@@ -1946,6 +2044,7 @@ export default function CurriculumPage() {
       try {
         const data = await api.getLesson(cohortSlug, lessonId);
         setCurrentLesson(data.lesson);
+        setCurrentAssignment(null);
         setSearchParams({ lesson: String(lessonId) }, { replace: true });
       } catch {
         // Fall back to the lesson metadata we already have
@@ -1953,7 +2052,10 @@ export default function CurriculumPage() {
           (curriculumData ?? curriculum)?.modules ?? [],
           lessonId,
         );
-        if (meta) setCurrentLesson(meta);
+        if (meta) {
+          setCurrentLesson(meta);
+          setCurrentAssignment(null);
+        }
       } finally {
         setLessonLoading(false);
         setIsLoading(false);
@@ -1966,6 +2068,17 @@ export default function CurriculumPage() {
     if (!slug) return;
     loadLesson(slug, lessonId);
     setActiveView("lesson");
+  };
+
+  const handleSelectAssignment = (assignmentId: number) => {
+    if (!slug || !curriculum) return;
+    const assignment = findAssignment(curriculum.modules, assignmentId);
+    if (assignment) {
+      setCurrentAssignment(assignment);
+      setCurrentLesson(null);
+      setSearchParams({ assignment: String(assignmentId) }, { replace: true });
+      setActiveView("lesson");
+    }
   };
 
   const handleToggleBookmark = async (lessonId: number, e: React.MouseEvent) => {
@@ -2123,7 +2236,9 @@ export default function CurriculumPage() {
               <Sidebar
                 modules={curriculum.modules}
                 currentLessonId={currentLesson?.id ?? null}
+                currentAssignmentId={currentAssignment?.id ?? null}
                 onSelectLesson={handleSelectLesson}
+                onSelectAssignment={handleSelectAssignment}
                 onCompleteLesson={handleCompleteLesson}
                 bookmarkedLessonIds={bookmarkedLessonIds}
                 onToggleBookmark={handleToggleBookmark}
@@ -2140,7 +2255,9 @@ export default function CurriculumPage() {
           <Sidebar
             modules={curriculum.modules}
             currentLessonId={currentLesson?.id ?? null}
+            currentAssignmentId={currentAssignment?.id ?? null}
             onSelectLesson={handleSelectLesson}
+            onSelectAssignment={handleSelectAssignment}
             onCompleteLesson={handleCompleteLesson}
             bookmarkedLessonIds={bookmarkedLessonIds}
             onToggleBookmark={handleToggleBookmark}
@@ -2170,6 +2287,11 @@ export default function CurriculumPage() {
                   onLessonComplete={() => {}}
                   isBookmarked={bookmarkedLessonIds.has(currentLesson.id)}
                   onToggleBookmark={handleToggleBookmark}
+                />
+              ) : currentAssignment ? (
+                <AssignmentContent
+                  assignment={currentAssignment}
+                  cohortSlug={slug!}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center py-24 text-center">

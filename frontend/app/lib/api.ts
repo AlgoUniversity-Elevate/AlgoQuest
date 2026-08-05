@@ -111,6 +111,7 @@ export interface User {
   name: string;
   phone?: string;
   avatar?: string;
+  isStaff?: boolean;
 }
 
 export interface AuthResponse {
@@ -355,15 +356,20 @@ async function apiFetch<T>(endpoint: string, options?: RequestInit, _retried = f
     }
   }
 
+  const headers = {
+    ...authHeader,
+    ...options?.headers,
+  } as Record<string, string>;
+
+  if (!(options?.body instanceof FormData) && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
   const url = `${API_BASE_URL}${endpoint}`;
   const response = await fetch(url, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeader,
-      ...options?.headers,
-    },
+    headers,
   });
 
   if (response.status === 401 && !_retried && !endpoint.startsWith("/api/auth/")) {
@@ -899,6 +905,24 @@ export const api = {
     );
   },
 
+  async submitAssignment(cohortSlug: string, assignmentId: number, formData: FormData): Promise<{ submission: AssignmentSubmission }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ submission: AssignmentSubmission }>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}/submit`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+  },
+
+  async getMyAssignments(): Promise<{ upcoming: (CurriculumAssignment & { cohortSlug: string })[]; submitted: (CurriculumAssignment & { cohortSlug: string })[]; overdue: (CurriculumAssignment & { cohortSlug: string })[]; graded: (CurriculumAssignment & { cohortSlug: string })[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ upcoming: (CurriculumAssignment & { cohortSlug: string })[]; submitted: (CurriculumAssignment & { cohortSlug: string })[]; overdue: (CurriculumAssignment & { cohortSlug: string })[]; graded: (CurriculumAssignment & { cohortSlug: string })[] }>("/api/progress/my-assignments", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   async updateLessonChecklist(
     lessonId: number,
     type: "video" | "notes" | "mcq" | "assignment",
@@ -1080,6 +1104,64 @@ export const api = {
       }
     );
   },
+
+
+  // ── Mentor Assignment APIs ────────────────────────────────────────────────
+
+  async getMentorModuleAssignments(cohortSlug: string, moduleId: number): Promise<{ assignments: CurriculumAssignment[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ assignments: CurriculumAssignment[] }>(`/api/curriculum/${cohortSlug}/modules/${moduleId}/assignments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async createMentorAssignment(cohortSlug: string, moduleId: number, formData: FormData): Promise<{ assignment: CurriculumAssignment }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ assignment: CurriculumAssignment }>(`/api/curriculum/${cohortSlug}/modules/${moduleId}/assignments`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+  },
+
+  async updateMentorAssignment(cohortSlug: string, assignmentId: number, formData: FormData): Promise<{ assignment: CurriculumAssignment }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ assignment: CurriculumAssignment }>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+  },
+
+  async deleteMentorAssignment(cohortSlug: string, assignmentId: number): Promise<void> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    await apiFetch<void>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getMentorAssignmentSubmissions(cohortSlug: string, assignmentId: number): Promise<{ submissions: AssignmentSubmission[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ submissions: AssignmentSubmission[] }>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}/submissions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async gradeMentorSubmission(cohortSlug: string, submissionId: number, data: { obtained_marks: number, feedback: string }): Promise<{ submission: AssignmentSubmission }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ submission: AssignmentSubmission }>(`/api/curriculum/${cohortSlug}/submissions/${submissionId}/grade`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+  },
 };
 
 
@@ -1149,12 +1231,63 @@ export interface CurriculumModule {
   durationSeconds: number;
   batches: { id: number; name: string }[];
   lessons: CurriculumLesson[];
+  assignments?: CurriculumAssignment[];
 }
 
 export interface CurriculumResponse {
   cohort: { id: number; name: string; slug: string };
   isEnrolled: boolean;
   modules: CurriculumModule[];
+}
+
+export interface SubmissionAttempt {
+  id: number;
+  attemptNumber: number;
+  textAnswer?: string;
+  fileUploadUrl?: string;
+  submittedAt: string;
+}
+
+export interface AssignmentSubmission {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentEmail: string;
+  obtainedMarks?: number;
+  feedback?: string;
+  gradedAt?: string;
+  gradedById?: number;
+  status: "NOT_SUBMITTED" | "SUBMITTED" | "LATE" | "GRADED";
+  attempts: SubmissionAttempt[];
+  latestAttempt?: SubmissionAttempt;
+}
+
+export interface CurriculumAssignment {
+  id: number;
+  module: number;
+  title: string;
+  description: string;
+  attachmentUrl?: string;
+  dueDate: string;
+  allowLateSubmission: boolean;
+  maxMarks: number;
+  publishedAt?: string;
+  createdById: number;
+  createdAt: string;
+  updatedAt: string;
+  mySubmission?: AssignmentSubmission;
+  status: "NOT_SUBMITTED" | "SUBMITTED" | "LATE" | "GRADED";
+  statistics?: {
+    total_enrolled: number;
+    total_submitted: number;
+    pending_grading: number;
+    late_submissions: number;
+    graded_count: number;
+    submission_rate: number;
+    avg_marks: number;
+    highest_marks: number;
+    lowest_marks: number;
+  };
 }
 
 

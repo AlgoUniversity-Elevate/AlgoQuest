@@ -15,4 +15,10 @@ urlpatterns = [
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/reply', views.lesson_post_reply, name='lesson-post-reply'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/reply/<int:reply_id>', views.edit_or_delete_lesson_reply, name='edit-delete-lesson-reply'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/upvote', views.upvote_lesson_post, name='upvote-lesson-post'),
+    # Assignments
+    path('/<slug:cohort_slug>/modules/<int:module_id>/assignments', views.module_assignments, name='module-assignments'),
+    path('/<slug:cohort_slug>/assignments/<int:assignment_id>', views.assignment_detail_view, name='assignment-detail'),
+    path('/<slug:cohort_slug>/assignments/<int:assignment_id>/submissions', views.assignment_submissions, name='assignment-submissions'),
+    path('/<slug:cohort_slug>/assignments/<int:assignment_id>/submit', views.submit_assignment, name='submit-assignment'),
+    path('/<slug:cohort_slug>/submissions/<int:submission_id>/grade', views.grade_submission, name='grade-submission'),
 ]

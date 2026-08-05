@@ -1,6 +1,7 @@
 from datetime import timedelta
+from django.utils import timezone
 from rest_framework import serializers
-from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed, VideoNote, LessonPost, LessonReply
+from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed, VideoNote, LessonPost, LessonReply, Assignment, AssignmentSubmission, SubmissionAttempt
 from progress.models import LessonProgress
 
 
@@ -136,10 +137,11 @@ class ModuleSerializer(serializers.ModelSerializer):
     durationSeconds = serializers.SerializerMethodField()
     batches = serializers.SerializerMethodField()
     lessons = serializers.SerializerMethodField()
+    assignments = serializers.SerializerMethodField()
 
     class Meta:
         model = Module
-        fields = ('id', 'title', 'description', 'order', 'isPublished', 'durationSeconds', 'batches', 'lessons')
+        fields = ('id', 'title', 'description', 'order', 'isPublished', 'durationSeconds', 'batches', 'lessons', 'assignments')
 
     def get_durationSeconds(self, obj):
         return sum(l.estimated_duration_seconds for l in obj.lessons.all() if l.is_published)
@@ -157,6 +159,14 @@ class ModuleSerializer(serializers.ModelSerializer):
             else:
                 result.append(LockedLessonSerializer(lesson, context=self.context).data)
         return result
+
+    def get_assignments(self, obj):
+        is_enrolled = self.context.get('is_enrolled', False)
+        # Students only see published assignments
+        assignments = obj.assignments.all()
+        if not self.context.get('request').user.is_staff:
+            assignments = assignments.filter(published_at__lte=timezone.now())
+        return [AssignmentSerializer(a, context=self.context).data for a in assignments]
 
 
 class VideoNoteSerializer(serializers.ModelSerializer):
@@ -267,3 +277,109 @@ class ModuleAdminSerializer(serializers.ModelSerializer):
 
     def get_lessons(self, obj):
         return [LessonAdminSerializer(lesson, context=self.context).data for lesson in obj.lessons.all()]
+
+
+class SubmissionAttemptSerializer(serializers.ModelSerializer):
+    textAnswer = serializers.CharField(source='text_answer', allow_blank=True, required=False)
+    fileUploadUrl = serializers.SerializerMethodField()
+    submittedAt = serializers.DateTimeField(source='submitted_at', read_only=True)
+    attemptNumber = serializers.IntegerField(source='attempt_number', read_only=True)
+
+    class Meta:
+        model = SubmissionAttempt
+        fields = ('id', 'attemptNumber', 'textAnswer', 'fileUploadUrl', 'submittedAt')
+
+    def get_fileUploadUrl(self, obj):
+        if obj.file_upload:
+            return _absolute_url(obj.file_upload.url, self.context)
+        return None
+
+
+class AssignmentSubmissionSerializer(serializers.ModelSerializer):
+    studentId = serializers.IntegerField(source='student.id', read_only=True)
+    studentName = serializers.SerializerMethodField()
+    studentEmail = serializers.CharField(source='student.email', read_only=True)
+    obtainedMarks = serializers.DecimalField(source='obtained_marks', max_digits=5, decimal_places=2, required=False, allow_null=True)
+    gradedAt = serializers.DateTimeField(source='graded_at', read_only=True)
+    gradedById = serializers.IntegerField(source='graded_by_id', read_only=True)
+    attempts = SubmissionAttemptSerializer(many=True, read_only=True)
+    latestAttempt = SubmissionAttemptSerializer(source='latest_attempt', read_only=True)
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AssignmentSubmission
+        fields = (
+            'id', 'studentId', 'studentName', 'studentEmail', 'obtainedMarks', 
+            'feedback', 'gradedAt', 'gradedById', 'status', 'attempts', 'latestAttempt'
+        )
+
+    def get_studentName(self, obj):
+        return obj.student.get_full_name().strip() or obj.student.username
+
+    def get_status(self, obj):
+        if obj.graded_at:
+            return 'GRADED'
+        if not obj.latest_attempt:
+            return 'NOT_SUBMITTED'
+        if obj.latest_attempt.submitted_at > obj.assignment.due_date:
+            return 'LATE'
+        return 'SUBMITTED'
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    attachmentUrl = serializers.SerializerMethodField()
+    dueDate = serializers.DateTimeField(source='due_date')
+    allowLateSubmission = serializers.BooleanField(source='allow_late_submission')
+    maxMarks = serializers.DecimalField(source='max_marks', max_digits=5, decimal_places=2)
+    createdById = serializers.IntegerField(source='created_by_id', read_only=True)
+    createdAt = serializers.DateTimeField(source='created_at', read_only=True)
+    updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
+    publishedAt = serializers.DateTimeField(source='published_at', required=False, allow_null=True)
+    
+    mySubmission = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Assignment
+        fields = (
+            'id', 'module', 'title', 'description', 'attachmentUrl', 
+            'dueDate', 'allowLateSubmission', 'maxMarks', 'publishedAt',
+            'createdById', 'createdAt', 'updatedAt', 'mySubmission', 'status'
+        )
+
+    def get_attachmentUrl(self, obj):
+        if obj.attachment:
+            return _absolute_url(obj.attachment.url, self.context)
+        return None
+
+    def get_mySubmission(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return None
+        submission = AssignmentSubmission.objects.filter(assignment=obj, student=request.user).first()
+        if submission:
+            return AssignmentSubmissionSerializer(submission, context=self.context).data
+        return None
+
+    def get_status(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return 'NOT_SUBMITTED'
+        submission = AssignmentSubmission.objects.filter(assignment=obj, student=request.user).first()
+        if submission:
+            if submission.graded_at:
+                return 'GRADED'
+            if submission.latest_attempt and submission.latest_attempt.submitted_at > obj.due_date:
+                return 'LATE'
+            return 'SUBMITTED'
+        return 'NOT_SUBMITTED'
+
+class MentorAssignmentSerializer(AssignmentSerializer):
+    statistics = serializers.SerializerMethodField()
+
+    class Meta(AssignmentSerializer.Meta):
+        fields = AssignmentSerializer.Meta.fields + ('statistics',)
+
+    def get_statistics(self, obj):
+        return getattr(obj, 'precalculated_stats', None)
+
