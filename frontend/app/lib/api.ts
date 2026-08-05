@@ -878,6 +878,37 @@ export const api = {
       body: JSON.stringify({ content }),
     });
   },
+  // ── Certificates ──────────────────────────────────────────────────────────
+
+  async getCertificateStatus(): Promise<{ certificates: CertificateStatusEntry[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ certificates: CertificateStatusEntry[] }>("/api/certificates/status", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async submitCertificateRequest(
+    cohortSlug: string,
+    data: CertificateRequestSubmitData,
+  ): Promise<{ message: string; id: number }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ message: string; id: number }>("/api/certificates/submit", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ cohortSlug, ...data }),
+    });
+  },
+
+  async verifyCertificate(verificationId: string): Promise<PublicCertificateInfo> {
+    return apiFetch<PublicCertificateInfo>(`/api/certificates/verify/${verificationId}`, {});
+  },
+
+  getCertificateDownloadUrl(verificationId: string): string {
+    return `${API_BASE_URL}/api/certificates/${verificationId}/download`;
+  },
+
   async getLessonChecklist(lessonId: number): Promise<LessonChecklist> {
     const token =
       typeof window !== "undefined"
@@ -1371,6 +1402,53 @@ export interface MyShowcaseSubmission {
   project_title: string;
   status: 'pending' | 'approved' | 'rejected';
   submitted_at: string;
+}
+
+// ── Certificate types ──────────────────────────────────────────────────────
+
+export interface CertificateStageStatus {
+  name: string;
+  order: number;
+  decision: "approved" | "rejected" | null;
+}
+
+export interface CertificateRequestStatus {
+  id: number;
+  status: "pending" | "approved" | "rejected";
+  submittedAt: string;
+  rejectionReason: string;
+  stages: CertificateStageStatus[];
+}
+
+export interface IssuedCertificateInfo {
+  verificationId: string;
+  certificateNumber: string;
+  issuedAt: string;
+  revoked: boolean;
+}
+
+export interface CertificateStatusEntry {
+  cohortSlug: string;
+  cohortName: string;
+  eligible: boolean;
+  overallPercent: number;
+  request: CertificateRequestStatus | null;
+  certificate: IssuedCertificateInfo | null;
+}
+
+export interface CertificateRequestSubmitData {
+  project_url: string;
+  demo_url?: string;
+  linkedin_url?: string;
+}
+
+export interface PublicCertificateInfo {
+  valid: boolean;
+  certificateNumber: string;
+  studentName: string;
+  cohortName: string;
+  issuedAt: string;
+  revoked: boolean;
 }
 
 // ── Discussion / Lecture Thread types ─────────────────────────────────────────

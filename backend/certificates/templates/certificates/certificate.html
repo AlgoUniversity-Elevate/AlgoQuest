@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: 297mm 210mm; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #faf6ee;
+  }
+  .sheet {
+    width: 297mm;
+    height: 210mm;
+    position: relative;
+    padding: 14mm 18mm;
+    background: #faf6ee;
+    border: 2px solid #c9a34e;
+    outline: 10px solid #ffffff;
+    outline-offset: -10mm;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo { height: 34px; }
+  .cert-id { text-align: right; font-family: Arial, sans-serif; font-size: 10px; color: #b23b3b; }
+  .cert-id .label { color: #555; letter-spacing: 1px; }
+  .title-block { text-align: center; margin-top: 18mm; }
+  .title {
+    font-family: Arial, sans-serif;
+    font-weight: 800;
+    font-size: 46px;
+    letter-spacing: 4px;
+    color: #12213b;
+    margin: 0;
+  }
+  .subtitle {
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+    letter-spacing: 6px;
+    color: #c9a34e;
+    margin: 2px 0 0;
+  }
+  .certify-line { text-align: center; margin-top: 10mm; font-size: 15px; color: #333; }
+  .student-name {
+    text-align: center;
+    font-family: 'Brush Script MT', 'Segoe Script', cursive;
+    font-size: 46px;
+    color: #12213b;
+    margin: 4mm 0;
+  }
+  .completed-line { text-align: center; font-size: 15px; color: #333; margin-top: 4mm; }
+  .cohort-name { text-align: center; font-family: Arial, sans-serif; font-weight: 700; font-size: 24px; color: #b23b3b; margin: 3mm 0; }
+  .cohort-desc { text-align: center; font-size: 12px; color: #666; max-width: 160mm; margin: 0 auto; }
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 16mm;
+    margin-top: 12mm;
+    font-family: Arial, sans-serif;
+  }
+  .stat { text-align: center; }
+  .stat .stat-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+  .stat .stat-value { font-size: 13px; color: #12213b; font-weight: 700; margin-top: 2px; }
+  .footer {
+    position: absolute;
+    bottom: 16mm;
+    left: 18mm;
+    right: 18mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .signature { text-align: center; width: 60mm; }
+  .signature .sig-name { font-family: 'Brush Script MT', 'Segoe Script', cursive; font-size: 22px; color: #12213b; }
+  .signature .sig-line { border-top: 1px solid #999; margin-top: 2mm; padding-top: 2mm; font-family: Arial, sans-serif; }
+  .signature .sig-title { font-size: 10px; color: #b23b3b; font-weight: 700; }
+  .signature .sig-role { font-size: 10px; color: #666; }
+  .seal {
+    width: 22mm; height: 22mm; border-radius: 50%;
+    border: 2px solid #c9a34e; display: flex; align-items: center; justify-content: center;
+    font-family: Arial, sans-serif; font-size: 8px; color: #c9a34e; text-align: center; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      {% if logo_data_uri %}<img class="logo" src="{{ logo_data_uri }}" alt="AlgoUniversity">{% else %}<div></div>{% endif %}
+      <div class="cert-id">
+        <div class="label">CERTIFICATE ID</div>
+        <div>{{ certificate.certificate_number }}</div>
+      </div>
+    </div>
+
+    <div class="title-block">
+      <p class="title">CERTIFICATE</p>
+      <p class="subtitle">OF COMPLETION</p>
+    </div>
+
+    <p class="certify-line">This is to certify that</p>
+    <p class="student-name">{{ student_name }}</p>
+    <p class="completed-line">has successfully completed the course</p>
+    <p class="cohort-name">{{ cohort.name }}</p>
+    {% if cohort.description %}<p class="cohort-desc">{{ cohort.description }}</p>{% endif %}
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Completion Date</div>
+        <div class="stat-value">{{ certificate.issued_at|date:"d F, Y" }}</div>
+      </div>
+      {% if cohort.duration %}
+      <div class="stat">
+        <div class="stat-label">Duration</div>
+        <div class="stat-value">{{ cohort.duration }}</div>
+      </div>
+      {% endif %}
+      {% if cohort.level %}
+      <div class="stat">
+        <div class="stat-label">Level</div>
+        <div class="stat-value">{{ cohort.level }}</div>
+      </div>
+      {% endif %}
+      <div class="stat">
+        <div class="stat-label">Credential</div>
+        <div class="stat-value">Verified</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="signature">
+        <div class="sig-name">Swapnil Daga</div>
+        <div class="sig-line">
+          <div class="sig-title">Swapnil Daga</div>
+          <div class="sig-role">Instructor</div>
+        </div>
+      </div>
+      <div class="seal">LEARN<br>PRACTICE<br>GROW</div>
+      <div class="signature">
+        <div class="sig-name">Pankaj Singh</div>
+        <div class="sig-line">
+          <div class="sig-title">Pankaj Singh</div>
+          <div class="sig-role">Co-Founder, AlgoUniversity</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

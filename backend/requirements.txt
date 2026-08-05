@@ -15,6 +15,6 @@ requests==2.32.5
 sqlparse==0.5.5
 urllib3==2.6.3
 gunicorn==23.0.0
-
 mutagen==1.48.1
 yt-dlp==2026.7.4
+weasyprint==69.0

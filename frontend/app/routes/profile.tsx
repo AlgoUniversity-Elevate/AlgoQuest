@@ -39,8 +39,9 @@ import {
 import { Button, Card, CardContent, Badge, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
 import { useToast } from "~/lib/toast";
-import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
+import { api, type ProfileData, type ProfileEnrollment, type CertificateStatusEntry } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
+import { CertificateStatusCard } from "~/components/certificates/CertificateStatusCard";
 import { StickyHeader } from "~/components/vsl";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
@@ -558,7 +559,15 @@ function ActivityHeatmap({
 }
 
 // ── Course Progress Card ──────────────────────────────────────────────────────
-function CourseProgressCard({ enrollment }: { enrollment: ProfileEnrollment }) {
+function CourseProgressCard({
+  enrollment,
+  certEntry,
+  onCertChanged,
+}: {
+  enrollment: ProfileEnrollment;
+  certEntry?: CertificateStatusEntry;
+  onCertChanged: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   const enrolledDate = new Date(enrollment.enrolledAt).toLocaleDateString(
@@ -637,6 +646,7 @@ function CourseProgressCard({ enrollment }: { enrollment: ProfileEnrollment }) {
           </div>
         </div>
       </div>
+      {certEntry && <CertificateStatusCard entry={certEntry} onChanged={onCertChanged} />}
       <button
         onClick={() => setExpanded((e) => !e)}
         className="flex items-center gap-1 mt-4 text-xs text-muted hover:text-foreground transition-colors"
@@ -718,9 +728,13 @@ function CourseProgressCard({ enrollment }: { enrollment: ProfileEnrollment }) {
 function Overview({
   profile,
   onEditProfile,
+  certificates,
+  onCertChanged,
 }: {
   profile: ProfileData;
   onEditProfile: () => void;
+  certificates: CertificateStatusEntry[];
+  onCertChanged: () => void;
 }) {
   const [range, setRange] = useState<"3m" | "6m" | "1y">("1y");
   const { user, stats, enrollments, activityHeatmap, badges } = profile;
@@ -910,7 +924,12 @@ function Overview({
             </h2>
             <div className="space-y-4">
               {enrollments.map((e) => (
-                <CourseProgressCard key={e.cohortSlug} enrollment={e} />
+                <CourseProgressCard
+                  key={e.cohortSlug}
+                  enrollment={e}
+                  certEntry={certificates.find((c) => c.cohortSlug === e.cohortSlug)}
+                  onCertChanged={onCertChanged}
+                />
               ))}
             </div>
           </div>
@@ -1256,6 +1275,10 @@ export default function Profile() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [certificates, setCertificates] = useState<CertificateStatusEntry[]>([]);
+  const refetchCertificates = () => {
+    api.getCertificateStatus().then((r) => setCertificates(r.certificates)).catch(() => {});
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "settings">(
@@ -1292,6 +1315,7 @@ export default function Profile() {
         setError(err instanceof Error ? err.message : "Failed to load profile"),
       )
       .finally(() => setIsLoading(false));
+    refetchCertificates();
   }, [isAuthenticated, checkAndFireConfetti]);
 
   if (authLoading) {
@@ -1376,6 +1400,8 @@ export default function Profile() {
                 <Overview
                   profile={profile}
                   onEditProfile={() => setActiveTab("settings")}
+                  certificates={certificates}
+                  onCertChanged={refetchCertificates}
                 />
               </motion.div>
             ) : (

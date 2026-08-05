@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'security',
     'devices',
     'showcase',
+    'certificates',
 ]
 
 MIDDLEWARE = [
@@ -241,3 +242,11 @@ DEVICE_TRANSFER_TICKET_MAX_AGE_SECONDS = int(os.getenv('DEVICE_TRANSFER_TICKET_M
 # Set to True to disable device-mismatch blocking while still registering/logging
 # devices (Phase 3 "shadow mode" of the rollout) — flip to False to enforce.
 DEVICE_BINDING_SHADOW_MODE = os.getenv('DEVICE_BINDING_SHADOW_MODE', 'True').lower() == 'true'
+
+# Verified Completion Certificates
+CERTIFICATE_ADMIN_EMAILS = [
+    e.strip() for e in os.getenv('CERTIFICATE_ADMIN_EMAILS', '').split(',') if e.strip()
+]
+CERTIFICATE_APPROVAL_COOLDOWN_HOURS = int(os.getenv('CERTIFICATE_APPROVAL_COOLDOWN_HOURS', '24'))
+# % of lessons required in EVERY module before a student is eligible to request a certificate.
+CERTIFICATE_COMPLETION_THRESHOLD_PCT = int(os.getenv('CERTIFICATE_COMPLETION_THRESHOLD_PCT', '100'))
