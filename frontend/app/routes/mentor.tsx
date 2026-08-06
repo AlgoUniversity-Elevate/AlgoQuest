@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "~/lib/auth";
-import { api, Cohort, CurriculumModule, CurriculumAssignment, AssignmentSubmission } from "~/lib/api";
+import { api, type Cohort, type CurriculumModule, type CurriculumAssignment, type AssignmentSubmission } from "~/lib/api";
 import { Container, Section, Card, CardContent } from "~/components/ui";
 import { StickyHeader } from "~/components/vsl";
 import { ArrowLeft, Plus, Edit2, CheckCircle, Clock, ChevronRight, FileText, Download, Users } from "lucide-react";
@@ -240,13 +240,13 @@ export default function MentorDashboard() {
                   {gradingSubmission ? (
                     <Card className="border-primary">
                       <CardContent className="p-6">
-                        <h3 className="text-lg font-bold mb-4">Grade Submission: {gradingSubmission.student.name}</h3>
+                        <h3 className="text-lg font-bold mb-4">Grade Submission: {gradingSubmission.studentName}</h3>
                         <div className="mb-6 p-4 bg-surface-2 rounded-lg text-sm whitespace-pre-wrap">
-                          {gradingSubmission.latest_attempt?.text_answer || "No text provided"}
+                          {gradingSubmission.latestAttempt?.textAnswer || "No text provided"}
                         </div>
-                        {gradingSubmission.latest_attempt?.file_upload && (
+                        {gradingSubmission.latestAttempt?.fileUploadUrl && (
                           <div className="mb-6">
-                            <a href={gradingSubmission.latest_attempt.file_upload} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline">
+                            <a href={gradingSubmission.latestAttempt.fileUploadUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline">
                               <Download className="w-4 h-4" /> View Attachment
                             </a>
                           </div>
@@ -289,23 +289,23 @@ export default function MentorDashboard() {
                         <Card key={sub.id}>
                           <CardContent className="p-4 flex items-center justify-between">
                             <div>
-                              <p className="font-semibold">{sub.student.name} <span className="text-sm font-normal text-muted">({sub.student.email})</span></p>
+                              <p className="font-semibold">{sub.studentName} <span className="text-sm font-normal text-muted">({sub.studentEmail})</span></p>
                               <div className="text-sm mt-1 flex gap-4">
                                 <span>Status: {sub.status}</span>
-                                {sub.graded_at && <span className="text-green-500">Marks: {sub.obtained_marks}</span>}
+                                {sub.gradedAt && <span className="text-green-500">Marks: {sub.obtainedMarks}</span>}
                               </div>
                             </div>
                             <button
                               onClick={() => {
                                 setGradingSubmission(sub);
                                 setGradeData({
-                                  obtained_marks: sub.obtained_marks || 0,
+                                  obtained_marks: sub.obtainedMarks || 0,
                                   feedback: sub.feedback || ""
                                 });
                               }}
                               className="px-4 py-2 bg-primary/10 text-primary rounded-lg text-sm font-medium hover:bg-primary/20"
                             >
-                              {sub.graded_at ? "Edit Grade" : "Grade"}
+                              {sub.gradedAt ? "Edit Grade" : "Grade"}
                             </button>
                           </CardContent>
                         </Card>

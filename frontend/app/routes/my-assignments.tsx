@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "~/lib/auth";
-import { api, CurriculumAssignment } from "~/lib/api";
+import { api, type CurriculumAssignment } from "~/lib/api";
 import { Container, Section, Card, CardContent } from "~/components/ui";
 import { StickyHeader } from "~/components/vsl";
 import { format, isPast } from "date-fns";

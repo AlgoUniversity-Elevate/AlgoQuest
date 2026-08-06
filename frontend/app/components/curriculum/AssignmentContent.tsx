@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CurriculumAssignment, api } from "~/lib/api";
+import { type CurriculumAssignment, api } from "~/lib/api";
 import { format, isPast, formatDistanceToNow } from "date-fns";
 import { Paperclip, Calendar, CheckCircle, Clock, XCircle, FileText, UploadCloud, AlertCircle, Loader2, Link as LinkIcon, Download } from "lucide-react";
 

@@ -10,6 +10,7 @@ import {
   type CurriculumMCQ,
   type CurriculumResponse,
   type CurriculumEmbed,
+  type CurriculumAssignment,
   type VideoNote,
   type LessonPost,
   type LessonReply,
@@ -85,7 +86,9 @@ function LessonIcon({
 function Sidebar({
   modules,
   currentLessonId,
+  currentAssignmentId,
   onSelectLesson,
+  onSelectAssignment,
   onCompleteLesson,
   onMobileSidebarToggle,
   bookmarkedLessonIds,
@@ -1916,15 +1919,15 @@ export default function CurriculumPage() {
         }
       }
 
-      addRecentLesson({
+      api.addRecentLesson({
         lessonId: currentLesson.id,
         lessonTitle: currentLesson.title,
         lessonUrl: `/cohort/${slug}/curriculum?lesson=${currentLesson.id}`,
         cohortSlug: slug,
         cohortName: curriculum.cohort?.name || "Course",
-        type: "video" in currentLesson ? "video" : "notes" in currentLesson ? "notes" : "mcqs" in currentLesson ? "mcq" : "unknown",
+        type: currentLesson.video ? "video" : currentLesson.notes?.length ? "notes" : currentLesson.mcqs?.length ? "mcq" : "unknown",
         moduleId,
-      });
+      }).catch(() => {});
     }
   }, [currentLesson?.id]);
 
