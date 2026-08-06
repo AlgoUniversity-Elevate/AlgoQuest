@@ -131,7 +131,7 @@ export default function CohortPage() {
   const { cohort, pricingPlans, landingContent } = useLoaderData<typeof loader>();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const { colorMode, toggleColorMode } = useTheme();
-  const [selectedPlan, setSelectedPlan] = useState(pricingPlans[0].id);
+  const [selectedPlan, setSelectedPlan] = useState(pricingPlans?.[0]?.id ?? "");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [pendingEnroll, setPendingEnroll] = useState(false);

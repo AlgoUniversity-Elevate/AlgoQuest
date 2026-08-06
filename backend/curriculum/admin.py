@@ -124,6 +124,16 @@ class NotesAdminForm(forms.ModelForm):
             )
         return cleaned
 
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        # Auto-compute file size from the uploaded file
+        uploaded_file = self.cleaned_data.get('file')
+        if uploaded_file and hasattr(uploaded_file, 'size'):
+            instance.file_size_bytes = uploaded_file.size
+        if commit:
+            instance.save()
+        return instance
+
 
 class VideoAdminForm(forms.ModelForm):
     class Meta:

@@ -6,8 +6,9 @@
  */
 
 // Configuration - Django backend URL
-// In production, this should be empty string (same domain) or the full URL
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+// In dev, Vite proxy forwards /api and /media to Django (see vite.config.ts).
+// In production, set VITE_API_BASE_URL to the backend origin (e.g. https://api.example.com).
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 // Cohort interface - matches backend Cohort model
 export interface Cohort {
