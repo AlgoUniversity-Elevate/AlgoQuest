@@ -19,6 +19,7 @@ import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { AssignmentContent } from "~/components/curriculum/AssignmentContent";
 import { GlobalSearch } from "~/components/GlobalSearch";
+import { UserMenu } from "~/components/auth/UserMenu";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 
 import {
@@ -52,9 +53,6 @@ import {
   Maximize,
   Minimize,
   RefreshCw,
-  LayoutDashboard,
-  User,
-  LogOut,
   Sun,
   Moon,
   Bookmark,
@@ -282,16 +280,6 @@ function Sidebar({
 }
 
 
-// ─── User initials helper ─────────────────────────────────────────────────────
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
 // ─── Top Navigation Bar ───────────────────────────────────────────────────────
 function TopNav({
   slug,
@@ -304,30 +292,8 @@ function TopNav({
   activeView: "lesson" | "roadmap";
   onChangeView: (view: "lesson" | "roadmap") => void;
 }) {
-  const { user, logout } = useAuth();
   const { colorMode, toggleColorMode } = useTheme();
   const isDark = colorMode === "dark";
-  const navigate = useNavigate();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  const handleLogout = async () => {
-    setDropdownOpen(false);
-    await logout();
-    navigate("/");
-  };
-
-  const userInitials = user ? getInitials(user.name || user.email) : "?";
 
   const tabBase = "text-sm font-medium transition-colors duration-150 hover:text-foreground";
   const tabInactive = "text-muted";
@@ -352,7 +318,7 @@ function TopNav({
           </div>
         </div>
 
-        {/* Right: theme toggle + user avatar + dropdown */}
+        {/* Right: theme toggle + user menu */}
         <div className={`${isDark ? "force-dark" : ""} flex items-center gap-2`}>
           <GlobalSearch cohortSlug={slug} />
           <button
@@ -362,68 +328,7 @@ function TopNav({
           >
             {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-        <div className="relative shrink-0" ref={dropdownRef}>
-          <button
-            id="curriculum-user-menu-btn"
-            onClick={() => setDropdownOpen((o) => !o)}
-            className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
-            aria-label="User menu"
-            aria-haspopup="true"
-            aria-expanded={dropdownOpen}
-          >
-            {userInitials}
-          </button>
-
-          {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface-1 shadow-xl shadow-black/40 overflow-hidden z-50">
-              <div className="px-4 py-3 border-b border-border/50">
-                <p className="text-sm font-semibold text-foreground truncate">
-                  {user?.name || "User"}
-                </p>
-                <p className="text-xs text-muted truncate mt-0.5">
-                  {user?.email || ""}
-                </p>
-              </div>
-
-              <div className="py-1.5">
-                <Link
-                  to="/dashboard"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-muted" />
-                  Dashboard
-                </Link>
-                <Link
-                  to="/showcase"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <Layers className="w-4 h-4 text-muted" />
-                  Showcase
-                </Link>
-                <Link
-                  to="/profile"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <User className="w-4 h-4 text-muted" />
-                  Profile
-                </Link>
-              </div>
-
-              <div className="border-t border-border/50 py-1.5">
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-primary/5 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+          <UserMenu />
         </div>
       </div>
 
@@ -1999,7 +1904,10 @@ export default function CurriculumPage() {
           : firstLesson;
 
         if (initialLesson) {
-          loadLesson(slug, initialLesson.id, data);
+          loadLessonContent(slug, initialLesson.id, data);
+          // Canonicalize the URL for the default lesson without pushing a
+          // history entry — this is the page-enter state, not a navigation.
+          setSearchParams({ lesson: String(initialLesson.id) }, { replace: true });
         } else {
           setIsLoading(false);
         }
@@ -2037,7 +1945,11 @@ export default function CurriculumPage() {
     return undefined;
   };
 
-  const loadLesson = useCallback(
+  // Fetches a lesson's content and updates the displayed lesson/assignment
+  // state. Deliberately does NOT touch the URL — callers decide whether this
+  // is a user-driven navigation (push a history entry) or a resync driven by
+  // the URL itself already having changed (browser Back/Forward, deep link).
+  const loadLessonContent = useCallback(
     async (
       cohortSlug: string,
       lessonId: number,
@@ -2048,7 +1960,6 @@ export default function CurriculumPage() {
         const data = await api.getLesson(cohortSlug, lessonId);
         setCurrentLesson(data.lesson);
         setCurrentAssignment(null);
-        setSearchParams({ lesson: String(lessonId) }, { replace: true });
       } catch {
         // Fall back to the lesson metadata we already have
         const meta = findLesson(
@@ -2064,12 +1975,13 @@ export default function CurriculumPage() {
         setIsLoading(false);
       }
     },
-    [curriculum, setSearchParams],
+    [curriculum],
   );
 
   const handleSelectLesson = (lessonId: number) => {
     if (!slug) return;
-    loadLesson(slug, lessonId);
+    loadLessonContent(slug, lessonId);
+    setSearchParams({ lesson: String(lessonId) });
     setActiveView("lesson");
   };
 
@@ -2079,10 +1991,33 @@ export default function CurriculumPage() {
     if (assignment) {
       setCurrentAssignment(assignment);
       setCurrentLesson(null);
-      setSearchParams({ assignment: String(assignmentId) }, { replace: true });
+      setSearchParams({ assignment: String(assignmentId) });
       setActiveView("lesson");
     }
   };
+
+  // Keeps the displayed lesson/assignment in sync whenever the URL changes
+  // without going through the handlers above — browser Back/Forward, or a
+  // pasted deep link while already on this page. The id-match guards prevent
+  // this from re-processing navigation the handlers above just performed
+  // (they already update `currentLesson`/`currentAssignment` directly).
+  useEffect(() => {
+    if (!curriculum || !slug) return;
+    const requestedAssignmentId = assignmentIdParam ? parseInt(assignmentIdParam, 10) : null;
+    const requestedLessonId = lessonIdParam ? parseInt(lessonIdParam, 10) : null;
+
+    if (requestedAssignmentId) {
+      if (currentAssignment?.id !== requestedAssignmentId) {
+        const found = findAssignment(curriculum.modules, requestedAssignmentId);
+        if (found) {
+          setCurrentAssignment(found);
+          setCurrentLesson(null);
+        }
+      }
+    } else if (requestedLessonId && currentLesson?.id !== requestedLessonId && !lessonLoading) {
+      loadLessonContent(slug, requestedLessonId, curriculum);
+    }
+  }, [assignmentIdParam, lessonIdParam, curriculum, slug]);
 
   const handleToggleBookmark = async (lessonId: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -2293,6 +2228,7 @@ export default function CurriculumPage() {
                 />
               ) : currentAssignment ? (
                 <AssignmentContent
+                  key={currentAssignment.id}
                   assignment={currentAssignment}
                   cohortSlug={slug!}
                 />

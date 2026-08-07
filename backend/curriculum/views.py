@@ -493,7 +493,7 @@ def search_index(request, cohort_slug):
 from django.db import transaction
 from django.db.models import Count, Avg, Max, Min, Q
 from .models import Assignment, AssignmentSubmission, SubmissionAttempt
-from .serializers import AssignmentSerializer, MentorAssignmentSerializer, AssignmentSubmissionSerializer
+from .serializers import AssignmentSerializer, MentorAssignmentSerializer, AssignmentSubmissionSerializer, MentorAssignmentUpdateSerializer
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
@@ -607,17 +607,14 @@ def assignment_detail_view(request, cohort_slug, assignment_id):
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         if request.method == 'PATCH':
-            data = request.data
-            if 'title' in data: assignment.title = data['title']
-            if 'description' in data: assignment.description = data['description']
-            if 'dueDate' in data: assignment.due_date = data['dueDate']
-            if 'allowLateSubmission' in data: assignment.allow_late_submission = data['allowLateSubmission']
-            if 'maxMarks' in data: assignment.max_marks = data['maxMarks']
-            if 'publishedAt' in data: assignment.published_at = data['publishedAt']
-            if 'attachment' in request.FILES:
-                assignment.attachment = request.FILES['attachment']
-            
-            assignment.save()
+            serializer = MentorAssignmentUpdateSerializer(
+                assignment,
+                data=request.data,
+                partial=True,
+                context={'request': request},
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
             return Response({'assignment': MentorAssignmentSerializer(assignment, context={'request': request}).data})
 
 

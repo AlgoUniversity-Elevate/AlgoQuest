@@ -395,6 +395,12 @@ async function apiFetch<T>(endpoint: string, options?: RequestInit, _retried = f
     throw new ApiError(data.error || `HTTP ${response.status}`, response.status, data);
   }
 
+  // 204 No Content (e.g. DELETE endpoints) has no body — calling .json() on
+  // it throws "Unexpected end of JSON input" even though the request succeeded.
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json();
 }
 
@@ -1117,6 +1123,20 @@ export const api = {
     });
   },
 
+  /**
+   * Single-assignment detail — same endpoint assignment editing already
+   * uses for PATCH, just called for GET here. Its statistics include
+   * avgMarks/pendingGrading, which the module-level list endpoint doesn't
+   * compute — used to build the mentor dashboard's summary cards.
+   */
+  async getMentorAssignmentDetail(cohortSlug: string, assignmentId: number): Promise<{ assignment: CurriculumAssignment }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ assignment: CurriculumAssignment }>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   async createMentorAssignment(cohortSlug: string, moduleId: number, formData: FormData): Promise<{ assignment: CurriculumAssignment }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
@@ -1131,7 +1151,7 @@ export const api = {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
     return apiFetch<{ assignment: CurriculumAssignment }>(`/api/curriculum/${cohortSlug}/assignments/${assignmentId}`, {
-      method: "PUT",
+      method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
@@ -1154,11 +1174,11 @@ export const api = {
     });
   },
 
-  async gradeMentorSubmission(cohortSlug: string, submissionId: number, data: { obtained_marks: number, feedback: string }): Promise<{ submission: AssignmentSubmission }> {
+  async gradeMentorSubmission(cohortSlug: string, submissionId: number, data: { obtainedMarks: number, feedback: string }): Promise<{ submission: AssignmentSubmission }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
     return apiFetch<{ submission: AssignmentSubmission }>(`/api/curriculum/${cohortSlug}/submissions/${submissionId}/grade`, {
-      method: "POST",
+      method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(data),
     });

@@ -383,3 +383,30 @@ class MentorAssignmentSerializer(AssignmentSerializer):
     def get_statistics(self, obj):
         return getattr(obj, 'precalculated_stats', None)
 
+
+class MentorAssignmentUpdateSerializer(serializers.ModelSerializer):
+    """
+    Write-only counterpart to MentorAssignmentSerializer, used solely by
+    assignment_detail_view's PATCH. Every field is validated and converted
+    by DRF (DateTimeField/BooleanField/DecimalField/FileField) instead of
+    being assigned straight from request.data — that's what previously left
+    due_date/published_at as raw strings on the in-memory instance, breaking
+    the '>' datetime comparison in get_status() on the very same request.
+    All fields are optional here since this serializer is only ever
+    instantiated with partial=True (partial updates).
+    """
+    title = serializers.CharField(max_length=300, required=False)
+    description = serializers.CharField(required=False, allow_blank=True)
+    dueDate = serializers.DateTimeField(source='due_date', required=False)
+    publishedAt = serializers.DateTimeField(source='published_at', required=False, allow_null=True)
+    maxMarks = serializers.DecimalField(source='max_marks', max_digits=5, decimal_places=2, required=False)
+    allowLateSubmission = serializers.BooleanField(source='allow_late_submission', required=False)
+    attachment = serializers.FileField(required=False, allow_null=True)
+
+    class Meta:
+        model = Assignment
+        fields = (
+            'title', 'description', 'dueDate', 'publishedAt',
+            'maxMarks', 'allowLateSubmission', 'attachment',
+        )
+
