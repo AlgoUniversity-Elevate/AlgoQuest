@@ -1813,28 +1813,7 @@ export default function CurriculumPage() {
   );
   const [currentAssignment, setCurrentAssignment] = useState<CurriculumAssignment | null>(null);
 
-  useEffect(() => {
-    if (currentLesson && curriculum && slug) {
-      // Find the module containing this lesson to get its ID
-      let moduleId = 0;
-      for (const mod of curriculum.modules) {
-        if (mod.lessons.some(l => l.id === currentLesson.id)) {
-          moduleId = mod.id;
-          break;
-        }
-      }
 
-      api.addRecentLesson({
-        lessonId: currentLesson.id,
-        lessonTitle: currentLesson.title,
-        lessonUrl: `/cohort/${slug}/curriculum?lesson=${currentLesson.id}`,
-        cohortSlug: slug,
-        cohortName: curriculum.cohort?.name || "Course",
-        type: currentLesson.video ? "video" : currentLesson.notes?.length ? "notes" : currentLesson.mcqs?.length ? "mcq" : "unknown",
-        moduleId,
-      }).catch(() => {});
-    }
-  }, [currentLesson?.id]);
 
 
   const { isBlackedOut } = useScreenProtection({

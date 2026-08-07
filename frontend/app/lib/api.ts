@@ -1184,28 +1184,6 @@ export const api = {
     });
   },
 
-  /** Save a recently-viewed lesson to localStorage (fire-and-forget, no backend call). */
-  async addRecentLesson(lesson: {
-    lessonId: number;
-    lessonTitle: string;
-    lessonUrl: string;
-    cohortSlug: string;
-    cohortName: string;
-    type: string;
-    moduleId: number;
-  }): Promise<void> {
-    if (typeof window === "undefined") return;
-    const STORAGE_KEY = "recent_lessons";
-    const MAX = 5;
-    try {
-      const existing: typeof lesson[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      const filtered = existing.filter((l) => l.lessonId !== lesson.lessonId);
-      const updated = [{ ...lesson, viewedAt: new Date().toISOString() }, ...filtered].slice(0, MAX);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // localStorage unavailable — skip silently
-    }
-  },
 
   /** Alias for getCurriculum used by the mentor dashboard. */
   async getCohortCurriculum(cohortSlug: string) {
