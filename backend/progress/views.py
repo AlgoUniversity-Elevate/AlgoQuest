@@ -17,6 +17,10 @@ from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
 
 from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
+from .weekly_recap import get_week_bounds
+from .weekly_recap_store import (
+    compute_ai_state, generate_weekly_recap_insight, get_or_compute_weekly_recap, serialize_recap,
+)
 
 def _modules_for_user(cohort, user):
     """Returns visible published modules for a user in a given cohort."""
@@ -666,6 +670,81 @@ def _update_profile(request):
             'dateJoined': user.date_joined.isoformat(),
         }
     })
+
+class InvalidWeekStartError(ValueError):
+    """Raised for a malformed or out-of-range ?weekStart= query param."""
+
+
+def _parse_week_start_param(request):
+    """
+    Optional ?weekStart=YYYY-MM-DD for retrieving a specific past week.
+    Returns None (meaning "the current week") when the param is absent.
+
+    There is no user-identifying input anywhere on this endpoint — weekStart
+    only selects which of request.user's own weeks to return, never whose
+    data — so there is no way for this parameter to target another student.
+    """
+    raw = request.query_params.get('weekStart')
+    if not raw:
+        return None
+    try:
+        requested = date.fromisoformat(raw)
+    except ValueError:
+        raise InvalidWeekStartError('weekStart must be a valid YYYY-MM-DD date')
+
+    monday, _, _, _ = get_week_bounds(requested)
+    current_monday, _, _, _ = get_week_bounds(None)
+    if monday > current_monday:
+        raise InvalidWeekStartError('weekStart cannot be in a future week')
+    return monday
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def weekly_recap_view(request):
+    """
+    GET /api/profile/weekly-recap[?weekStart=YYYY-MM-DD]
+
+    Read-only: never claims or calls the AI gateway, no matter what — see
+    POST .../weekly-recap/generate for the only way an insight is ever
+    (re)generated. The deterministic metrics for the current week are
+    always recomputed fresh; a historical week is returned exactly as
+    persisted, frozen. 'aiInsights' is null until a generation has
+    succeeded for that week; 'aiState' tells the frontend which of the five
+    compact-card states to render (see progress.weekly_recap_store
+    .compute_ai_state).
+    """
+    try:
+        week_start = _parse_week_start_param(request)
+    except InvalidWeekStartError as exc:
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    ctx = get_or_compute_weekly_recap(request.user, week_start=week_start)
+    ai_state = compute_ai_state(ctx)
+    return Response(serialize_recap(ctx.recap, ai_state))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def generate_weekly_recap_view(request):
+    """
+    POST /api/profile/weekly-recap/generate
+
+    The only endpoint that ever triggers an AI generation. Takes no body
+    and no week parameter — it always targets request.user's current week,
+    which is what makes "a historical week can never be regenerated" a
+    structural guarantee rather than a runtime check. A no-op (no AI call)
+    if the current insight isn't actually stale, or if a concurrent
+    request is already generating, or if a recent attempt is still inside
+    its cooldown — see progress.weekly_recap_store.generate_weekly_recap_insight
+    and ._claim_for_generation. Always 200, reflecting whatever state the
+    recap is actually in afterward; the frontend re-renders from that
+    rather than needing a special-cased error path for "nothing happened".
+    """
+    ctx = generate_weekly_recap_insight(request.user)
+    ai_state = compute_ai_state(ctx)
+    return Response(serialize_recap(ctx.recap, ai_state))
+
 
 # ---------------------------------------------------------------------------
 # COHORT LEADERBOARD

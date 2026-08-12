@@ -748,6 +748,31 @@ export const api = {
     });
   },
 
+  /**
+   * The deterministic + AI-narrated weekly recap for the current user only
+   * — the backend derives identity from the auth token, never from a
+   * request parameter. Pass weekStart (YYYY-MM-DD, any day in the target
+   * week) to fetch a past week; omit it for the current week.
+   */
+  async getWeeklyRecap(weekStart?: string): Promise<WeeklyRecap> {
+    const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : "";
+    return apiFetch<WeeklyRecap>(`/api/profile/weekly-recap${query}`);
+  },
+
+  /**
+   * Explicitly (re)generates the AI insight for the current user's CURRENT
+   * week only — there is no weekStart parameter, by design: the backend
+   * always targets today's week, so a historical week can never be
+   * targeted through this call. A no-op server-side (no AI call spent) if
+   * the existing insight isn't actually stale, or if a generation is
+   * already in flight, or if a recent attempt is still cooling down —
+   * always resolves with whatever state the recap is actually in
+   * afterward, never a special-cased error for those cases.
+   */
+  async generateWeeklyRecap(): Promise<WeeklyRecap> {
+    return apiFetch<WeeklyRecap>("/api/profile/weekly-recap/generate", { method: "POST" });
+  },
+
   async getContinueLearning(
     cohortSlug: string,
   ): Promise<{ nextLessonId: number | null; progressPercent: number }> {
@@ -1344,6 +1369,44 @@ export interface ProfileData {
   activityHeatmap: { date: string; count: number; events: { type: 'lesson' | 'quiz' | 'note' | 'project'; label: string }[] }[];
   recentActivity: { lessonTitle: string; cohortName: string; completedAt: string }[];
   badges: ProfileBadge[];
+}
+
+export interface WeeklyRecapAchievement {
+  id: string;
+  unlockedAt: string;
+}
+
+export interface WeeklyRecapAiInsights {
+  headline: string;
+  summary: string;
+  recommendation: string;
+  nextWeekGoal: string;
+  // Nullable: the backend only names a topic when the deterministic
+  // module-performance evidence actually supports it (see Phase 5A/5B) —
+  // never render a placeholder in place of null, just omit that part of
+  // the UI. focusReason is non-null exactly when focusArea is non-null.
+  strongestArea: string | null;
+  focusArea: string | null;
+  focusReason: string | null;
+}
+
+// Backend-derived, never inferred client-side — see
+// progress.weekly_recap_store.compute_ai_state. "stale" only ever appears
+// for the current week; a historical week's aiState is always one of the
+// other four.
+export type WeeklyRecapAiState = "no_insight" | "generating" | "current" | "stale" | "failed";
+
+export interface WeeklyRecap {
+  weekStart: string;
+  weekEnd: string;
+  lessonsCompleted: number;
+  quizzesAttempted: number;
+  quizAccuracyPct: number | null;
+  activeDays: number;
+  currentStreak: number;
+  achievements: WeeklyRecapAchievement[];
+  aiInsights: WeeklyRecapAiInsights | null;
+  aiState: WeeklyRecapAiState;
 }
 
 export type {
