@@ -379,11 +379,11 @@ export function WeeklyLearningRecapDialog({
                             return (
                               <div>
                                 <p className="text-sm font-semibold text-foreground leading-snug">
-                                  We couldn't generate your insight right now.
+                                  We couldn't fetch your current insight right now.
                                 </p>
                                 <p className="mt-1.5 text-sm text-muted leading-relaxed">
                                   Your learning progress is safe.
-                                  {isCurrentWeek && " Try again when you're ready."}
+                                  {isCurrentWeek && " Please try again later."}
                                 </p>
                                 {isCurrentWeek && (
                                   <button type="button" onClick={onGenerate} className={CTA_BUTTON_CLASSNAME}>

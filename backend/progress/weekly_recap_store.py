@@ -22,11 +22,15 @@ generating are deliberately split:
       week can never be targeted, by construction rather than a runtime
       check. Skips straight back to the caller (no AI call) if the current
       insight isn't actually stale; otherwise reuses the same
-      _claim_for_generation compare-and-swap + AI_RETRY_COOLDOWN as every
-      other generation attempt (first-time, retry-after-failure, and now
-      refresh-when-stale all share one mechanism -- see
-      _claim_for_generation's docstring for the one deliberate widening
-      this phase makes to it).
+      _claim_for_generation compare-and-swap every other generation
+      attempt shares -- first-time, retry-after-failure, and
+      refresh-when-stale are all still exactly one mechanism, guaranteeing
+      only one generation is ever in flight per (user, week). Only
+      AI_RETRY_COOLDOWN's *reach* differs per status: a FAILED row is
+      unconditionally reclaimable (an explicit "Try Again" is always
+      honored immediately), while a stuck GENERATING row or a stale
+      GENERATED row still require the cooldown to have passed -- see
+      _claim_for_generation's docstring for exactly why.
 
 serialize_recap(recap, ai_state) is still the camelCase API response shape;
 compute_ai_state(ctx) is the small derived state
@@ -48,14 +52,16 @@ from .weekly_recap_staleness import evidence_changed_meaningfully
 
 logger = logging.getLogger(__name__)
 
-# How long a completed attempt -- successful, failed, or stuck mid-request
-# -- blocks the next one. Long enough that a flaky provider (or an
-# impatient click on "Refresh Insight") isn't hammered repeatedly; short
-# enough that a student who hits a bad moment isn't locked out for the rest
-# of the week. The same window now gates every reclaimable transition: a
-# first-ever generation is never gated by it (NOT_GENERATED has no prior
-# ai_attempted_at to measure from), but a retry-after-failure *and* a
-# refresh-of-a-stale-current-week-insight both are.
+# How long a stuck-mid-request attempt (GENERATING, e.g. the process died)
+# or a successful-but-now-stale insight (GENERATED) blocks the next claim.
+# Long enough that an impatient click on "Refresh Insight" isn't hammered
+# repeatedly; short enough that a student who hits a bad moment isn't
+# locked out for the rest of the week.
+#
+# Deliberately NOT applied to FAILED: an explicit "Try Again" click is
+# always allowed to attempt a fresh generation immediately, no matter how
+# recently the previous attempt failed -- see _claim_for_generation. A
+# first-ever generation (NOT_GENERATED) was never gated by this either.
 AI_RETRY_COOLDOWN = timedelta(minutes=10)
 
 
@@ -109,35 +115,40 @@ def _claim_for_generation(recap: WeeklyRecap) -> bool:
     (re)generation attempt right now:
 
       * never attempted (NOT_GENERATED), or
-      * a previous attempt (FAILED, or stuck GENERATING because a process
-        died mid-request) is older than AI_RETRY_COOLDOWN, or
-      * GENERATED and older than AI_RETRY_COOLDOWN -- this is the one
-        deliberate widening this phase makes: without it, a current week's
-        stale insight could never actually be reclaimed for a refresh, no
-        matter how long it had been stale, because GENERATED was
-        previously a dead end for this function. Callers are responsible
-        for only reaching this function when regeneration is actually
-        warranted (see generate_weekly_recap_insight, which checks
-        compute_ai_state first and never calls this for a merely-"current"
-        insight) -- this function's only job is the safe compare-and-swap,
-        not the decision of whether regeneration is warranted.
+      * a previous attempt FAILED -- unconditionally reclaimable, no
+        cooldown, no matter how recently it failed. An explicit "Try
+        Again" click is always allowed to make a fresh attempt; the
+        student was the one who asked for it, so there's nothing to
+        protect them from here (concurrency is still guarded below).
+      * stuck GENERATING (a process died mid-request) and older than
+        AI_RETRY_COOLDOWN, or
+      * GENERATED and older than AI_RETRY_COOLDOWN -- lets a stale
+        current-week insight be reclaimed for a refresh. Callers are
+        responsible for only reaching this function when regeneration is
+        actually warranted (see generate_weekly_recap_insight, which
+        checks compute_ai_state first and never calls this for a
+        merely-"current" insight) -- this function's only job is the safe
+        compare-and-swap, not the decision of whether regeneration is
+        warranted.
 
     A single conditional UPDATE *is* the compare-and-swap: the WHERE clause
     is checked and applied atomically by the database, so under a race only
     one of two concurrent callers can ever match and flip the row — the
     loser's UPDATE matches zero rows once the winner's has committed, which
     is how this prevents duplicate AI generations without holding any lock
-    (row or transaction) across the slow external AI call.
+    (row or transaction) across the slow external AI call. This holds
+    exactly as before for FAILED too: removing its cooldown only widens
+    *when* a claim attempt is allowed to start, not whether the atomic
+    UPDATE can still only ever be won once -- a second "Try Again" fired
+    while the first is still mid-flight finds the row already GENERATING
+    (not FAILED), so it simply fails to match and reports back the
+    in-flight state instead of starting a second generation.
     """
     cutoff = timezone.now() - AI_RETRY_COOLDOWN
     updated = WeeklyRecap.objects.filter(pk=recap.pk).filter(
-        Q(ai_status=WeeklyRecap.AiStatus.NOT_GENERATED)
+        Q(ai_status__in=[WeeklyRecap.AiStatus.NOT_GENERATED, WeeklyRecap.AiStatus.FAILED])
         | Q(
-            ai_status__in=[
-                WeeklyRecap.AiStatus.FAILED,
-                WeeklyRecap.AiStatus.GENERATING,
-                WeeklyRecap.AiStatus.GENERATED,
-            ],
+            ai_status__in=[WeeklyRecap.AiStatus.GENERATING, WeeklyRecap.AiStatus.GENERATED],
             ai_attempted_at__lt=cutoff,
         )
     ).update(ai_status=WeeklyRecap.AiStatus.GENERATING, ai_attempted_at=timezone.now())
@@ -261,8 +272,8 @@ def generate_weekly_recap_insight(user) -> WeeklyRecapContext:
         )
         recap.ai_status = WeeklyRecap.AiStatus.FAILED
         logger.warning(
-            'Weekly AI Coach: generation failed for user_id=%s week=%s; retryable after %s',
-            user.pk, recap.week_start, AI_RETRY_COOLDOWN,
+            'Weekly AI Coach: generation failed for user_id=%s week=%s; immediately retryable',
+            user.pk, recap.week_start,
         )
 
     return ctx

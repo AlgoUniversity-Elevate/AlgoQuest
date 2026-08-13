@@ -681,19 +681,60 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         self.assertIsNone(response.data['aiInsights'])
         self.assertEqual(response.data['lessonsCompleted'], 1)
 
-    # 4. Generation cooldown blocks a second POST shortly after a failure
-    def test_generation_cooldown_blocks_repeated_posts(self):
-        user = make_user('cooldown@example.com')
+    # 4. FAILED has no cooldown -- an immediate retry POST makes a real
+    # (mocked) AI attempt right away and, on success, becomes current.
+    def test_immediate_retry_after_failure_calls_ai_again_and_succeeds(self):
+        user = make_user('immediate-retry@example.com')
         self.client.force_authenticate(user=user)
 
-        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')):
-            self.client.post(self.GENERATE_ENDPOINT)
+        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')) as first_mock:
+            first_response = self.client.post(self.GENERATE_ENDPOINT)
+        first_mock.assert_called_once()
+        self.assertEqual(first_response.data['aiState'], 'failed')
 
-        with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)) as mock_gen:
+        # No cooldown wait, no manual timestamp aging -- retry immediately.
+        with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)) as second_mock:
+            second_response = self.client.post(self.GENERATE_ENDPOINT)
+        second_mock.assert_called_once()
+        self.assertEqual(second_response.data['aiState'], 'current')
+        self.assertIsNotNone(second_response.data['aiInsights'])
+
+    # A retry that fails again simply stays failed -- still immediately
+    # retryable, no lockout accumulates.
+    def test_immediate_retry_after_failure_can_fail_again_and_stays_failed(self):
+        user = make_user('retry-fails-again@example.com')
+        self.client.force_authenticate(user=user)
+
+        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')) as first_mock:
+            self.client.post(self.GENERATE_ENDPOINT)
+        first_mock.assert_called_once()
+
+        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('still down')) as second_mock:
+            response = self.client.post(self.GENERATE_ENDPOINT)
+        second_mock.assert_called_once()
+        self.assertEqual(response.data['aiState'], 'failed')
+        self.assertIsNone(response.data['aiInsights'])
+
+    # Removing FAILED's cooldown must not weaken concurrency protection: a
+    # request that arrives while another is genuinely still generating (a
+    # real in-flight claim, simulated here by a fresh GENERATING row) must
+    # never itself call the AI gateway -- it just reports the in-flight
+    # state back, exactly as if two "Try Again" clicks landed at once.
+    def test_concurrent_retry_while_generating_does_not_call_ai_again(self):
+        user = make_user('concurrent-retry@example.com')
+        self.client.force_authenticate(user=user)
+        monday, sunday, _, _ = get_week_bounds(None)
+        WeeklyRecap.objects.create(
+            user=user, week_start=monday, week_end=sunday,
+            ai_status=WeeklyRecap.AiStatus.GENERATING,
+            ai_attempted_at=timezone.now(),  # a moment ago -- still in flight
+        )
+
+        with mock.patch(self.GEN) as mock_gen:
             response = self.client.post(self.GENERATE_ENDPOINT)
 
         mock_gen.assert_not_called()
-        self.assertEqual(response.data['aiState'], 'failed')
+        self.assertEqual(response.data['aiState'], 'generating')
 
     # 9. A generation that isn't stale is a no-op -- clicking "generate"
     # again right after a success must not spend a second AI call.
@@ -811,27 +852,37 @@ class WeeklyRecapStoreTests(TestCase):
         self.assertIsNone(ctx.recap.ai_insights)
         self.assertIn('lessons_completed', ctx.recap.metrics)
 
-    # 4. Cooldown blocks an immediate retry after a failure
-    def test_retry_cooldown_blocks_immediate_retry(self):
+    # 4. FAILED has no cooldown -- immediate retry after a failure makes a
+    # real (mocked) AI attempt right away, with no manual timestamp aging.
+    def test_immediate_retry_after_failure_calls_ai_again(self):
         with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')):
             generate_weekly_recap_insight(self.user)
 
         with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)) as mock_gen:
             ctx = generate_weekly_recap_insight(self.user)
 
-        mock_gen.assert_not_called()
+        mock_gen.assert_called_once()
+        self.assertEqual(ctx.recap.ai_status, WeeklyRecap.AiStatus.GENERATED)
+        self.assertEqual(ctx.recap.ai_insights, VALID_AI_RESPONSE)
+
+    # A retry that fails again simply stays failed -- still immediately
+    # retryable next time, no lockout accumulates.
+    def test_immediate_retry_after_failure_can_fail_again(self):
+        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')) as mock_gen_1:
+            generate_weekly_recap_insight(self.user)
+        mock_gen_1.assert_called_once()
+
+        with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('still down')) as mock_gen_2:
+            ctx = generate_weekly_recap_insight(self.user)
+        mock_gen_2.assert_called_once()
         self.assertEqual(ctx.recap.ai_status, WeeklyRecap.AiStatus.FAILED)
         self.assertIsNone(ctx.recap.ai_insights)
 
-    # After cooldown, retry succeeds, stores insights, and a further
-    # (still non-stale) call stops calling AI again
-    def test_retry_after_cooldown_succeeds_and_then_stops_calling_ai(self):
+    # Once a retry SUCCEEDS, the normal (unchanged) GENERATED/current no-op
+    # rule applies again -- a further call must not spend another AI call.
+    def test_after_successful_retry_further_calls_stop_calling_ai(self):
         with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')):
             generate_weekly_recap_insight(self.user)
-
-        WeeklyRecap.objects.filter(user=self.user, week_start=self.monday).update(
-            ai_attempted_at=timezone.now() - AI_RETRY_COOLDOWN - timedelta(seconds=1)
-        )
 
         with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)) as mock_gen:
             ctx = generate_weekly_recap_insight(self.user)
@@ -866,6 +917,18 @@ class WeeklyRecapStoreTests(TestCase):
 
         self.assertTrue(first)
         self.assertFalse(second)
+        recap.refresh_from_db()
+        self.assertEqual(recap.ai_status, WeeklyRecap.AiStatus.GENERATING)
+
+    # FAILED has no cooldown at all -- reclaimable even a split second after
+    # the previous failure, unlike GENERATING/GENERATED below.
+    def test_claim_for_generation_reclaims_failed_row_with_no_cooldown(self):
+        recap = WeeklyRecap.objects.create(
+            user=self.user, week_start=self.monday, week_end=self.sunday,
+            ai_status=WeeklyRecap.AiStatus.FAILED,
+            ai_attempted_at=timezone.now(),  # failed a moment ago
+        )
+        self.assertTrue(_claim_for_generation(recap))
         recap.refresh_from_db()
         self.assertEqual(recap.ai_status, WeeklyRecap.AiStatus.GENERATING)
 

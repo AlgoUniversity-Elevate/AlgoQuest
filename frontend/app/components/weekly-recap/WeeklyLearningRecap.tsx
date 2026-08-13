@@ -161,10 +161,10 @@ export function WeeklyLearningRecap() {
           {state === "failed" && (
             <div className="mt-3">
               <p className="text-sm font-semibold text-foreground leading-snug">
-                We couldn't generate your insight right now.
+                We couldn't fetch your current insight right now.
               </p>
               <p className="mt-1 text-xs text-muted leading-relaxed">
-                Your learning progress is safe. Try again when you're ready.
+                Your learning progress is safe. Please try again later.
               </p>
             </div>
           )}
@@ -172,7 +172,7 @@ export function WeeklyLearningRecap() {
           {state === "current" && ai !== null && (
             ai.focusArea !== null ? (
               <div className="mt-3">
-                <div className="flex items-center gap-1.5 text-primary">
+                <div className="flex items-center gap-1.5 text-accent">
                   <Target className="w-3.5 h-3.5" />
                   <span className="text-[11px] font-semibold uppercase tracking-wide">
                     Focus area
@@ -196,7 +196,7 @@ export function WeeklyLearningRecap() {
                   {ai.summary}
                 </p>
                 {ai.strongestArea && (
-                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
                     <TrendingUp className="w-3 h-3" />
                     {ai.strongestArea}
                   </div>

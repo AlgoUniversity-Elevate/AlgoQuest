@@ -128,13 +128,18 @@ class WeeklyRecap(models.Model):
                                                      triggers that via
                                                      generate_weekly_recap_insight,
                                                      never automatically.
-                                     -> FAILED       retryable after a
-                                                     cooldown. A row stuck in
+                                     -> FAILED       immediately retryable —
+                                                     an explicit "Try Again"
+                                                     click may attempt a fresh
+                                                     generation no matter how
+                                                     recently the previous one
+                                                     failed. A row stuck in
                                                      GENERATING (e.g. the
                                                      process died mid-request)
-                                                     is retried the same way,
-                                                     once it's older than the
-                                                     cooldown.
+                                                     is retried only once it's
+                                                     older than the cooldown —
+                                                     that protection is
+                                                     unchanged.
 
     Only the current week is ever mutable in this sense — a week stops being
     eligible for any (re)generation attempt, first or subsequent, the moment

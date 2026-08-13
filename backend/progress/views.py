@@ -735,11 +735,14 @@ def generate_weekly_recap_view(request):
     which is what makes "a historical week can never be regenerated" a
     structural guarantee rather than a runtime check. A no-op (no AI call)
     if the current insight isn't actually stale, or if a concurrent
-    request is already generating, or if a recent attempt is still inside
-    its cooldown — see progress.weekly_recap_store.generate_weekly_recap_insight
-    and ._claim_for_generation. Always 200, reflecting whatever state the
-    recap is actually in afterward; the frontend re-renders from that
-    rather than needing a special-cased error path for "nothing happened".
+    request is already generating, or if a stuck-GENERATING/stale-GENERATED
+    reclaim is still inside its cooldown — see
+    progress.weekly_recap_store.generate_weekly_recap_insight and
+    ._claim_for_generation. A FAILED insight has no such cooldown: an
+    explicit "Try Again" always attempts a fresh generation immediately.
+    Always 200, reflecting whatever state the recap is actually in
+    afterward; the frontend re-renders from that rather than needing a
+    special-cased error path for "nothing happened".
     """
     ctx = generate_weekly_recap_insight(request.user)
     ai_state = compute_ai_state(ctx)
