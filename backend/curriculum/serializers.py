@@ -20,16 +20,30 @@ class VideoSerializer(serializers.ModelSerializer):
     durationDisplay = serializers.CharField(source='duration_display')
     instructorName = serializers.SerializerMethodField()
     createdAt = serializers.DateTimeField(source='created_at')
+    uploadStatus = serializers.CharField(source='upload_status', read_only=True)
 
     class Meta:
         model = Video
         fields = (
             'id', 'title', 'videoUrl', 'thumbnailUrl',
-            'durationSeconds', 'durationDisplay', 'provider',
+            'durationSeconds', 'durationDisplay', 'provider', 'uploadStatus',
             'instructorName', 'createdAt',
         )
 
     def get_videoUrl(self, obj):
+        if obj.provider == 'stream':
+            if obj.upload_status != 'ready' or not obj.provider_video_id:
+                return None
+            from .services.cloudflare_stream import build_signed_playback_url
+            return build_signed_playback_url(obj.provider_video_id)
+
+        if obj.provider == 'r2':
+            if obj.upload_status != 'ready' or not obj.storage_meta.get('hls_manifest_key'):
+                return None
+            from .services.cloudflare_r2 import presigned_get_url
+            return presigned_get_url(obj.storage_meta['hls_manifest_key'])
+
+        # youtube / bunny / mux / other / anything
         return _absolute_url(obj.effective_video_url, self.context)
 
     def get_instructorName(self, obj):

@@ -1113,11 +1113,14 @@ export const api = {
 export interface CurriculumVideo {
   id: number;
   title: string;
-  videoUrl: string;
+  // null while a 'stream'/'r2' video is still uploading/transcoding on Cloudflare's
+  // side — see uploadStatus. Always populated for youtube/bunny/mux/other.
+  videoUrl: string | null;
   thumbnailUrl: string;
   durationSeconds: number;
   durationDisplay: string;
   provider: string;
+  uploadStatus: "none" | "pending" | "processing" | "ready" | "failed";
   instructorName: string;
   createdAt: string;
 }

@@ -16,6 +16,7 @@ import {
 } from "~/lib/api";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
+import { useHlsSource } from "~/hooks/useHlsSource";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
@@ -529,6 +530,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     },
   }));
 
+  // Cloudflare Stream / R2 videos are served as HLS (.m3u8) manifests — this feeds
+  // them into the native <video> element below via hls.js (Safari plays them natively).
+  // No-op when youtubeVideoId is set, since nativeVideoRef never mounts in that branch.
+  useHlsSource(nativeVideoRef, youtubeVideoId ? null : videoUrl);
+
   // Track browser fullscreen state
   useEffect(() => {
     const onChange = () => setIsFullscreen(!!document.fullscreenElement);
@@ -737,7 +743,6 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     >
       <video
         ref={nativeVideoRef}
-        src={videoUrl}
         poster={thumbnailUrl || undefined}
         controls
         controlsList="nodownload"
@@ -754,6 +759,31 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     </div>
   );
 });
+
+/** Shown in place of VideoPlayer while a 'stream'/'r2' video is uploading/transcoding
+    on Cloudflare's side, or if that processing failed. */
+function VideoProcessingPlaceholder({
+  uploadStatus,
+}: {
+  uploadStatus: "none" | "pending" | "processing" | "ready" | "failed";
+}) {
+  const failed = uploadStatus === "failed";
+  return (
+    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-black flex flex-col items-center justify-center gap-3 text-white/80">
+      {failed ? (
+        <>
+          <XCircle className="w-8 h-8 text-red-400" />
+          <p className="text-sm">Video processing failed. Please contact support.</p>
+        </>
+      ) : (
+        <>
+          <Loader2 className="w-8 h-8 animate-spin" />
+          <p className="text-sm">Video is processing — check back in a few minutes.</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 function getGoogleDocsViewerUrl(fileUrl: string): string {
   return `https://docs.google.com/viewer?url=${encodeURIComponent(fileUrl)}&embedded=true`;
@@ -1734,12 +1764,17 @@ function LessonContent({
 
       {showVideo && lesson.video && (
         <div className="space-y-3">
-          {/* Video at full width */}
-          <VideoPlayer
-            ref={playerRef}
-            videoUrl={lesson.video.videoUrl}
-            thumbnailUrl={lesson.video.thumbnailUrl}
-          />
+          {/* Video at full width — 'stream'/'r2' videos have no videoUrl until
+              Cloudflare finishes processing them (see uploadStatus). */}
+          {lesson.video.videoUrl ? (
+            <VideoPlayer
+              ref={playerRef}
+              videoUrl={lesson.video.videoUrl}
+              thumbnailUrl={lesson.video.thumbnailUrl}
+            />
+          ) : (
+            <VideoProcessingPlaceholder uploadStatus={lesson.video.uploadStatus} />
+          )}
 
           {/* Meta row, inline note form, and notes panel — fade out together as one group */}
           <AnimatePresence initial={false}>

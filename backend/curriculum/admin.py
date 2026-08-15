@@ -132,9 +132,23 @@ class VideoAdminForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        provider = cleaned.get('provider')
         has_file = bool(cleaned.get('video_file'))
         has_url = bool((cleaned.get('video_url') or '').strip())
-        if not has_file and not has_url:
+
+        if provider in ('stream', 'r2'):
+            if not has_file:
+                raise forms.ValidationError(
+                    "Cloudflare Stream and Cloudflare R2 both require a file upload — "
+                    "pick the video file below (it gets pushed to Cloudflare automatically "
+                    "after saving)."
+                )
+        elif provider == 'youtube':
+            if not has_url:
+                raise forms.ValidationError(
+                    "Provider 'YouTube (unlisted)' requires a Video URL — paste the unlisted YouTube link."
+                )
+        elif not has_file and not has_url:
             raise forms.ValidationError(
                 'Provide either a video file upload or a video URL — at least one is required.'
             )
@@ -152,7 +166,11 @@ class LessonInline(admin.TabularInline):
 class VideoInline(admin.StackedInline):
     model = Video
     form = VideoAdminForm
-    fields = ('title', 'instructor', 'instructor_name_override', 'video_url', 'video_file', 'thumbnail_url', 'duration_seconds', 'provider', 'provider_video_id')
+    fields = (
+        'title', 'instructor', 'instructor_name_override', 'video_url', 'video_file',
+        'thumbnail_url', 'duration_seconds', 'provider', 'provider_video_id', 'upload_status',
+    )
+    readonly_fields = ('upload_status',)
     extra = 0
     max_num = 1
 
@@ -242,10 +260,27 @@ class LessonAdmin(admin.ModelAdmin):
 @admin.register(Video)
 class VideoAdmin(admin.ModelAdmin):
     form = VideoAdminForm
-    list_display = ('title', 'lesson', 'instructor', 'instructor_name_override', 'provider', 'duration_seconds', 'created_at')
-    list_filter = ('provider', 'instructor')
+    list_display = ('title', 'lesson', 'instructor', 'instructor_name_override', 'provider', 'upload_status', 'duration_seconds', 'created_at')
+    list_filter = ('provider', 'upload_status', 'instructor')
     search_fields = ('title', 'lesson__title', 'instructor__name', 'instructor_name_override')
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'upload_status')
+    actions = ['retry_cloudflare_upload']
+
+    def retry_cloudflare_upload(self, request, queryset):
+        retried = 0
+        for video in queryset:
+            if video.provider == 'stream' and video.video_file:
+                from .tasks import sync_video_to_stream
+                Video.objects.filter(pk=video.pk).update(upload_status='pending')
+                sync_video_to_stream.delay(video.pk)
+                retried += 1
+            elif video.provider == 'r2' and video.video_file:
+                from .tasks import transcode_video_to_r2
+                Video.objects.filter(pk=video.pk).update(upload_status='pending')
+                transcode_video_to_r2.delay(video.pk)
+                retried += 1
+        self.message_user(request, f'Retried Cloudflare upload for {retried} video(s).')
+    retry_cloudflare_upload.short_description = 'Retry Cloudflare Stream/R2 upload'
 
 
 @admin.register(Notes)

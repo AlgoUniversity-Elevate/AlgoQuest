@@ -7,6 +7,7 @@ from django.conf import settings
 from django.views.static import serve
 from payments import views as payments_views
 from progress import views as progress_views
+from curriculum import views as curriculum_views
 
 
 def serve_media(request, path):
@@ -43,6 +44,8 @@ urlpatterns = [
     path('api/devices', include('devices.urls')),
     # Project Showcase routes
     path('api/showcase', include('showcase.urls')),
+    # Cloudflare Stream webhook (public, HMAC-verified)
+    path('api/webhooks/cloudflare-stream', curriculum_views.cloudflare_stream_webhook, name='cloudflare-stream-webhook'),
 ]
 
 if settings.DEBUG:

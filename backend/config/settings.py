@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'corsheaders',
     'import_export',
+    'storages',
     # Local apps
     'users',
     'cohorts',
@@ -150,6 +151,64 @@ STATIC_ROOT = os.getenv('STATIC_ROOT', BASE_DIR / 'staticfiles')
 # Media files (user-uploaded content)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '')
+
+CLOUDFLARE_STREAM_API_TOKEN = os.getenv('CLOUDFLARE_STREAM_API_TOKEN', '')
+CLOUDFLARE_STREAM_WEBHOOK_SECRET = os.getenv('CLOUDFLARE_STREAM_WEBHOOK_SECRET', '')
+CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN = os.getenv('CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN', '')
+
+CLOUDFLARE_STREAM_SIGNING_KEY_ID = os.getenv('CLOUDFLARE_STREAM_SIGNING_KEY_ID', '')
+CLOUDFLARE_STREAM_SIGNING_KEY_PEM = os.getenv('CLOUDFLARE_STREAM_SIGNING_KEY_PEM', '')
+CLOUDFLARE_STREAM_SIGNED_URL_TTL_SECONDS = int(os.getenv('CLOUDFLARE_STREAM_SIGNED_URL_TTL_SECONDS', '600'))
+
+# Cloudflare R2 (Pattern A — self-managed ffmpeg/Celery transcode pipeline)
+CLOUDFLARE_R2_ACCESS_KEY_ID = os.getenv('CLOUDFLARE_R2_ACCESS_KEY_ID', '')
+CLOUDFLARE_R2_SECRET_ACCESS_KEY = os.getenv('CLOUDFLARE_R2_SECRET_ACCESS_KEY', '')
+CLOUDFLARE_R2_BUCKET = os.getenv('CLOUDFLARE_R2_BUCKET', '')
+CLOUDFLARE_R2_ENDPOINT = os.getenv(
+    'CLOUDFLARE_R2_ENDPOINT',
+    f'https://{CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com' if CLOUDFLARE_ACCOUNT_ID else ''
+)
+
+CLOUDFLARE_R2_PUBLIC_CDN_DOMAIN = os.getenv('CLOUDFLARE_R2_PUBLIC_CDN_DOMAIN', '')
+CLOUDFLARE_R2_PRESIGNED_URL_TTL_SECONDS = int(os.getenv('CLOUDFLARE_R2_PRESIGNED_URL_TTL_SECONDS', '600'))
+
+STORAGES = {
+    # Unchanged — avatars, notes, and any non-video upload keep using local disk exactly as before.
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
+
+if CLOUDFLARE_R2_BUCKET and CLOUDFLARE_R2_ACCESS_KEY_ID:
+    STORAGES['r2_videos'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': CLOUDFLARE_R2_BUCKET,
+            'endpoint_url': CLOUDFLARE_R2_ENDPOINT,
+            'access_key': CLOUDFLARE_R2_ACCESS_KEY_ID,
+            'secret_key': CLOUDFLARE_R2_SECRET_ACCESS_KEY,
+            'region_name': 'auto',
+            'default_acl': 'private',
+            'querystring_auth': True,
+            'querystring_expire': CLOUDFLARE_R2_PRESIGNED_URL_TTL_SECONDS,
+            'addressing_style': 'virtual',
+        },
+    }
+
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', '')
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_TASK_ALWAYS_EAGER = os.getenv('CELERY_TASK_ALWAYS_EAGER', str(not bool(CELERY_BROKER_URL))).lower() == 'true'
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

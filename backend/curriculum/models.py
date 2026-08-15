@@ -87,10 +87,20 @@ class Lesson(models.Model):
 
 class Video(models.Model):
     PROVIDER_CHOICES = [
+        ('youtube', 'YouTube (unlisted)'),
+        ('stream', 'Cloudflare Stream'),
+        ('r2', 'Cloudflare R2 + CDN'),
         ('bunny', 'Bunny.net'),
-        ('cloudflare', 'Cloudflare Stream'),
         ('mux', 'Mux'),
-        ('other', 'Other / YouTube / Direct MP4'),
+        ('other', 'Other / Direct MP4'),
+    ]
+
+    UPLOAD_STATUS_CHOICES = [
+        ('none', 'No async upload in progress'),
+        ('pending', 'Awaiting upload'),
+        ('processing', 'Transcoding / packaging'),
+        ('ready', 'Ready to play'),
+        ('failed', 'Failed'),
     ]
 
     lesson = models.OneToOneField(Lesson, on_delete=models.CASCADE, related_name='video')
@@ -132,19 +142,35 @@ class Video(models.Model):
         choices=PROVIDER_CHOICES,
         default='other',
         help_text=(
-            "Bunny.net / Cloudflare Stream / Mux = paid CDN video hosts that serve HLS streams "
-            "(faster, adaptive quality — used in Phase 4). "
-            "Other = YouTube links, direct MP4 files, or anything else. "
-            "For now, select 'Other' unless you're using a dedicated CDN."
+            "YouTube = paste an unlisted YouTube link in Video URL below (unchanged, zero-cost default). "
+            "Cloudflare Stream = upload a file below; it's transcoded/packaged into HLS by Cloudflare automatically. "
+            "Cloudflare R2 + CDN = upload a file below; it's transcoded into HLS by our own pipeline and served "
+            "from R2 via the Cloudflare CDN. Bunny.net / Mux = legacy CDN options. "
+            "Other = direct MP4 URL or anything else."
         )
     )
     provider_video_id = models.CharField(
         max_length=255,
         blank=True,
         help_text=(
-            "The video's ID on the CDN platform — e.g. the Bunny GUID or Mux playback ID. "
-            "Not needed for YouTube or direct MP4 URLs. Used in Phase 4 to build HLS player URLs automatically."
+            "The video's ID on the CDN platform — e.g. the Cloudflare Stream UID, Bunny GUID, or Mux playback ID. "
+            "Not needed for YouTube or direct MP4 URLs."
         )
+    )
+    upload_status = models.CharField(
+        max_length=20,
+        choices=UPLOAD_STATUS_CHOICES,
+        default='none',
+        help_text=(
+            "Async processing state for the 'stream'/'r2' providers only. "
+            "Set automatically — flips to 'pending' when a file is uploaded with one of those "
+            "providers selected, then 'processing', then 'ready' (or 'failed')."
+        )
+    )
+    storage_meta = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Provider-specific storage metadata (R2 object keys / Stream UID). Set automatically."
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

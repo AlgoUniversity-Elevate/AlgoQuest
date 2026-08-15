@@ -51,6 +51,22 @@ def video_saved(sender, instance, **kwargs):
     _make_event(instance.lesson, 'video', 'New class')
 
 
+@receiver(post_save, sender=Video)
+def video_upload_trigger(sender, instance, **kwargs):
+
+    if instance.upload_status != 'none' or not instance.video_file:
+        return
+
+    if instance.provider == 'stream':
+        Video.objects.filter(pk=instance.pk).update(upload_status='pending')
+        from .tasks import sync_video_to_stream
+        sync_video_to_stream.delay(instance.pk)
+    elif instance.provider == 'r2':
+        Video.objects.filter(pk=instance.pk).update(upload_status='pending')
+        from .tasks import transcode_video_to_r2
+        transcode_video_to_r2.delay(instance.pk)
+
+
 @receiver(post_save, sender=Notes)
 def notes_saved(sender, instance, **kwargs):
     _make_event(instance.lesson, 'notes', 'New notes')

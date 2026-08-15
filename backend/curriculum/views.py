@@ -1,5 +1,11 @@
+import json
+import logging
+
 from django.db.models import Q
+from django.http import JsonResponse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
@@ -9,9 +15,10 @@ from cohorts.models import Cohort
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
 from progress.models import DailyActivity
-from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply
+from .models import Module, Lesson, ContentEvent, Video, VideoNote, LessonPost, LessonReply
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer
 
+logger = logging.getLogger(__name__)
 
 def _is_enrolled(user, cohort):
     if not user.is_authenticated:
@@ -489,3 +496,75 @@ def search_index(request, cohort_slug):
                         })
 
     return Response({'items': items})
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def sync_video_to_stream(request, video_id):
+
+    try:
+        video = Video.objects.get(pk=video_id)
+    except Video.DoesNotExist:
+        return Response({'error': 'Video not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if video.provider != 'stream':
+        return Response(
+            {'error': "Video.provider must be 'stream' to sync to Cloudflare Stream."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not video.video_file:
+        return Response({'error': 'Video has no uploaded file to sync.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    Video.objects.filter(pk=video_id).update(upload_status='pending')
+    from .tasks import sync_video_to_stream as sync_video_to_stream_task
+    sync_video_to_stream_task.delay(video_id)
+
+    return Response({'uploadStatus': 'pending'})
+
+
+@csrf_exempt
+@require_POST
+def cloudflare_stream_webhook(request):
+
+    from .services.cloudflare_stream import verify_webhook_signature
+
+    signature = request.headers.get('Webhook-Signature', '')
+    if not verify_webhook_signature(request.body, signature):
+        logger.warning('Rejected Cloudflare Stream webhook with invalid signature')
+        return JsonResponse({'error': 'invalid signature'}, status=403)
+
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({'error': 'invalid JSON'}, status=400)
+
+    stream_uid = payload.get('uid')
+    if not stream_uid:
+        return JsonResponse({'error': 'missing uid'}, status=400)
+
+    try:
+        video = Video.objects.get(provider_video_id=stream_uid, provider='stream')
+    except Video.DoesNotExist:
+        logger.warning('Cloudflare Stream webhook for unknown video uid=%s', stream_uid)
+        return JsonResponse({'ok': True})  # ack anyway — nothing to retry
+
+    state = (payload.get('status') or {}).get('state')
+    update_fields = {}
+
+    if payload.get('readyToStream') or state == 'ready':
+        update_fields['upload_status'] = 'ready'
+        storage_meta = dict(video.storage_meta or {})
+        storage_meta['stream_uid'] = stream_uid
+        storage_meta['ready_at'] = timezone.now().isoformat()
+        update_fields['storage_meta'] = storage_meta
+        if payload.get('duration') and video.duration_seconds == 0:
+            update_fields['duration_seconds'] = int(payload['duration'])
+        if payload.get('thumbnail') and not video.thumbnail_url:
+            update_fields['thumbnail_url'] = payload['thumbnail']
+    elif state == 'error':
+        update_fields['upload_status'] = 'failed'
+
+    if update_fields:
+        Video.objects.filter(pk=video.pk).update(**update_fields)
+
+    return JsonResponse({'ok': True})
