@@ -1,7 +1,7 @@
 """
 Decides whether a current-week GENERATED insight has gone stale, by
 re-running the existing evidence semantics (module_performance,
-ai_learning_coach) against two points in time -- no new threshold, no
+ai_learning_coach) against two points in time — no new threshold, no
 hashing (a hash proves something changed, not whether it mattered).
 
 ai_evidence_snapshot (progress.weekly_recap_store) is the "old" side,

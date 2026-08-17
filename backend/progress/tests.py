@@ -43,9 +43,8 @@ User = get_user_model()
 VALID_AI_RESPONSE = {
     'headline': 'A strong week of consistent learning',
     'summary': 'You maintained a steady learning rhythm across several days.',
-    # Topic-neutral by default: the shared fixture for tests with no module
-    # evidence. Tests exercising topic validation build their own response
-    # with a real module.
+    # Topic-neutral by default, the shared fixture for tests with no module
+    # evidence; topic-validation tests build their own response instead.
     'strongest_area': None,
     'focus_area': None,
     'focus_reason': None,
@@ -248,7 +247,7 @@ class WeeklyMetricsServiceTests(TestCase):
 
     def test_timezone_conversion_uses_local_calendar_date(self):
         # Just after local (Asia/Kolkata) midnight, but still the previous
-        # UTC calendar day -- must be attributed to the local date.
+        # UTC calendar day — must be attributed to the local date.
         local_midnight_plus_30 = self.range_start + timedelta(days=1, minutes=30)
         utc_instant = local_midnight_plus_30.astimezone(dt_timezone.utc)
         self.assertNotEqual(utc_instant.date(), local_midnight_plus_30.date())  # sanity: dates disagree in UTC vs local
@@ -265,7 +264,7 @@ class WeeklyMetricsServiceTests(TestCase):
         last_week_monday, _, _, _ = get_week_bounds(self.monday - timedelta(days=7))
         this_week_metrics = compute_weekly_metrics(self.user, week_start=self.monday)
         last_week_metrics = compute_weekly_metrics(self.user, week_start=last_week_monday)
-        # Same live value both times -- not a per-week snapshot.
+        # Same live value both times — not a per-week snapshot.
         self.assertEqual(this_week_metrics.current_streak, 9)
         self.assertEqual(last_week_metrics.current_streak, 9)
 
@@ -319,7 +318,7 @@ class WeeklyMetricsServiceTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# AI Learning Coach tests -- no real NVIDIA/network call is made; every test
+# AI Learning Coach tests — no real NVIDIA/network call is made; every test
 # mocks ai_learning_coach.generate_completion, so execution never reaches
 # the gateway's HTTP layer.
 # ---------------------------------------------------------------------------
@@ -376,9 +375,8 @@ class AiLearningCoachTests(TestCase):
             result = get_weekly_ai_insights(make_metrics())
         self.assertIsNone(result)
 
-    # Proves AI_CALL_TIMEOUT_BUDGET_SECONDS actually bounds the wait, not
-    # just an unused constant -- asserts wall-clock time, not just the
-    # return value.
+    # Proves the budget actually bounds wait time (not an unused constant),
+    # asserting wall-clock time, not just the return value.
     def test_gateway_call_exceeding_timeout_budget_returns_none_promptly(self):
         import time
 
@@ -461,9 +459,8 @@ class AiLearningCoachTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# API endpoint tests -- GET is read-only, never claims or calls the AI
-# gateway (get_or_compute_weekly_recap), so no class-wide AI mock is needed
-# here: it's structurally impossible for any test in this class to reach NVIDIA.
+# API endpoint tests — GET is read-only (get_or_compute_weekly_recap), so
+# no class-wide AI mock is needed: this class can't reach NVIDIA at all.
 # ---------------------------------------------------------------------------
 
 class WeeklyRecapEndpointTests(TestCase):
@@ -524,7 +521,7 @@ class WeeklyRecapEndpointTests(TestCase):
         self.assertEqual(response.data['lessonsCompleted'], 1)  # not user_b's 2
 
     def test_cannot_request_another_users_recap_via_query_param(self):
-        # request.user is the only source of identity -- an attempted
+        # request.user is the only source of identity — an attempted
         # override must be silently ignored.
         user_a = make_user('victim@example.com')
         user_b = make_user('attacker@example.com')
@@ -578,9 +575,8 @@ class WeeklyRecapEndpointTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Explicit generation endpoint tests -- POST /api/profile/weekly-recap/generate
-# is the only way an AI call is ever made. Every test here mocks
-# ai_learning_coach.generate_completion explicitly; nothing reaches NVIDIA.
+# Explicit generation endpoint tests — POST .../weekly-recap/generate is
+# the only way an AI call is made; every test mocks generate_completion explicitly.
 # ---------------------------------------------------------------------------
 
 class WeeklyRecapGenerateEndpointTests(TestCase):
@@ -622,7 +618,7 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         self.assertIsNone(response.data['aiInsights'])
         self.assertEqual(response.data['lessonsCompleted'], 1)
 
-    # FAILED has no cooldown -- an immediate retry POST makes a real
+    # FAILED has no cooldown — an immediate retry POST makes a real
     # (mocked) AI attempt right away and, on success, becomes current.
     def test_immediate_retry_after_failure_calls_ai_again_and_succeeds(self):
         user = make_user('immediate-retry@example.com')
@@ -633,14 +629,14 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         first_mock.assert_called_once()
         self.assertEqual(first_response.data['aiState'], 'failed')
 
-        # No cooldown wait, no manual timestamp aging -- retry immediately.
+        # No cooldown wait, no manual timestamp aging — retry immediately.
         with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)) as second_mock:
             second_response = self.client.post(self.GENERATE_ENDPOINT)
         second_mock.assert_called_once()
         self.assertEqual(second_response.data['aiState'], 'current')
         self.assertIsNotNone(second_response.data['aiInsights'])
 
-    # A retry that fails again simply stays failed -- still immediately
+    # A retry that fails again simply stays failed — still immediately
     # retryable, no lockout accumulates.
     def test_immediate_retry_after_failure_can_fail_again_and_stays_failed(self):
         user = make_user('retry-fails-again@example.com')
@@ -656,9 +652,8 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         self.assertEqual(response.data['aiState'], 'failed')
         self.assertIsNone(response.data['aiInsights'])
 
-    # A request arriving while a real generation is in flight (simulated by
-    # a fresh GENERATING row) must not itself call the AI -- just report
-    # back the in-flight state.
+    # A request arriving while a real generation is in flight (a fresh
+    # GENERATING row) must not itself call the AI — just report that state.
     def test_concurrent_retry_while_generating_does_not_call_ai_again(self):
         user = make_user('concurrent-retry@example.com')
         self.client.force_authenticate(user=user)
@@ -666,7 +661,7 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         WeeklyRecap.objects.create(
             user=user, week_start=monday, week_end=sunday,
             ai_status=WeeklyRecap.AiStatus.GENERATING,
-            ai_attempted_at=timezone.now(),  # a moment ago -- still in flight
+            ai_attempted_at=timezone.now(),  # a moment ago — still in flight
         )
 
         with mock.patch(self.GEN) as mock_gen:
@@ -688,7 +683,7 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
         mock_gen.assert_not_called()
         self.assertEqual(response.data['aiState'], 'current')
 
-    # POST has no week parameter -- it always operates on today's week,
+    # POST has no week parameter — it always operates on today's week,
     # regardless of what the client was last looking at.
     def test_generate_always_targets_current_week_never_historical(self):
         user = make_user('always-current@example.com')
@@ -723,9 +718,8 @@ class WeeklyRecapGenerateEndpointTests(TestCase):
 # ai_learning_coach.generate_completion; nothing here reaches NVIDIA.
 #
 # generate_weekly_recap_insight always targets today's week, so generation
-# tests anchor self.monday to get_week_bounds(None) rather than a fixed
-# date. Tests exercising the frozen-historical path seed a GENERATED row
-# directly at a past date instead, since generation has no way to target one.
+# tests anchor self.monday to get_week_bounds(None) instead of a fixed date;
+# frozen-historical tests seed a GENERATED row directly at a past date instead.
 # ---------------------------------------------------------------------------
 
 class WeeklyRecapStoreTests(TestCase):
@@ -782,7 +776,7 @@ class WeeklyRecapStoreTests(TestCase):
         self.assertIsNone(ctx.recap.ai_insights)
         self.assertIn('lessons_completed', ctx.recap.metrics)
 
-    # FAILED has no cooldown -- immediate retry makes a real AI attempt right away.
+    # FAILED has no cooldown — immediate retry makes a real AI attempt right away.
     def test_immediate_retry_after_failure_calls_ai_again(self):
         with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')):
             generate_weekly_recap_insight(self.user)
@@ -794,7 +788,7 @@ class WeeklyRecapStoreTests(TestCase):
         self.assertEqual(ctx.recap.ai_status, WeeklyRecap.AiStatus.GENERATED)
         self.assertEqual(ctx.recap.ai_insights, VALID_AI_RESPONSE)
 
-    # Still immediately retryable next time -- no lockout accumulates.
+    # Still immediately retryable next time — no lockout accumulates.
     def test_immediate_retry_after_failure_can_fail_again(self):
         with mock.patch(self.GEN, side_effect=AllKeysExhaustedError('down')) as mock_gen_1:
             generate_weekly_recap_insight(self.user)
@@ -821,7 +815,7 @@ class WeeklyRecapStoreTests(TestCase):
             generate_weekly_recap_insight(self.user)
         mock_gen_again.assert_not_called()
 
-    # Stands in for near-simultaneous requests converging on the same row --
+    # Stands in for near-simultaneous requests converging on the same row —
     # see test_claim_for_generation_only_succeeds_once for the CAS itself.
     def test_repeated_calls_do_not_create_duplicate_rows(self):
         with mock.patch(self.GEN, return_value=json.dumps(VALID_AI_RESPONSE)):
@@ -856,7 +850,7 @@ class WeeklyRecapStoreTests(TestCase):
         recap.refresh_from_db()
         self.assertEqual(recap.ai_status, WeeklyRecap.AiStatus.GENERATING)
 
-    # A GENERATED row becomes reclaimable again once past cooldown -- what
+    # A GENERATED row becomes reclaimable again once past cooldown — what
     # makes "Refresh Insight" possible server-side.
     def test_claim_for_generation_reclaims_generated_row_after_cooldown(self):
         recap = WeeklyRecap.objects.create(
@@ -928,7 +922,7 @@ class WeeklyRecapStoreTests(TestCase):
         )
 
         # A later lesson completion in that same past week must NOT show up
-        # -- the frozen row is returned as-is, never recomputed.
+        # — the frozen row is returned as-is, never recomputed.
         LessonProgress.objects.create(
             user=self.user, lesson=make_lesson(module, order=2), completed=True,
             completed_at=past_range_start + timedelta(hours=2),
@@ -969,7 +963,7 @@ class WeeklyRecapStoreTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Staleness detection (evidence_changed_meaningfully) -- pure, deterministic
+# Staleness detection (evidence_changed_meaningfully) — pure, deterministic
 # comparator tests, no DB or AI. Fixtures built directly via make_module_perf.
 # ---------------------------------------------------------------------------
 
@@ -1032,7 +1026,7 @@ class WeeklyRecapStalenessTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Deterministic module-performance evidence. Pure DB tests -- no AI gateway
+# Deterministic module-performance evidence. Pure DB tests — no AI gateway
 # involvement.
 # ---------------------------------------------------------------------------
 
@@ -1109,7 +1103,7 @@ class ModulePerformanceTests(TestCase):
         self.assertEqual(mp.all_time_attempts, 1)  # one distinct lesson, however many retakes
         self.assertEqual(mp.evidence_strength, EVIDENCE_INSUFFICIENT)
 
-    # Same `total` across all three attempts, deliberately -- isolates the
+    # Same `total` across all three attempts, deliberately — isolates the
     # improvement signal from the independent-max-per-field leaderboard convention.
     def test_improving_retakes_preserve_best_and_latest_not_an_average(self):
         module = make_module(self.cohort, title='Dynamic Programming')
@@ -1358,7 +1352,7 @@ class ModulePerformanceTests(TestCase):
 
 class ModulePerformanceWeeklyRecapIntegrationTests(TestCase):
     """Integration between module_performance and the WeeklyRecap persistence
-    lifecycle. AI is mocked throughout -- see WeeklyRecapStoreTests for the
+    lifecycle. AI is mocked throughout — see WeeklyRecapStoreTests for the
     base lifecycle tests this extends. Same current-week/historical split as
     that class, for the same reason (see its docstring)."""
 
@@ -1454,7 +1448,7 @@ class ModulePerformanceWeeklyRecapIntegrationTests(TestCase):
         ctx = get_or_compute_weekly_recap(self.user, week_start=past_monday)
         self.assertEqual(ctx.recap.metrics['module_performance'][0]['module_title'], 'Graphs')
 
-    # A row persisted before module performance existed has no such key --
+    # A row persisted before module performance existed has no such key —
     # serialize_recap must not raise.
     def test_serialize_recap_tolerates_missing_module_performance_key(self):
         module = make_module(self.cohort, title='Graphs')
@@ -1535,9 +1529,8 @@ class AiLearningCoachModuleEvidenceTests(TestCase):
         self.assertEqual(module_payload['title'], 'Graphs')
 
     def test_build_ai_input_includes_trend_per_module(self):
-        # all_time_*_pct deliberately set to what the old (buggy) trend
-        # logic would have called stable -- proves the trend now comes from
-        # the corrected earlier/recent fields.
+        # all_time_*_pct set to what the old (buggy) trend logic would call
+        # stable — proves the trend now comes from the corrected fields.
         mp = make_module_perf(
             all_time_accuracy_pct=90.0, all_time_latest_accuracy_pct=90.0,  # old fields: "stable" under old logic
             earlier_accuracy_pct=90.0, recent_accuracy_pct=60.0,  # new fields: a real decline
@@ -1546,9 +1539,8 @@ class AiLearningCoachModuleEvidenceTests(TestCase):
         self.assertEqual(payload['modules'][0]['trend'], TREND_DECLINING)
 
     def test_trend_is_none_for_insufficient_evidence_module_even_with_raw_data(self):
-        # >=2 raw attempts (enough for a trend number) can still be
-        # "insufficient" by distinct-lesson count -- e.g. two retakes of one
-        # lesson. Must not surface a trend in that case.
+        # >=2 raw attempts can still be "insufficient" by distinct-lesson
+        # count (e.g. two retakes of one lesson) — must not surface a trend then.
         mp = make_module_perf(
             all_time_attempts=1, evidence_strength=EVIDENCE_INSUFFICIENT,
             earlier_accuracy_pct=40.0, recent_accuracy_pct=80.0,
@@ -1619,9 +1611,8 @@ class AiLearningCoachModuleEvidenceTests(TestCase):
         with self.assertRaises(AiInsightsValidationError):
             _validate_ai_insights(response, qualifying_module_titles=frozenset({'Graphs'}))
 
-    # The validator allows either a reasonable pick or an honest null/null --
-    # it doesn't itself decide which module is "truly" strongest, only that
-    # whatever's named is evidence-qualifying.
+    # The validator allows a reasonable pick or an honest null/null — it
+    # doesn't decide which module is "truly" strongest, only that it qualifies.
     def test_tie_resolved_as_null_is_accepted(self):
         response = _compliant_response()  # both null
         cleaned = _validate_ai_insights(
@@ -1715,9 +1706,8 @@ class AiLearningCoachModuleEvidenceTests(TestCase):
             result = get_weekly_ai_insights(make_metrics(), module_performance=[mp])
         self.assertEqual(result['strongest_area'], weird_title)
 
-    # Known limitation: recommendation/summary are free text; only
-    # strongest_area/focus_area are validated against supplied evidence.
-    # Prompt instructions are the only mitigation for prose.
+    # Known limitation: recommendation/summary are free text, unvalidated —
+    # only strongest_area/focus_area are checked; prompts are the only mitigation.
     def test_recommendation_mentioning_unsupported_concept_is_not_structurally_caught(self):
         response = _compliant_response(
             recommendation='Focus on practicing BFS and DFS traversal techniques.',
@@ -1760,10 +1750,9 @@ class AiLearningCoachModuleEvidenceTests(TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Chronological earlier/recent trend split. all_time_accuracy_pct (best-
+# Chronological earlier/recent trend split — all_time_accuracy_pct (best-
 # per-lesson) vs all_time_latest_accuracy_pct (latest-per-lesson) can't
-# reliably signal improvement, since a peak is never below the attempt
-# that set it -- these tests exercise earlier_accuracy_pct/recent_accuracy_pct instead.
+# reliably signal improvement, so these tests use earlier/recent_accuracy_pct instead.
 # ---------------------------------------------------------------------------
 
 class ModulePerformanceTrendCorrectionTests(TestCase):

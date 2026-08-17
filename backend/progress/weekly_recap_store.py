@@ -10,13 +10,12 @@ Reading and generating are split:
   generate_weekly_recap_insight(user)
       Explicit, student-triggered generation for the current week only
       (see progress.views.generate_weekly_recap_view). No-ops if the
-      insight isn't stale. Shares one CAS claim (_claim_for_generation)
-      with every generation path, so only one is ever in flight per
-      (user, week); FAILED has no cooldown, GENERATING/GENERATED do.
+      insight isn't stale; see _claim_for_generation for the CAS that
+      keeps only one generation in flight per (user, week).
 
 serialize_recap(recap, ai_state) builds the camelCase API response.
 compute_ai_state(ctx) derives no_insight/generating/current/stale/failed
-without persisting it -- see weekly_recap_staleness for how stale is decided.
+without persisting it — see weekly_recap_staleness for how stale is decided.
 """
 import logging
 from datetime import timedelta
@@ -34,7 +33,7 @@ from .weekly_recap_staleness import evidence_changed_meaningfully
 logger = logging.getLogger(__name__)
 
 # Cooldown before a stuck GENERATING row or a stale GENERATED row can be
-# reclaimed. Not applied to FAILED or NOT_GENERATED -- an explicit "Try
+# reclaimed. Not applied to FAILED or NOT_GENERATED — an explicit "Try
 # Again" always retries immediately; see _claim_for_generation.
 AI_RETRY_COOLDOWN = timedelta(minutes=10)
 
@@ -52,7 +51,7 @@ def _metrics_snapshot(metrics: WeeklyMetrics, module_performance: List[ModulePer
     """
     The deterministic shape persisted to WeeklyRecap.metrics and returned
     by the API. module_performance is captured as-is, so a later module
-    rename never changes an already-generated week's numbers -- also the
+    rename never changes an already-generated week's numbers — also the
     exact shape ai_evidence_snapshot stores.
     """
     return {
@@ -73,18 +72,16 @@ def _claim_for_generation(recap: WeeklyRecap) -> bool:
     """
     Atomically flips ai_status to GENERATING if this row is eligible:
       * NOT_GENERATED, or
-      * FAILED -- no cooldown, an explicit "Try Again" always retries
+      * FAILED — no cooldown, an explicit "Try Again" always retries
         immediately, or
       * GENERATING/GENERATED older than AI_RETRY_COOLDOWN (stuck attempt
         or stale insight up for refresh).
 
-    The conditional UPDATE is the compare-and-swap: the WHERE clause is
-    checked and applied atomically by the database, so under a race only
-    one caller can ever flip the row -- the loser's UPDATE matches zero
-    rows once the winner's has committed. No lock is held across the slow
-    external AI call. A second "Try Again" fired while the first is still
-    mid-flight finds the row already GENERATING, not FAILED, so it just
-    reports back the in-flight state instead of starting a second call.
+    The conditional UPDATE is the compare-and-swap: checked atomically by
+    the database, so under a race only one caller ever flips the row — the
+    loser's UPDATE matches zero rows, with no lock held across the slow AI
+    call. A second "Try Again" mid-flight finds the row already
+    GENERATING, so it just reports that state instead of calling again.
     """
     cutoff = timezone.now() - AI_RETRY_COOLDOWN
     updated = WeeklyRecap.objects.filter(pk=recap.pk).filter(
@@ -107,7 +104,7 @@ def _is_current_week(monday) -> bool:
 def get_or_compute_weekly_recap(user, week_start=None) -> WeeklyRecapContext:
     """
     Resolves `user`'s week containing `week_start` (or the current local
-    week), creating it if needed. Never claims or calls the AI -- see the
+    week), creating it if needed. Never claims or calls the AI — see the
     module docstring for the full read/generate split.
     """
     monday, sunday, _, _ = get_week_bounds(week_start)
@@ -139,7 +136,7 @@ def get_or_compute_weekly_recap(user, week_start=None) -> WeeklyRecapContext:
 
 def compute_ai_state(ctx: WeeklyRecapContext) -> str:
     """
-    Derived, never persisted -- recomputed from ai_status plus, for the
+    Derived, never persisted — recomputed from ai_status plus, for the
     current week only, a fresh staleness check. A historical GENERATED
     row is always 'current': it's frozen, nothing to compare it against.
     """
@@ -162,11 +159,10 @@ def generate_weekly_recap_insight(user) -> WeeklyRecapContext:
     """
     Explicit, student-triggered (re)generation for the current week —
     there's no week_start parameter, so a historical week can't be
-    targeted. No-ops if the current insight isn't actually stale; the
-    backend re-derives that itself rather than trusting the frontend.
-    Returns the same WeeklyRecapContext it computed internally, so the
-    caller doesn't need a second metrics/module-performance computation
-    just to derive the post-attempt aiState.
+    targeted. No-ops if the insight isn't actually stale; the backend
+    re-derives that itself rather than trusting the frontend. Returns the
+    same WeeklyRecapContext it computed internally, avoiding a second
+    metrics computation just to derive the post-attempt aiState.
     """
     ctx = get_or_compute_weekly_recap(user, week_start=None)
     recap = ctx.recap

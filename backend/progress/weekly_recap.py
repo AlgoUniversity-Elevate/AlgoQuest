@@ -2,7 +2,7 @@
 Deterministic weekly-learning-activity aggregation for the Weekly Learning
 Recap feature.
 
-Computes facts only -- counts, an accuracy percentage, achievement-unlock
+Computes facts only — counts, an accuracy percentage, achievement-unlock
 timestamps read straight from existing tables. Never calls the AI gateway
 and never invents data. Presentation, tone, and personalization are a
 caller's responsibility, not this module's.
@@ -22,10 +22,9 @@ from enrollments.models import Enrollment
 
 from .models import LessonProgress, MCQAttempt, UserStreak
 
-# Achievements with a genuine unlock timestamp. The other badges shown
-# elsewhere (quiz_master, half_way, course_complete, dedicated_learner) are
-# computed on-the-fly with no unlockedAt field, so they can't be attributed
-# to a specific week.
+# Achievements with a genuine unlock timestamp — other badges (quiz_master,
+# half_way, course_complete, dedicated_learner) are computed on-the-fly with
+# no unlockedAt field, so can't be tied to a specific week.
 _TIMESTAMPED_ACHIEVEMENT_IDS = ('first_step', 'week_warrior', 'month_champion', 'early_bird')
 
 
@@ -136,7 +135,7 @@ def _weekly_achievements(user, streak: Optional[UserStreak], range_start: dateti
 
 def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMetrics:
     """
-    Deterministic weekly learning metrics for `user`. Pure read -- no
+    Deterministic weekly learning metrics for `user`. Pure read — no
     writes, no AI calls. No "study time" field, since no such data exists
     in the schema.
     """
@@ -166,10 +165,9 @@ def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMet
         ).values_list('created_at', flat=True)
     )
 
-    # "Active day" mirrors the same three signals the profile activity
-    # heatmap treats as activity (views._get_profile) -- lesson completions,
-    # MCQ attempts, video notes -- converted to local date so UTC storage
-    # can't split one real day into two.
+    # "Active day" mirrors the profile activity heatmap's three signals
+    # (views._get_profile) — lesson completions, MCQ attempts, video notes —
+    # converted to local date so UTC storage can't split one day into two.
     active_dates = {timezone.localtime(dt).date() for dt in lesson_completions}
     active_dates |= {timezone.localtime(dt).date() for _, _, dt in mcq_rows}
     active_dates |= {timezone.localtime(dt).date() for dt in video_notes}
@@ -178,7 +176,7 @@ def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMet
     streak = UserStreak.objects.filter(user=user).only(
         'id', 'user_id', 'current_streak', 'week_unlocked_at', 'month_unlocked_at'
     ).first()
-    # UserStreak has no history -- this is the current value, not what it
+    # UserStreak has no history — this is the current value, not what it
     # was during the requested week. Only meaningful for the current week.
     current_streak = streak.current_streak if streak else 0
 

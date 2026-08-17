@@ -9,17 +9,16 @@ import { WeeklyLearningRecapDialog } from "./WeeklyLearningRecapDialog";
 
 /**
  * Compact Weekly Learning Recap card. Five states, driven entirely by
- * recap.aiState (see progress.weekly_recap_store.compute_ai_state) -- this
- * component only renders the backend's state, it never infers staleness
- * itself. "generating" is a client-only flag (isGenerating) since the POST
- * is synchronous, with no server push to listen for.
+ * recap.aiState (compute_ai_state) — never inferred client-side.
+ * "generating" is a client-only flag since the POST is synchronous, with
+ * no server push to listen for.
  *
- * Shows exactly one interpreted insight, never the raw weekly numbers --
- * those already live in the Profile stat tiles above this card.
+ * Shows one interpreted insight, never the raw numbers already shown in
+ * the Profile stat tiles above this card.
  *
  * A `<button>` can't contain another `<button>`, so the shell is a div with
- * two sibling buttons: the content area always opens the dialog; the CTA
- * row performs the state's action (or also opens the dialog, for "current").
+ * two sibling buttons: content always opens the dialog; the CTA row
+ * performs the state's action (or also opens the dialog, for "current").
  */
 
 const SHELL_CLASSNAME =
@@ -54,7 +53,7 @@ export function WeeklyLearningRecap() {
 
   if (isLoading) return <CompactSkeleton />;
 
-  // Fail quietly -- a supplementary widget outage shouldn't read as a page error.
+  // Fail quietly — a supplementary widget outage shouldn't read as a page error.
   if (error || !recap) {
     return (
       <div className={SHELL_CLASSNAME}>

@@ -21,11 +21,10 @@ import { BadgeSvgIcon, BADGE_RING, BADGE_GLOW, achievementName } from "~/lib/bad
 import { addDaysIso } from "~/lib/utils";
 
 /**
- * The expanded Weekly Learning Recap -- an interpretation layer ("what did
+ * The expanded Weekly Learning Recap — an interpretation layer ("what did
  * this week mean, what should I focus on"), not a second stats dashboard.
- * Never repeats the raw numbers already shown in the Profile stat tiles.
- * Sections only render when aiInsights' nullable fields actually support
- * them -- nothing here is a client-side guess.
+ * Never repeats raw numbers already shown in the Profile stat tiles; sections
+ * only render when aiInsights' nullable fields actually support them.
  */
 
 function formatWeekRange(weekStart: string, weekEnd: string): string {
@@ -146,9 +145,8 @@ export function WeeklyLearningRecapDialog({
       if (e.key === "Tab") {
         const panel = panelRef.current;
         if (!panel) return;
-        // Exclude disabled buttons (e.g. "next week" on the current week) --
-        // they match this selector but real Tab navigation skips them, so
-        // `last` would otherwise point at an element that can never focus.
+        // Exclude disabled buttons (e.g. "next week" on the current week) —
+        // real Tab navigation skips them, so `last` could point at nothing.
         const focusable = Array.from(
           panel.querySelectorAll<HTMLElement>(
             'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -232,9 +230,8 @@ export function WeeklyLearningRecapDialog({
                 <X className="w-5 h-5" />
               </button>
 
-              {/* Keyed on week + loading state to remount the stagger sequence on
-                  navigation -- otherwise StaggerContainer's useInView({ once: true })
-                  has already fired and later content stays stuck hidden. */}
+              {/* Keyed on week + loading state, so navigation remounts the stagger
+                  sequence instead of staying stuck at useInView's already-fired state. */}
               <StaggerContainer key={`${displayWeekStart}-${isNavLoading}`} staggerDelay={0.08}>
                 <StaggerItem>
                   <div className="pr-10">
@@ -295,8 +292,7 @@ export function WeeklyLearningRecapDialog({
                       <div className="mt-6 space-y-5">
                         {(() => {
                           // Mirrors the compact card's isGenerating-first precedence;
-                          // never applies to a historical week, since onGenerate only
-                          // ever acts on the current week.
+                          // never applies to a historical week, since onGenerate only acts on the current week.
                           const state = isCurrentWeek && isGenerating ? "generating" : recap.aiState;
 
                           if (state === "no_insight") {

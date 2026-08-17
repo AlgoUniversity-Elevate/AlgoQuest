@@ -6,7 +6,7 @@ Module (not "topic") is the proxy for technical area: the repo has no
 Topic/Skill/Concept taxonomy, but MCQAttempt -> Lesson -> Module already
 groups lessons under a human-authored title.
 
-This module only produces facts -- it never decides what to tell the
+This module only produces facts — it never decides what to tell the
 student or calls the AI. It also can't identify weak individual
 questions/concepts, since MCQAttempt only stores an aggregate score per
 attempt.
@@ -26,14 +26,13 @@ from django.db.models import Count, Sum
 from .models import MCQAttempt
 from .weekly_recap import get_week_bounds
 
-# Evidence-strength labels. Deliberately not a Django TextChoices (these
-# dataclasses aren't model fields, matching the plain-string convention
-# weekly_recap.py already uses for achievement ids).
+# Evidence-strength labels. Not a Django TextChoices — these dataclasses
+# aren't model fields, matching weekly_recap.py's plain-string achievement ids.
 EVIDENCE_INSUFFICIENT = 'insufficient'
 EVIDENCE_LIMITED = 'limited'
 EVIDENCE_STRONGER = 'stronger'
 
-# Thresholds are on DISTINCT LESSONS attempted at least once, all-time --
+# Thresholds are on DISTINCT LESSONS attempted at least once, all-time —
 # not raw attempt count, so retaking one easy quiz repeatedly can't inflate
 # "confidence." 1 -> insufficient, 2-3 -> limited, 4+ -> stronger.
 MIN_LESSONS_FOR_LIMITED_EVIDENCE = 2
@@ -54,18 +53,18 @@ class ModulePerformance:
     module_title: str
     weekly_attempts: int
     weekly_accuracy_pct: Optional[float]
-    # Distinct lessons ever attempted in this module -- the evidence-strength driver.
+    # Distinct lessons ever attempted in this module — the evidence-strength driver.
     all_time_attempts: int
-    # Best attempt per lesson, summed across the module -- mirrors the
+    # Best attempt per lesson, summed across the module — mirrors the
     # leaderboard's Max(score)/Max(total) convention (views._compute_leaderboard_for_cohort).
     all_time_accuracy_pct: Optional[float]
-    # Latest attempt per lesson, summed across the module -- kept separate
+    # Latest attempt per lesson, summed across the module — kept separate
     # from all_time_accuracy_pct so a caller can see an improving vs
     # declining trajectory instead of one averaged number.
     all_time_latest_accuracy_pct: Optional[float]
     evidence_strength: str
     # Chronological earlier/recent split across every attempt in the module
-    # -- not per-lesson best vs latest, which can't signal "improving" since
+    # — not per-lesson best vs latest, which can't signal "improving" since
     # a peak is never below the attempt that set it. None below 2 attempts.
     # See _earlier_recent_split().
     earlier_accuracy_pct: Optional[float]
@@ -96,7 +95,7 @@ def _earlier_recent_split(sequence: List[Tuple[int, int]]) -> Tuple[Optional[flo
     """
     Splits `sequence` (every (score, total) attempt in one module,
     chronological, oldest first) down the middle into earlier/recent
-    accuracy -- the second half gets the extra item when odd. (None, None)
+    accuracy — the second half gets the extra item when odd. (None, None)
     if fewer than 2 attempts.
     """
     n = len(sequence)
@@ -114,7 +113,7 @@ def compute_module_performance(user, week_start: Optional[date] = None) -> List[
 
     Exactly 2 queries: one grouped aggregate for the week window, one flat
     all-time fetch reduced to per-lesson best/latest in a single Python
-    pass -- avoids a window-function subquery for "latest per lesson."
+    pass — avoids a window-function subquery for "latest per lesson."
     """
     _, _, range_start, range_end = get_week_bounds(week_start)
 
@@ -205,7 +204,7 @@ def identify_strongest_and_weakest(
       * a genuine tie at either end -> that side is None rather than an
         arbitrary pick
 
-    Doesn't judge whether "weakest" is worth surfacing to the student --
+    Doesn't judge whether "weakest" is worth surfacing to the student —
     that's an AI-layer/presentation call, not this function's job.
     """
     qualifying = [

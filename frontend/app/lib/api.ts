@@ -759,11 +759,10 @@ export const api = {
   },
 
   /**
-   * Explicitly (re)generates the AI insight for the current week -- no
-   * weekStart parameter, since the backend always targets today's week.
-   * A no-op server-side if the insight isn't stale, a generation is
-   * already in flight, or a recent attempt is still cooling down; always
-   * resolves with whatever state the recap is actually in afterward.
+   * Explicitly (re)generates the AI insight for the current week — no
+   * weekStart parameter, since the backend always targets today's week. A
+   * no-op if the insight isn't stale, generation is already in flight, or a
+   * recent attempt is cooling down; always resolves with whatever state results.
    */
   async generateWeeklyRecap(): Promise<WeeklyRecap> {
     return apiFetch<WeeklyRecap>("/api/profile/weekly-recap/generate", { method: "POST" });
@@ -1377,9 +1376,8 @@ export interface WeeklyRecapAiInsights {
   summary: string;
   recommendation: string;
   nextWeekGoal: string;
-  // Nullable: the backend only names a topic when the evidence supports it
-  // -- never render a placeholder in place of null. focusReason is
-  // non-null exactly when focusArea is non-null.
+  // Nullable: the backend only names a topic when evidence supports it —
+  // never a placeholder. focusReason is non-null exactly when focusArea is.
   strongestArea: string | null;
   focusArea: string | null;
   focusReason: string | null;
