@@ -8,35 +8,18 @@ import { useWeeklyRecap } from "~/hooks/useWeeklyRecap";
 import { WeeklyLearningRecapDialog } from "./WeeklyLearningRecapDialog";
 
 /**
- * The compact Weekly Learning Recap card for the Profile page.
+ * Compact Weekly Learning Recap card. Five states, driven entirely by
+ * recap.aiState (see progress.weekly_recap_store.compute_ai_state) -- this
+ * component only renders the backend's state, it never infers staleness
+ * itself. "generating" is a client-only flag (isGenerating) since the POST
+ * is synchronous, with no server push to listen for.
  *
- * Five states, entirely backend-driven via recap.aiState — this component
- * never infers "is this stale, should I regenerate" itself, it only
- * decides how to RENDER whatever state the backend already computed (see
- * progress.weekly_recap_store.compute_ai_state):
- *   no_insight  -> nothing generated yet for the current week
- *   generating  -> a generation request is in flight (a purely client-side
- *                  flag — useWeeklyRecap's isGenerating — since the POST is
- *                  synchronous; there's no separate server-side push to
- *                  listen for)
- *   current     -> a fresh, non-stale insight — same focusArea/headline
- *                  branching this card has always used
- *   stale       -> the insight exists but deterministic evidence has moved
- *                  on since it was generated — never silently regenerated,
- *                  the student must ask for a refresh
- *   failed      -> the last generation attempt didn't succeed
+ * Shows exactly one interpreted insight, never the raw weekly numbers --
+ * those already live in the Profile stat tiles above this card.
  *
- * By design, this card shows exactly ONE interpreted insight — never the
- * raw weekly numbers (lessons/quizzes/streak/active days), since those
- * already live in the Profile stat tiles a few inches above this card.
- *
- * Interaction shape: a `<button>` can't contain another `<button>`, and
- * every state except "current" needs an action (Generate/Refresh/Try
- * Again) distinct from "open the dialog" — so the shell is a plain div
- * with two sibling buttons: the upper content always opens the dialog (a
- * student can inspect any state's detail, not just "current"), and the CTA
- * row performs the state's specific action (or also opens the dialog, for
- * "current" — the same single action this card has always had).
+ * A `<button>` can't contain another `<button>`, so the shell is a div with
+ * two sibling buttons: the content area always opens the dialog; the CTA
+ * row performs the state's action (or also opens the dialog, for "current").
  */
 
 const SHELL_CLASSNAME =
@@ -62,9 +45,8 @@ export function WeeklyLearningRecap() {
   const reducedMotion = useReducedMotion();
   const openTriggerRef = useRef<HTMLButtonElement>(null);
 
-  // Restore focus to the button that opened the dialog once it closes,
-  // instead of letting it fall back to <body> — keyboard/screen-reader
-  // users should land back where they were, not lose their place.
+  // Restore focus to the trigger button so keyboard/screen-reader users
+  // don't lose their place when the dialog closes.
   function handleClose() {
     setIsOpen(false);
     openTriggerRef.current?.focus();
@@ -72,8 +54,7 @@ export function WeeklyLearningRecap() {
 
   if (isLoading) return <CompactSkeleton />;
 
-  // Fail quietly — this is a supplementary widget on a page that's
-  // otherwise fully usable, so an outage here shouldn't read as an error.
+  // Fail quietly -- a supplementary widget outage shouldn't read as a page error.
   if (error || !recap) {
     return (
       <div className={SHELL_CLASSNAME}>
@@ -89,9 +70,7 @@ export function WeeklyLearningRecap() {
   }
 
   const ai = recap.aiInsights;
-  // A request currently in flight takes visual priority over whatever
-  // aiState the last successful GET returned — the backend has no separate
-  // "generating" push to wait for here.
+  // An in-flight request takes visual priority over the last GET's aiState.
   const state = isGenerating ? "generating" : recap.aiState;
 
   function handleCtaClick() {

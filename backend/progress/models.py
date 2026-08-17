@@ -105,45 +105,23 @@ class BookmarkedLesson(models.Model):
 
 class WeeklyRecap(models.Model):
     """
-    One persisted row per (user, week) — the cached deterministic weekly
-    metrics (progress.weekly_recap.compute_weekly_metrics) plus, once
-    available, a validated AI Learning Coach narrative
-    (progress.ai_learning_coach.get_weekly_ai_insights).
+    One persisted row per (user, week): the cached deterministic weekly
+    metrics (weekly_recap.compute_weekly_metrics) plus, once available, a
+    validated AI Learning Coach narrative (ai_learning_coach.get_weekly_ai_insights).
 
-    ai_status drives the generation lifecycle (see
-    progress.weekly_recap_store for the orchestration logic):
+    ai_status drives the generation lifecycle (see weekly_recap_store):
+    NOT_GENERATED -> GENERATING -> GENERATED or FAILED.
+      * GENERATED is terminal for a historical week (one AI call, ever), but
+        re-claimable for the current week once evidence drifts meaningfully
+        from ai_evidence_snapshot (weekly_recap_staleness) -- only via an
+        explicit student-triggered generate_weekly_recap_insight call, never
+        automatically.
+      * FAILED is immediately retryable regardless of how recently it
+        failed. A row stuck in GENERATING is retried only once older than
+        the cooldown.
 
-        NOT_GENERATED -> GENERATING -> GENERATED   success. For a HISTORICAL
-                                                     week this is terminal —
-                                                     at most one successful AI
-                                                     call ever. For the
-                                                     CURRENT week it is not
-                                                     terminal: GENERATED is
-                                                     re-claimable once fresh
-                                                     evidence has drifted
-                                                     meaningfully from
-                                                     ai_evidence_snapshot (see
-                                                     progress.weekly_recap_staleness)
-                                                     — the student explicitly
-                                                     triggers that via
-                                                     generate_weekly_recap_insight,
-                                                     never automatically.
-                                     -> FAILED       immediately retryable —
-                                                     an explicit "Try Again"
-                                                     click may attempt a fresh
-                                                     generation no matter how
-                                                     recently the previous one
-                                                     failed. A row stuck in
-                                                     GENERATING (e.g. the
-                                                     process died mid-request)
-                                                     is retried only once it's
-                                                     older than the cooldown —
-                                                     that protection is
-                                                     unchanged.
-
-    Only the current week is ever mutable in this sense — a week stops being
-    eligible for any (re)generation attempt, first or subsequent, the moment
-    it's no longer the current week; see get_or_compute_weekly_recap.
+    Only the current week is ever eligible for (re)generation -- see
+    get_or_compute_weekly_recap.
     """
     class AiStatus(models.TextChoices):
         NOT_GENERATED = 'not_generated', 'Not generated'
@@ -164,16 +142,13 @@ class WeeklyRecap(models.Model):
     # Validated 6-field AI Learning Coach output, or null until/unless a
     # generation attempt succeeds.
     ai_insights = models.JSONField(null=True, blank=True)
-    # The module-performance evidence (progress.module_performance
-    # .ModulePerformance.as_dict(), same shape as metrics['module_performance'])
-    # exactly as it stood at the moment ai_insights was last successfully
-    # generated. This is what "stale" is computed against on every read of
-    # the current week (progress.weekly_recap_staleness) — deliberately a
-    # separate field from `metrics`, which keeps refreshing on every request
-    # for the current week regardless of AI state, so comparing against
-    # "the live metrics" would always show "no change" (comparing a value
-    # against itself). Internal bookkeeping only — never exposed by
-    # serialize_recap. Null until the first successful generation.
+    # module_performance evidence (ModulePerformance.as_dict(), same shape
+    # as metrics['module_performance']) as it stood when ai_insights was
+    # last successfully generated -- what "stale" is compared against on
+    # every read (weekly_recap_staleness). Kept separate from `metrics`,
+    # which stays live for the current week regardless of AI state, so
+    # comparing against it would always show "no change". Internal only,
+    # never exposed by serialize_recap.
     ai_evidence_snapshot = models.JSONField(null=True, blank=True)
     ai_status = models.CharField(max_length=20, choices=AiStatus.choices, default=AiStatus.NOT_GENERATED)
     # Timestamp of the most recent generation attempt, successful or not —

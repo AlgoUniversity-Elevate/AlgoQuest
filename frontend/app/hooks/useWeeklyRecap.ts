@@ -3,13 +3,11 @@ import { api, type WeeklyRecap } from "~/lib/api";
 import { addDaysIso, mondayOfIso } from "~/lib/utils";
 
 /**
- * Fetches the Weekly Learning Recap (GET /api/profile/weekly-recap) and
- * exposes simple previous/next week navigation, plus the explicit
- * generateInsight() action (POST .../weekly-recap/generate) for the current
- * week. The backend is the only source of truth for the data, for what
- * counts as "the current week", and for whether an insight is
- * stale/failed/etc (see WeeklyRecap.aiState) — this hook never infers any
- * of that itself, it only tracks which week is requested and re-fetches.
+ * Fetches the Weekly Learning Recap and exposes previous/next week
+ * navigation, plus generateInsight() (POST .../weekly-recap/generate) for
+ * the current week. The backend is the only source of truth for the data
+ * and for aiState -- this hook never infers staleness itself, it only
+ * tracks which week is requested and re-fetches.
  */
 export function useWeeklyRecap() {
   const currentWeekStart = mondayOfIso(new Date());
@@ -50,13 +48,9 @@ export function useWeeklyRecap() {
     setRequestedWeekStart(next);
   }, [recap, currentWeekStart]);
 
-  // Explicit, student-triggered generation/refresh — always the current
-  // week (requestedWeekStart === null); a no-op while already in flight so
-  // a rapid double-click can't fire two requests. The POST itself can take
-  // a while (a real AI call, not just a DB read), so isGenerating is a
-  // purely client-side "request in flight" flag — there's no separate
-  // "generating" signal to poll for here, this one request either resolves
-  // or fails.
+  // Always targets the current week; a no-op while already in flight so a
+  // rapid double-click can't fire twice. isGenerating is a client-side flag
+  // -- the POST is a real AI call, with no separate signal to poll for.
   const generateInsight = useCallback(async () => {
     if (isGenerating || requestedWeekStart !== null) return;
     setIsGenerating(true);

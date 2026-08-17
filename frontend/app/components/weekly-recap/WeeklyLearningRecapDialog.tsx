@@ -21,13 +21,11 @@ import { BadgeSvgIcon, BADGE_RING, BADGE_GLOW, achievementName } from "~/lib/bad
 import { addDaysIso } from "~/lib/utils";
 
 /**
- * The expanded Weekly Learning Recap. This is the INTERPRETATION layer —
- * it answers "what did this week mean, what should I focus on, what should
- * I do next" — not a second stats dashboard. The Profile page already
- * shows lessons/quizzes/streak/active days/badges; this dialog deliberately
- * never repeats those raw numbers. Sections only render when the backend
- * actually supports them (see aiInsights' nullable fields, Phase 5B) —
- * nothing here is a client-side guess about what the student's week meant.
+ * The expanded Weekly Learning Recap -- an interpretation layer ("what did
+ * this week mean, what should I focus on"), not a second stats dashboard.
+ * Never repeats the raw numbers already shown in the Profile stat tiles.
+ * Sections only render when aiInsights' nullable fields actually support
+ * them -- nothing here is a client-side guess.
  */
 
 function formatWeekRange(weekStart: string, weekEnd: string): string {
@@ -66,9 +64,8 @@ function InsightSection({
   );
 }
 
-// The same small primary-action button style used elsewhere in the app
-// (see profile.tsx's "Explore Courses"), sized down for use inside this
-// panel rather than as a page-level CTA.
+// Same primary-action button style as profile.tsx's "Explore Courses", sized
+// down for use inside this panel.
 const CTA_BUTTON_CLASSNAME =
   "mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-60 disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1";
 
@@ -76,9 +73,8 @@ export interface WeeklyLearningRecapDialogProps {
   isOpen: boolean;
   onClose: () => void;
   initialRecap: WeeklyRecap;
-  /** Triggers a generate/refresh attempt for the CURRENT week — see
-   * useWeeklyRecap.generateInsight. Never called for a historical week;
-   * the CTA that would call it is simply not rendered in that case. */
+  /** Triggers a generate/refresh attempt for the current week; never called
+   * for a historical week since that CTA isn't rendered there. */
   onGenerate: () => void;
   isGenerating: boolean;
 }
@@ -99,17 +95,13 @@ export function WeeklyLearningRecapDialog({
   const [navError, setNavError] = useState<string | null>(null);
 
   const isCurrentWeek = weekStart === null;
-  // The week being displayed/requested right now — computed from the nav
-  // state, not from `recap`, so the header updates instantly on click
-  // instead of lagging behind until the fetch resolves (and so a rapid
-  // second click computes "one more week back" from the right place).
+  // Computed from nav state, not `recap`, so the header updates instantly
+  // on click instead of lagging behind the fetch.
   const displayWeekStart = weekStart ?? initialRecap.weekStart;
   const displayWeekEnd = addDaysIso(displayWeekStart, 6);
 
-  // Reset to the current week every time the dialog is (re)opened — and
-  // never mutate initialRecap itself, so the compact card behind this
-  // dialog always keeps showing the current week regardless of how far
-  // back the student navigates in here.
+  // Reset to the current week on every (re)open; never mutate initialRecap,
+  // so the card behind this dialog keeps showing the current week.
   useEffect(() => {
     if (isOpen) {
       setRecap(initialRecap);
@@ -124,9 +116,8 @@ export function WeeklyLearningRecapDialog({
     let cancelled = false;
     setIsNavLoading(true);
     setNavError(null);
-    // Historical weeks are already-persisted WeeklyRecap snapshots (Phase
-    // 3) — this is a read of that stored data, never a client-side
-    // recomputation of metrics.
+    // A read of the already-persisted WeeklyRecap snapshot, never a
+    // client-side recomputation.
     api
       .getWeeklyRecap(weekStart)
       .then((data) => {
@@ -150,16 +141,14 @@ export function WeeklyLearningRecapDialog({
         onClose();
         return;
       }
-      // Basic focus trap: wrap Tab/Shift+Tab within the panel's focusable
-      // elements so keyboard users can never tab into the blurred, inert
-      // background page while the dialog is open.
+      // Focus trap: wrap Tab/Shift+Tab within the panel so keyboard users
+      // can't tab into the inert background page.
       if (e.key === "Tab") {
         const panel = panelRef.current;
         if (!panel) return;
-        // Disabled buttons (e.g. "next week" while already on the current
-        // week) match this selector but are skipped by real Tab navigation
-        // — excluding them here too, otherwise `last` points at an element
-        // that can never actually receive focus and the wrap never fires.
+        // Exclude disabled buttons (e.g. "next week" on the current week) --
+        // they match this selector but real Tab navigation skips them, so
+        // `last` would otherwise point at an element that can never focus.
         const focusable = Array.from(
           panel.querySelectorAll<HTMLElement>(
             'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -235,7 +224,6 @@ export function WeeklyLearningRecapDialog({
             className="relative w-full sm:max-w-lg max-h-[92vh] sm:max-h-[85vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-border bg-surface-1 shadow-2xl focus:outline-none"
           >
             <div className="px-5 sm:px-7 pt-6 pb-8">
-              {/* Close button */}
               <button
                 onClick={onClose}
                 className="absolute right-5 top-6 sm:right-6 p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
@@ -244,16 +232,10 @@ export function WeeklyLearningRecapDialog({
                 <X className="w-5 h-5" />
               </button>
 
-              {/*
-                Keyed on the displayed week + loading state so navigating to
-                a different week remounts the stagger sequence — otherwise
-                StaggerContainer's useInView({ once: true }) has already
-                fired from the initial open, and content that mounts later
-                (after week navigation) would stay stuck at its hidden
-                variant instead of animating in.
-              */}
+              {/* Keyed on week + loading state to remount the stagger sequence on
+                  navigation -- otherwise StaggerContainer's useInView({ once: true })
+                  has already fired and later content stays stuck hidden. */}
               <StaggerContainer key={`${displayWeekStart}-${isNavLoading}`} staggerDelay={0.08}>
-                {/* Header */}
                 <StaggerItem>
                   <div className="pr-10">
                     <div className="flex items-center gap-1.5 text-sky-400">
@@ -269,7 +251,6 @@ export function WeeklyLearningRecapDialog({
                       Your week in learning
                     </h2>
 
-                    {/* Week navigation */}
                     <div className="mt-2.5 flex items-center gap-3 text-sm">
                       <button
                         onClick={goToPreviousWeek}
@@ -313,13 +294,9 @@ export function WeeklyLearningRecapDialog({
                     <StaggerItem>
                       <div className="mt-6 space-y-5">
                         {(() => {
-                          // A request currently in flight takes visual
-                          // priority over whatever aiState the last fetch
-                          // returned — mirrors the compact card's own
-                          // isGenerating-first precedence. Never applies to
-                          // a historical week, since onGenerate can only
-                          // ever act on the current week in the first
-                          // place (see useWeeklyRecap.generateInsight).
+                          // Mirrors the compact card's isGenerating-first precedence;
+                          // never applies to a historical week, since onGenerate only
+                          // ever acts on the current week.
                           const state = isCurrentWeek && isGenerating ? "generating" : recap.aiState;
 
                           if (state === "no_insight") {
@@ -399,7 +376,6 @@ export function WeeklyLearningRecapDialog({
                           if (ai === null) return null; // defensive only; current implies ai is set
                           return (
                             <>
-                              {/* Learning Coach quote */}
                               <div>
                                 <p className="text-base font-bold text-foreground leading-snug">
                                   {ai.headline}
@@ -462,9 +438,7 @@ export function WeeklyLearningRecapDialog({
                       </div>
                     </StaggerItem>
 
-                    {/* Achievements — only when something was actually
-                        unlocked in this specific week; never the full
-                        Profile badge list. */}
+                    {/* Only what was unlocked this specific week, never the full Profile badge list. */}
                     {recap.achievements.length > 0 && (
                       <StaggerItem>
                         <div className="mt-6 pt-5 border-t border-border/60">

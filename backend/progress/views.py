@@ -677,12 +677,9 @@ class InvalidWeekStartError(ValueError):
 
 def _parse_week_start_param(request):
     """
-    Optional ?weekStart=YYYY-MM-DD for retrieving a specific past week.
-    Returns None (meaning "the current week") when the param is absent.
-
-    There is no user-identifying input anywhere on this endpoint — weekStart
-    only selects which of request.user's own weeks to return, never whose
-    data — so there is no way for this parameter to target another student.
+    Optional ?weekStart=YYYY-MM-DD for a specific past week; None (current
+    week) when absent. weekStart only selects which of request.user's own
+    weeks to return -- there's no way to target another student's data.
     """
     raw = request.query_params.get('weekStart')
     if not raw:
@@ -705,14 +702,11 @@ def weekly_recap_view(request):
     """
     GET /api/profile/weekly-recap[?weekStart=YYYY-MM-DD]
 
-    Read-only: never claims or calls the AI gateway, no matter what — see
-    POST .../weekly-recap/generate for the only way an insight is ever
-    (re)generated. The deterministic metrics for the current week are
-    always recomputed fresh; a historical week is returned exactly as
-    persisted, frozen. 'aiInsights' is null until a generation has
-    succeeded for that week; 'aiState' tells the frontend which of the five
-    compact-card states to render (see progress.weekly_recap_store
-    .compute_ai_state).
+    Read-only: never claims or calls the AI gateway -- see POST
+    .../weekly-recap/generate for that. Current-week metrics are always
+    recomputed fresh; a historical week is returned frozen as persisted.
+    'aiState' tells the frontend which compact-card state to render (see
+    weekly_recap_store.compute_ai_state).
     """
     try:
         week_start = _parse_week_start_param(request)
@@ -730,19 +724,17 @@ def generate_weekly_recap_view(request):
     """
     POST /api/profile/weekly-recap/generate
 
-    The only endpoint that ever triggers an AI generation. Takes no body
-    and no week parameter — it always targets request.user's current week,
-    which is what makes "a historical week can never be regenerated" a
-    structural guarantee rather than a runtime check. A no-op (no AI call)
-    if the current insight isn't actually stale, or if a concurrent
-    request is already generating, or if a stuck-GENERATING/stale-GENERATED
-    reclaim is still inside its cooldown — see
-    progress.weekly_recap_store.generate_weekly_recap_insight and
-    ._claim_for_generation. A FAILED insight has no such cooldown: an
-    explicit "Try Again" always attempts a fresh generation immediately.
-    Always 200, reflecting whatever state the recap is actually in
-    afterward; the frontend re-renders from that rather than needing a
-    special-cased error path for "nothing happened".
+    The only endpoint that triggers AI generation. No body/params -- always
+    targets request.user's current week, making "a historical week can
+    never be regenerated" structural rather than a runtime check. A no-op
+    if the insight isn't stale, a generation is already in flight, or a
+    reclaim is still in cooldown (see weekly_recap_store
+    .generate_weekly_recap_insight / ._claim_for_generation) -- FAILED has
+    no cooldown, so "Try Again" always retries immediately.
+
+    Always 200, reflecting whatever state the recap ends up in; the
+    frontend just re-renders rather than needing a special-cased error
+    path for "nothing happened".
     """
     ctx = generate_weekly_recap_insight(request.user)
     ai_state = compute_ai_state(ctx)
