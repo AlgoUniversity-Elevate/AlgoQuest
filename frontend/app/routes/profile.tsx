@@ -40,52 +40,10 @@ import { Button, Card, CardContent, Badge, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
 import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
+import { BADGE_SVG, BADGE_GLOW, BADGE_RING, BadgeSvgIcon } from "~/lib/badges";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
 import { StickyHeader } from "~/components/vsl";
-
-// ── Badge helpers ────────────────────────────────────────────────────────
-// Convert badge name to the slug used in /badges/*.svg filenames.
-// "First Step" → "first-step" | "Half Way There" → "half-way-there"
-function badgeNameToSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "");
-}
-
-// All maps keyed by name slug (always consistent, unlike badge.id from API)
-const BADGE_SVG: Record<string, string> = {
-  first_step: "/public/badges/first-step.png",
-  week_warrior: "/public/badges/week-warrior.png",
-  month_champion: "/public/badges/month-champion.png",
-  quiz_master: "/public/badges/quiz-master.png",
-  half_way: "/public/badges/half-way-there.png",
-  course_complete: "/public/badges/course-complete.png",
-  early_bird: "/public/badges/early-bird.png",
-  dedicated_learner: "/public/badges/dedicated-learner.png",
-};
-
-const BADGE_GLOW: Record<string, string> = {
-  first_step: "rgba(6,182,212,0.45)",
-  week_warrior: "rgba(217,119,6,0.45)",
-  month_champion: "rgba(168,85,247,0.45)",
-  quiz_master: "rgba(6,182,212,0.45)",
-  half_way: "rgba(234,179,8,0.45)",
-  course_complete: "rgba(16,185,129,0.45)",
-  early_bird: "rgba(245,158,11,0.45)",
-  dedicated_learner: "rgba(59,130,246,0.45)",
-};
-
-const BADGE_RING: Record<string, string> = {
-  first_step: "#06b6d4",
-  week_warrior: "#d97706",
-  month_champion: "#a855f7",
-  quiz_master: "#22d3ee",
-  half_way: "#eab308",
-  course_complete: "#10b981",
-  early_bird: "#f59e0b",
-  dedicated_learner: "#3b82f6",
-};
+import { WeeklyLearningRecap } from "~/components/weekly-recap/WeeklyLearningRecap";
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function getInitials(name: string) {
   return name
@@ -205,29 +163,6 @@ function ConfettiCanvas({ run }: { run: boolean }) {
       ref={canvasRef}
       className="fixed inset-0 z-50 pointer-events-none"
       style={{ width: "100vw", height: "100vh" }}
-    />
-  );
-}
-
-// ── Badge SVG icon ────────────────────────────────────────────────────────────
-// Path is derived purely from badge.name — completely independent of badge.id.
-// "First Step"      → /badges/first-step.svg
-// "Half Way There"  → /badges/half-way-there.svg
-function BadgeSvgIcon({ id, name }: { id: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-
-  const src = BADGE_SVG[id];
-
-  if (!src || failed) {
-    return <span className="text-4xl select-none">🏅</span>;
-  }
-
-  return (
-    <img
-      src={src}
-      alt={name}
-      className="w-20 h-20 object-contain drop-shadow-lg"
-      onError={() => setFailed(true)}
     />
   );
 }
@@ -898,6 +833,9 @@ function Overview({
             </button>
           </div>
         </div>
+
+        {/* Weekly Learning Recap */}
+        <WeeklyLearningRecap />
       </div>
 
       {/* ─── Right column ─── */}

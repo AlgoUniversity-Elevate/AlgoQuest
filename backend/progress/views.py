@@ -17,6 +17,10 @@ from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
 
 from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
+from .weekly_recap import get_week_bounds
+from .weekly_recap_store import (
+    compute_ai_state, generate_weekly_recap_insight, get_or_compute_weekly_recap, serialize_recap,
+)
 
 def _modules_for_user(cohort, user):
     """Returns visible published modules for a user in a given cohort."""
@@ -666,6 +670,52 @@ def _update_profile(request):
             'dateJoined': user.date_joined.isoformat(),
         }
     })
+
+class InvalidWeekStartError(ValueError):
+    """Raised for a malformed or out-of-range ?weekStart= query param."""
+
+
+def _parse_week_start_param(request):
+    """?weekStart=YYYY-MM-DD for a past week; None (current week) when absent."""
+    raw = request.query_params.get('weekStart')
+    if not raw:
+        return None
+    try:
+        requested = date.fromisoformat(raw)
+    except ValueError:
+        raise InvalidWeekStartError('weekStart must be a valid YYYY-MM-DD date')
+
+    monday, _, _, _ = get_week_bounds(requested)
+    current_monday, _, _, _ = get_week_bounds(None)
+    if monday > current_monday:
+        raise InvalidWeekStartError('weekStart cannot be in a future week')
+    return monday
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def weekly_recap_view(request):
+    """GET /api/profile/weekly-recap[?weekStart=YYYY-MM-DD] — read-only,
+    never triggers generation. Current week recomputes live; historical is frozen."""
+    try:
+        week_start = _parse_week_start_param(request)
+    except InvalidWeekStartError as exc:
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    ctx = get_or_compute_weekly_recap(request.user, week_start=week_start)
+    ai_state = compute_ai_state(ctx)
+    return Response(serialize_recap(ctx.recap, ai_state))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def generate_weekly_recap_view(request):
+    """POST /api/profile/weekly-recap/generate — the only endpoint that
+    triggers AI generation. Always targets the current week; always 200."""
+    ctx = generate_weekly_recap_insight(request.user)
+    ai_state = compute_ai_state(ctx)
+    return Response(serialize_recap(ctx.recap, ai_state))
+
 
 # ---------------------------------------------------------------------------
 # COHORT LEADERBOARD

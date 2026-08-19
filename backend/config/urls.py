@@ -35,6 +35,11 @@ urlpatterns = [
     # Progress & Profile routes
     path('api/progress', include('progress.urls')),
     path('api/profile', progress_views.profile_view, name='profile'),
+    path('api/profile/weekly-recap', progress_views.weekly_recap_view, name='weekly-recap'),
+    path(
+        'api/profile/weekly-recap/generate', progress_views.generate_weekly_recap_view,
+        name='weekly-recap-generate',
+    ),
     # Knowledge Base routes
     path('api/knowledge-base', include('knowledge_base.urls')),
     # Security / content-protection event logging
