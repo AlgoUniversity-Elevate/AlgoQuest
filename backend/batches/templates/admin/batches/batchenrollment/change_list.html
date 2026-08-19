@@ -1,0 +1,13 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+  <li>
+    <a href="{% url 'admin:batches_bulk_enroll_upload' %}"
+       class="addlink"
+       id="bulk-enroll-students-btn">
+      {% trans 'Bulk Enroll Students' %}
+    </a>
+  </li>
+  {{ block.super }}
+{% endblock %}

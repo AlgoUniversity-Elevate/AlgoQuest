@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Bulk Enroll Students — Import Complete | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{{ changelist_url }}">{% trans 'Batch Enrollments' %}</a>
+  &rsaquo; {% trans 'Import Complete' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{% trans 'Import Complete' %}</h1>
+
+<div class="module aligned">
+  <h2>{% trans 'Results' %}</h2>
+  <table>
+    <tbody>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Successfully Enrolled' %}</th>
+        <td>{{ job.enrolled_count }}</td>
+      </tr>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Skipped' %}</th>
+        <td>{{ job.skipped_count }}</td>
+      </tr>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Failed' %}</th>
+        <td>{{ job.failed_count }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="submit-row">
+  <a href="{{ changelist_url }}" class="button default" id="bulk-enroll-back-btn">
+    {% trans 'Back to Batch Enrollments' %}
+  </a>
+  {% if has_errors %}
+  &nbsp;
+  <a href="{{ error_report_url }}" id="bulk-enroll-error-report-btn">
+    {% trans 'Download Error Report' %}
+  </a>
+  {% endif %}
+</div>
+{% endblock %}

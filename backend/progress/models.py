@@ -72,6 +72,21 @@ class DailyActivity(models.Model):
     def __str__(self):
         return f"{self.user.email} — {self.date} ({self.lessons_completed} lessons)"
 
+class RecentlyViewedLesson(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='recent_lessons'
+    )
+    lesson = models.ForeignKey('curriculum.Lesson', on_delete=models.CASCADE)
+    cohort = models.ForeignKey('cohorts.Cohort', on_delete=models.CASCADE)
+    viewed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-viewed_at']
+        unique_together = ('user', 'lesson', 'cohort')
+
+    def __str__(self):
+        return f"{self.user.email} - {self.lesson.title} ({self.viewed_at})"
+
 
 class BookmarkedLesson(models.Model):
     user = models.ForeignKey(

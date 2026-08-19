@@ -16,7 +16,7 @@ from cohorts.models import Cohort
 from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
 
-from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, BookmarkedLesson
+from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
 
 def _modules_for_user(cohort, user):
     """Returns visible published modules for a user in a given cohort."""
@@ -864,6 +864,60 @@ def cohort_leaderboard(request, slug):
         'hasNextPage': page < total_pages,
     })
 
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def recent_lessons_view(request):
+    if request.method == 'GET':
+        recent = RecentlyViewedLesson.objects.filter(user=request.user).select_related(
+            'lesson__module__cohort', 'cohort'
+        ).order_by('-viewed_at')[:5]
+        
+        data = []
+        for r in recent:
+            lesson = r.lesson
+            cohort = r.cohort
+            data.append({
+                'lessonId': lesson.id,
+                'lessonTitle': lesson.title,
+                'lessonUrl': f"/cohort/{cohort.slug}/curriculum?lesson={lesson.id}",
+                'moduleId': lesson.module_id,
+                'cohortSlug': cohort.slug,
+                'cohortName': cohort.name,
+                'type': lesson.lesson_type,
+                'viewedAt': int(r.viewed_at.timestamp() * 1000)
+            })
+        return Response(data)
+
+    if request.method == 'POST':
+        lesson_id = request.data.get('lessonId')
+        cohort_slug = request.data.get('cohortSlug')
+        
+        if not lesson_id or not cohort_slug:
+            return Response({'error': 'lessonId and cohortSlug required'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        try:
+            lesson = Lesson.objects.get(id=lesson_id)
+            cohort = Cohort.objects.get(slug=cohort_slug)
+        except (Lesson.DoesNotExist, Cohort.DoesNotExist):
+            return Response({'error': 'Invalid lesson or cohort'}, status=status.HTTP_404_NOT_FOUND)
+            
+        obj, created = RecentlyViewedLesson.objects.get_or_create(
+            user=request.user,
+            lesson=lesson,
+            cohort=cohort
+        )
+        if not created:
+            obj.save() # updates auto_now viewed_at
+            
+        # Enforce max 5 limit per user
+        user_recent_count = RecentlyViewedLesson.objects.filter(user=request.user).count()
+        if user_recent_count > 5:
+            # Keep the top 5, delete the rest
+            ids_to_keep = RecentlyViewedLesson.objects.filter(user=request.user).order_by('-viewed_at').values_list('id', flat=True)[:5]
+            RecentlyViewedLesson.objects.filter(user=request.user).exclude(id__in=list(ids_to_keep)).delete()
+            
+        return Response({'success': True})
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

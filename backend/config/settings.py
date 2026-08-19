@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'devices',
     'showcase',
     'certificates',
+    'ai_gateway',
 ]
 
 MIDDLEWARE = [
@@ -250,3 +251,15 @@ CERTIFICATE_ADMIN_EMAILS = [
 CERTIFICATE_APPROVAL_COOLDOWN_HOURS = int(os.getenv('CERTIFICATE_APPROVAL_COOLDOWN_HOURS', '24'))
 # % of lessons required in EVERY module before a student is eligible to request a certificate.
 CERTIFICATE_COMPLETION_THRESHOLD_PCT = int(os.getenv('CERTIFICATE_COMPLETION_THRESHOLD_PCT', '100'))
+
+NVIDIA_NIM_API_KEYS = [
+    key.strip() for key in os.getenv('NVIDIA_NIM_API_KEYS', '').split(',') if key.strip()
+]
+NVIDIA_NIM_BASE_URL = os.getenv('NVIDIA_NIM_BASE_URL', 'https://integrate.api.nvidia.com/v1')
+NVIDIA_NIM_DEFAULT_MODEL = os.getenv('NVIDIA_NIM_DEFAULT_MODEL', 'meta/llama-3.1-70b-instruct')
+NVIDIA_NIM_REQUEST_TIMEOUT_SECONDS = int(os.getenv('NVIDIA_NIM_REQUEST_TIMEOUT_SECONDS', '60'))
+
+NVIDIA_NIM_KEY_COOLDOWN_SECONDS = int(os.getenv('NVIDIA_NIM_KEY_COOLDOWN_SECONDS', '60'))
+NVIDIA_NIM_KEY_COOLDOWN_SECONDS_AUTH_FAILURE = int(
+    os.getenv('NVIDIA_NIM_KEY_COOLDOWN_SECONDS_AUTH_FAILURE', '3600')
+)

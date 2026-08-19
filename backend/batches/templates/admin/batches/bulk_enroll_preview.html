@@ -1,0 +1,102 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Bulk Enroll Students — Preview | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{{ changelist_url }}">{% trans 'Batch Enrollments' %}</a>
+  &rsaquo; <a href="{{ upload_url }}">{% trans 'Bulk Enroll Students' %}</a>
+  &rsaquo; {% trans 'Preview' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{% trans 'Bulk Enroll Students — Preview' %}</h1>
+
+<div class="module aligned">
+  <h2>{% trans 'Summary' %}</h2>
+  <table>
+    <tbody>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Total Rows' %}</th>
+        <td>{{ total }}</td>
+      </tr>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Valid Rows' %}</th>
+        <td>{{ valid_count }}</td>
+      </tr>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Skipped Rows' %}</th>
+        <td>{{ skipped_count }}</td>
+      </tr>
+      <tr>
+        <th scope="row" style="text-align:left;padding-right:2em;">{% trans 'Failed Rows' %}</th>
+        <td>{{ error_count }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  {% if valid_count == 0 %}
+  <p>
+    {% trans 'No valid rows were found. Nothing will be imported.' %}
+    {% trans 'Review the table below, fix the CSV, and upload again.' %}
+  </p>
+  {% endif %}
+</div>
+
+<div class="module">
+  <h2>{% trans 'Row Details' %}</h2>
+  <table id="bulk-enroll-preview-table" class="results">
+    <thead>
+      <tr>
+        <th scope="col">{% trans 'Row' %}</th>
+        <th scope="col">{% trans 'User' %}</th>
+        <th scope="col">{% trans 'Batch' %}</th>
+        <th scope="col">{% trans 'Assigned By' %}</th>
+        <th scope="col">{% trans 'Status' %}</th>
+        <th scope="col">{% trans 'Message' %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr class="{% cycle 'row1' 'row2' %}">
+        <td>{{ row.row_number }}</td>
+        <td>{{ row.user_email }}</td>
+        <td>{{ row.batch_name }}</td>
+        <td>{{ row.assigned_by_email }}</td>
+        <td>{{ row.get_status_display }}</td>
+        <td>{{ row.message }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">{% trans 'No rows found.' %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if valid_count > 0 %}
+<form method="post" action="{{ confirm_url }}">
+  {% csrf_token %}
+  <div class="submit-row">
+    <input type="submit"
+           id="bulk-enroll-confirm-btn"
+           value="{% trans 'Confirm Import' %}"
+           class="default">
+    &nbsp;
+    <a href="{{ upload_url }}">{% trans 'Upload a Different File' %}</a>
+    &nbsp;
+    <a href="{{ changelist_url }}">{% trans 'Cancel' %}</a>
+  </div>
+</form>
+{% else %}
+<div class="submit-row">
+  <a href="{{ upload_url }}" class="button">{% trans 'Upload a Different File' %}</a>
+  &nbsp;
+  <a href="{{ changelist_url }}">{% trans 'Cancel' %}</a>
+</div>
+{% endif %}
+{% endblock %}

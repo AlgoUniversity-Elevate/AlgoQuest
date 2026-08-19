@@ -1111,7 +1111,60 @@ export const api = {
       }
     );
   },
+
+  async getRecentLessons(): Promise<any[]> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) return [];
+    try {
+      return await apiFetch<any[]>("/api/progress/recent-lessons", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      return [];
+    }
+  },
+
+  async syncRecentLesson(lessonId: number, cohortSlug: string): Promise<void> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) return;
+    try {
+      await apiFetch("/api/progress/recent-lessons", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ lessonId, cohortSlug }),
+      });
+    } catch {
+      // Fail silently for background sync
+    }
+  },
+  /**
+   * Triggers AI quiz generation for a specific lesson or returns existing quiz.
+   * Answers/explanations remain hidden on backend until student submits.
+   */
+  async generateQuiz(lessonId: number): Promise<{ questions: GeneratedQuizQuestion[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ questions: GeneratedQuizQuestion[] }>(`/api/curriculum/lessons/${lessonId}/generate-quiz`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  /**
+   * Submits selected answers to backend for evaluation.
+   * Returns final score, percentage, correct answer choices, and explanations.
+   */
+  async evaluateQuiz(lessonId: number, answers: { question_id: number; selected_index: number }[]): Promise<QuizEvaluationResult> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<QuizEvaluationResult>(`/api/curriculum/lessons/${lessonId}/evaluate-quiz`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ answers }),
+    });
+  },
 };
+
 
 
 export interface CurriculumVideo {
@@ -1154,6 +1207,33 @@ export interface CurriculumMCQ {
   explanation?: string;
 }
 
+export interface GeneratedQuizQuestion {
+  id: number;
+  question: string;
+  questionType: "mcq" | "true_false";
+  options: string[];
+  order: number;
+}
+
+export interface GeneratedQuizAttempt {
+  id: number;
+  score: number;
+  totalQuestions: number;
+  attemptedAt: string;
+}
+
+export interface QuizEvaluationResult {
+  score: number;
+  total_questions: number;
+  percentage: number;
+  results: {
+    question_id: number;
+    selected_index: number;
+    correct_answer: number;
+    is_correct: boolean;
+    explanation: string;
+  }[];
+}
 export interface CurriculumLesson {
   id: number;
   title: string;
@@ -1169,6 +1249,8 @@ export interface CurriculumLesson {
   notes?: CurriculumNotes[];
   mcqs?: CurriculumMCQ[];
   embeds?: CurriculumEmbed[];
+  generatedQuiz?: GeneratedQuizQuestion[];
+  quizAttempt?: GeneratedQuizAttempt | null;
 }
 
 export interface CurriculumModule {

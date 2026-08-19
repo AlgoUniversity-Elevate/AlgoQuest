@@ -15,4 +15,6 @@ urlpatterns = [
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/reply', views.lesson_post_reply, name='lesson-post-reply'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/reply/<int:reply_id>', views.edit_or_delete_lesson_reply, name='edit-delete-lesson-reply'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/discussion/<int:post_id>/upvote', views.upvote_lesson_post, name='upvote-lesson-post'),
+    path('/lessons/<int:lesson_id>/generate-quiz', views.generate_quiz, name='generate-quiz'),
+    path('/lessons/<int:lesson_id>/evaluate-quiz', views.evaluate_quiz, name='evaluate-quiz'),
 ]

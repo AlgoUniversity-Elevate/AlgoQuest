@@ -1,5 +1,6 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+
 from .models import BatchEnrollment
 
 
@@ -8,15 +9,14 @@ def auto_enroll_in_cohort(sender, instance, created, **kwargs):
     """
     When a student is assigned to a batch, automatically create an active
     Enrollment for the parent cohort if one doesn't already exist.
-    This ensures the dashboard and curriculum access work without a separate
-    payment/enrollment step for admin-assigned students.
+
+    Delegates to services.ensure_cohort_enrollment so the logic lives in
+    exactly one place (the bulk-import path calls the same service directly,
+    because bulk_create does not fire post_save signals).
     """
     if not created:
         return
-    from enrollments.models import Enrollment
-    cohort = instance.batch.cohort
-    Enrollment.objects.get_or_create(
-        user=instance.user,
-        cohort=cohort,
-        defaults={'amount': 0, 'status': 'active'},
-    )
+
+    from .services import ensure_cohort_enrollment
+
+    ensure_cohort_enrollment(instance.user, instance.batch.cohort)

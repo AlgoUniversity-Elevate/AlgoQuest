@@ -85,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Ignore logout errors - we'll clear local state anyway
     } finally {
       localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem("algoquest_recent_lessons_v1");
       setUser(null);
     }
   }, []);

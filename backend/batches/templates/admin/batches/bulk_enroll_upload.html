@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Bulk Enroll Students | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{{ changelist_url }}">{% trans 'Batch Enrollments' %}</a>
+  &rsaquo; {% trans 'Bulk Enroll Students' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{% trans 'Bulk Enroll Students' %}</h1>
+
+{% if form.errors %}
+<p class="errornote">{% trans 'Please correct the errors below.' %}</p>
+{% endif %}
+
+<div class="module aligned">
+  <h2>{% trans 'Expected CSV Format' %}</h2>
+  <p>{% trans 'The CSV must contain the following columns:' %}</p>
+  <ul>
+    <li><strong>user</strong> — {% trans 'required. Email address of the student to enroll.' %}</li>
+    <li><strong>batch</strong> — {% trans 'required. Name of the batch to enroll the student into.' %}</li>
+    <li><strong>assigned_by</strong> — {% trans 'required. Email of a staff member authorising this enrollment.' %}</li>
+    <li><strong>notes</strong> — {% trans 'optional. Any admin notes for this enrollment.' %}</li>
+  </ul>
+  <p>
+    {% trans 'Only .csv files are accepted. Maximum file size is 10 MB.' %}
+    {% trans 'Each row is validated independently — invalid rows do not stop valid rows from importing.' %}
+  </p>
+  <pre style="background:#f8f8f8;border:1px solid #ddd;padding:10px;display:inline-block;margin-top:0.5em;">user,batch,assigned_by,notes
+student1@example.com,backend-batch,admin@example.com,Scholarship
+student2@example.com,react-batch,admin@example.com,
+student3@example.com,python-batch,mentor@example.com,Transferred</pre>
+  <p style="margin-top:0.5em;">
+    <a href="{{ sample_csv_url }}">{% trans 'Download Sample CSV' %}</a>
+  </p>
+</div>
+
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+
+  <div class="module aligned">
+    <div class="form-row">
+      <div>
+        {% if form.csv_file.errors %}
+          <p class="errornote">{{ form.csv_file.errors }}</p>
+        {% endif %}
+        <label for="{{ form.csv_file.id_for_label }}" class="required">
+          {% trans 'Upload CSV File' %}:
+        </label>
+        {{ form.csv_file }}
+        {% if form.csv_file.help_text %}
+          <p class="help">{{ form.csv_file.help_text }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-row">
+    <input type="submit" value="{% trans 'Upload and Preview' %}" class="default">
+    &nbsp;
+    <a href="{{ changelist_url }}">{% trans 'Cancel' %}</a>
+  </div>
+</form>
+{% endblock %}

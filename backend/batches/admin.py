@@ -1,17 +1,23 @@
 import csv
 import io
+import functools
 
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
-from django.urls import reverse
+from django.urls import path, reverse
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 
-from .models import Batch, BatchEnrollment
+from .models import Batch, BatchEnrollment, BulkEnrollmentJob, BulkEnrollmentRow
+from . import admin_bulk_views
 
 User = get_user_model()
 
+
+# ---------------------------------------------------------------------------
+# Existing admin action (unchanged)
+# ---------------------------------------------------------------------------
 
 def import_students_from_csv(modeladmin, request, queryset):
     """Admin action: import students into a batch via CSV upload."""
@@ -103,6 +109,10 @@ def import_students_from_csv(modeladmin, request, queryset):
 import_students_from_csv.short_description = "Import students from CSV"
 
 
+# ---------------------------------------------------------------------------
+# Batch admin (unchanged)
+# ---------------------------------------------------------------------------
+
 @admin.register(Batch)
 class BatchAdmin(admin.ModelAdmin):
     list_display = ['name', 'cohort', 'start_date', 'end_date', 'is_active', 'student_count']
@@ -115,11 +125,18 @@ class BatchAdmin(admin.ModelAdmin):
     student_count.short_description = 'Students'
 
 
+# ---------------------------------------------------------------------------
+# BatchEnrollment admin — adds Bulk Enroll feature
+# ---------------------------------------------------------------------------
+
 @admin.register(BatchEnrollment)
 class BatchEnrollmentAdmin(admin.ModelAdmin):
     list_display = ['user_email', 'batch_name', 'cohort_name', 'enrolled_at', 'assigned_by']
     list_filter = ['batch__cohort', 'batch']
     search_fields = ['user__email', 'batch__name']
+
+    # Point to our minimal template override that adds the Bulk Enroll button
+    change_list_template = 'admin/batches/batchenrollment/change_list.html'
 
     def user_email(self, obj):
         return obj.user.email
@@ -135,3 +152,68 @@ class BatchEnrollmentAdmin(admin.ModelAdmin):
         return obj.batch.cohort.name
     cohort_name.short_description = 'Cohort'
     cohort_name.admin_order_field = 'batch__cohort__name'
+
+    # ------------------------------------------------------------------
+    # Custom URL registration
+    # ------------------------------------------------------------------
+
+    def get_urls(self):
+        """
+        Prepend bulk-enrollment admin URLs to the standard ModelAdmin URLs.
+
+        Each view receives `admin_site` as a keyword argument so it can call
+        admin_site.each_context(request) for proper admin chrome.  We use
+        functools.partial to bind the admin_site without subclassing.
+        """
+        site = self.admin_site
+        wrap = self._wrap_view  # standard Django admin view wrapper
+
+        def make_view(view_fn):
+            """Bind admin_site and wrap with admin's auth/csrf machinery."""
+            bound = functools.partial(view_fn, admin_site=site)
+            bound.__name__ = view_fn.__name__  # preserve name for URL reversing
+            return wrap(bound)
+
+        custom_urls = [
+            path(
+                'bulk-enroll/',
+                make_view(admin_bulk_views.bulk_enroll_upload),
+                name='batches_bulk_enroll_upload',
+            ),
+            path(
+                'bulk-enroll/sample.csv',
+                make_view(admin_bulk_views.bulk_enroll_sample_csv),
+                name='batches_bulk_enroll_sample_csv',
+            ),
+            path(
+                'bulk-enroll/<uuid:job_id>/preview/',
+                make_view(admin_bulk_views.bulk_enroll_preview),
+                name='batches_bulk_enroll_preview',
+            ),
+            path(
+                'bulk-enroll/<uuid:job_id>/confirm/',
+                make_view(admin_bulk_views.bulk_enroll_confirm),
+                name='batches_bulk_enroll_confirm',
+            ),
+            path(
+                'bulk-enroll/<uuid:job_id>/result/',
+                make_view(admin_bulk_views.bulk_enroll_result),
+                name='batches_bulk_enroll_result',
+            ),
+            path(
+                'bulk-enroll/<uuid:job_id>/errors.csv',
+                make_view(admin_bulk_views.bulk_enroll_error_report),
+                name='batches_bulk_enroll_error_report',
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def _wrap_view(self, view):
+        """
+        Wrap a view with the admin site's standard permission / CSRF
+        machinery, exactly as Django's own ModelAdmin does internally.
+        """
+        def wrapper(*args, **kwargs):
+            return self.admin_site.admin_view(view)(*args, **kwargs)
+        wrapper.model_admin = self
+        return wrapper
