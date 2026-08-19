@@ -8,17 +8,9 @@ import { useWeeklyRecap } from "~/hooks/useWeeklyRecap";
 import { WeeklyLearningRecapDialog } from "./WeeklyLearningRecapDialog";
 
 /**
- * Compact Weekly Learning Recap card. Five states, driven entirely by
- * recap.aiState (compute_ai_state) — never inferred client-side.
- * "generating" is a client-only flag since the POST is synchronous, with
- * no server push to listen for.
- *
- * Shows one interpreted insight, never the raw numbers already shown in
- * the Profile stat tiles above this card.
- *
- * A `<button>` can't contain another `<button>`, so the shell is a div with
- * two sibling buttons: content always opens the dialog; the CTA row
- * performs the state's action (or also opens the dialog, for "current").
+ * Compact recap card. Five states from recap.aiState, never inferred
+ * client-side. Two sibling buttons (a `<button>` can't nest one): content
+ * opens the dialog, the CTA row performs the state's action.
  */
 
 const SHELL_CLASSNAME =
@@ -44,8 +36,7 @@ export function WeeklyLearningRecap() {
   const reducedMotion = useReducedMotion();
   const openTriggerRef = useRef<HTMLButtonElement>(null);
 
-  // Restore focus to the trigger button so keyboard/screen-reader users
-  // don't lose their place when the dialog closes.
+  // Restore focus so keyboard/screen-reader users don't lose their place.
   function handleClose() {
     setIsOpen(false);
     openTriggerRef.current?.focus();

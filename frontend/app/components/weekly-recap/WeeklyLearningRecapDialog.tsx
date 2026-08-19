@@ -21,10 +21,8 @@ import { BadgeSvgIcon, BADGE_RING, BADGE_GLOW, achievementName } from "~/lib/bad
 import { addDaysIso } from "~/lib/utils";
 
 /**
- * The expanded Weekly Learning Recap — an interpretation layer ("what did
- * this week mean, what should I focus on"), not a second stats dashboard.
- * Never repeats raw numbers already shown in the Profile stat tiles; sections
- * only render when aiInsights' nullable fields actually support them.
+ * Interpretation layer, not a second stats dashboard — never repeats raw
+ * numbers already shown in the Profile stat tiles.
  */
 
 function formatWeekRange(weekStart: string, weekEnd: string): string {
@@ -63,8 +61,7 @@ function InsightSection({
   );
 }
 
-// Same primary-action button style as profile.tsx's "Explore Courses", sized
-// down for use inside this panel.
+// Same primary-action style as profile.tsx's "Explore Courses".
 const CTA_BUTTON_CLASSNAME =
   "mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-60 disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1";
 
@@ -72,8 +69,7 @@ export interface WeeklyLearningRecapDialogProps {
   isOpen: boolean;
   onClose: () => void;
   initialRecap: WeeklyRecap;
-  /** Triggers a generate/refresh attempt for the current week; never called
-   * for a historical week since that CTA isn't rendered there. */
+  /** Current week only; not rendered for a historical week. */
   onGenerate: () => void;
   isGenerating: boolean;
 }
@@ -94,13 +90,11 @@ export function WeeklyLearningRecapDialog({
   const [navError, setNavError] = useState<string | null>(null);
 
   const isCurrentWeek = weekStart === null;
-  // Computed from nav state, not `recap`, so the header updates instantly
-  // on click instead of lagging behind the fetch.
+  // From nav state, not `recap`, so the header updates instantly on click.
   const displayWeekStart = weekStart ?? initialRecap.weekStart;
   const displayWeekEnd = addDaysIso(displayWeekStart, 6);
 
-  // Reset to the current week on every (re)open; never mutate initialRecap,
-  // so the card behind this dialog keeps showing the current week.
+  // Reset to the current week on every (re)open; never mutate initialRecap.
   useEffect(() => {
     if (isOpen) {
       setRecap(initialRecap);
@@ -115,8 +109,6 @@ export function WeeklyLearningRecapDialog({
     let cancelled = false;
     setIsNavLoading(true);
     setNavError(null);
-    // A read of the already-persisted WeeklyRecap snapshot, never a
-    // client-side recomputation.
     api
       .getWeeklyRecap(weekStart)
       .then((data) => {
@@ -140,13 +132,10 @@ export function WeeklyLearningRecapDialog({
         onClose();
         return;
       }
-      // Focus trap: wrap Tab/Shift+Tab within the panel so keyboard users
-      // can't tab into the inert background page.
+      // Focus trap: keep Tab/Shift+Tab inside the panel.
       if (e.key === "Tab") {
         const panel = panelRef.current;
         if (!panel) return;
-        // Exclude disabled buttons (e.g. "next week" on the current week) —
-        // real Tab navigation skips them, so `last` could point at nothing.
         const focusable = Array.from(
           panel.querySelectorAll<HTMLElement>(
             'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -180,8 +169,6 @@ export function WeeklyLearningRecapDialog({
   function goToNextWeek() {
     if (isCurrentWeek) return;
     const nextIso = addDaysIso(displayWeekStart, 7);
-    // initialRecap.weekStart is always "this week" — landing on or past it
-    // means we're back to the current week, so drop the override entirely.
     if (nextIso >= initialRecap.weekStart) {
       setWeekStart(null);
     } else {
@@ -230,8 +217,7 @@ export function WeeklyLearningRecapDialog({
                 <X className="w-5 h-5" />
               </button>
 
-              {/* Keyed on week + loading state, so navigation remounts the stagger
-                  sequence instead of staying stuck at useInView's already-fired state. */}
+              {/* Keyed so navigation remounts the stagger sequence. */}
               <StaggerContainer key={`${displayWeekStart}-${isNavLoading}`} staggerDelay={0.08}>
                 <StaggerItem>
                   <div className="pr-10">
@@ -291,8 +277,6 @@ export function WeeklyLearningRecapDialog({
                     <StaggerItem>
                       <div className="mt-6 space-y-5">
                         {(() => {
-                          // Mirrors the compact card's isGenerating-first precedence;
-                          // never applies to a historical week, since onGenerate only acts on the current week.
                           const state = isCurrentWeek && isGenerating ? "generating" : recap.aiState;
 
                           if (state === "no_insight") {

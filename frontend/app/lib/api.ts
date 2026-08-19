@@ -5,8 +5,6 @@
  * All data is fetched from the Django backend.
  */
 
-// Configuration - Django backend URL
-// In production, this should be empty string (same domain) or the full URL
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 // Cohort interface - matches backend Cohort model
@@ -124,8 +122,7 @@ export interface AuthError {
 
 /**
  * Thrown by apiFetch on any non-OK response. Carries the structured error body
- * (code, support_email, transfer_ticket, etc.) instead of collapsing everything
- * to a plain message, so callers like LoginForm can branch on `code`.
+ *  so callers like LoginForm can branch on `code`.
  */
 export class ApiError extends Error {
   status: number;
@@ -342,8 +339,7 @@ async function refreshAccessToken(): Promise<string> {
 }
 
 /**
- * Fetch wrapper with error handling, credentialed cookies (needed for the
- * device-bound refresh-token cookie), and a one-shot silent-refresh retry on 401.
+ * Fetch wrapper with error handling, credentialed cookies and a one-shot silent-refresh retry on 401.
  */
 async function apiFetch<T>(endpoint: string, options?: RequestInit, _retried = false): Promise<T> {
   // Retrieve token from localStorage if available
@@ -748,22 +744,13 @@ export const api = {
     });
   },
 
-  /**
-   * The deterministic + AI-narrated weekly recap for the current user.
-   * Pass weekStart (YYYY-MM-DD, any day in the target week) for a past
-   * week; omit it for the current week.
-   */
+  /** weekStart (YYYY-MM-DD) for a past week; omit for the current week. */
   async getWeeklyRecap(weekStart?: string): Promise<WeeklyRecap> {
     const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : "";
     return apiFetch<WeeklyRecap>(`/api/profile/weekly-recap${query}`);
   },
 
-  /**
-   * Explicitly (re)generates the AI insight for the current week — no
-   * weekStart parameter, since the backend always targets today's week. A
-   * no-op if the insight isn't stale, generation is already in flight, or a
-   * recent attempt is cooling down; always resolves with whatever state results.
-   */
+  /** Generates/refreshes the AI insight for the current week. */
   async generateWeeklyRecap(): Promise<WeeklyRecap> {
     return apiFetch<WeeklyRecap>("/api/profile/weekly-recap/generate", { method: "POST" });
   },
@@ -1376,15 +1363,11 @@ export interface WeeklyRecapAiInsights {
   summary: string;
   recommendation: string;
   nextWeekGoal: string;
-  // Nullable: the backend only names a topic when evidence supports it —
-  // never a placeholder. focusReason is non-null exactly when focusArea is.
   strongestArea: string | null;
   focusArea: string | null;
   focusReason: string | null;
 }
 
-// Backend-derived, never inferred client-side (compute_ai_state). "stale"
-// only ever appears for the current week.
 export type WeeklyRecapAiState = "no_insight" | "generating" | "current" | "stale" | "failed";
 
 export interface WeeklyRecap {

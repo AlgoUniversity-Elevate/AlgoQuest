@@ -1,21 +1,6 @@
-"""
-Deterministic module-level quiz-performance evidence for the Weekly
-Learning Recap's AI insight layer.
-
-Module (not "topic") is the proxy for technical area: the repo has no
-Topic/Skill/Concept taxonomy, but MCQAttempt -> Lesson -> Module already
-groups lessons under a human-authored title.
-
-This module only produces facts — it never decides what to tell the
-student or calls the AI. It also can't identify weak individual
-questions/concepts, since MCQAttempt only stores an aggregate score per
-attempt.
-
-Entry points:
-  compute_module_performance(user, week_start=None) -> list[ModulePerformance]
-  identify_strongest_and_weakest(performances) -> (ModulePerformance | None,
-                                                     ModulePerformance | None)
-"""
+"""Deterministic module-level quiz-performance evidence for the AI insight
+layer. Module (not "topic") is the proxy for technical area, since the repo
+has no Topic/Skill/Concept taxonomy."""
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
@@ -26,15 +11,11 @@ from django.db.models import Count, Sum
 from .models import MCQAttempt
 from .weekly_recap import get_week_bounds
 
-# Evidence-strength labels. Not a Django TextChoices — these dataclasses
-# aren't model fields, matching weekly_recap.py's plain-string achievement ids.
 EVIDENCE_INSUFFICIENT = 'insufficient'
 EVIDENCE_LIMITED = 'limited'
 EVIDENCE_STRONGER = 'stronger'
 
-# Thresholds are on DISTINCT LESSONS attempted at least once, all-time —
-# not raw attempt count, so retaking one easy quiz repeatedly can't inflate
-# "confidence." 1 -> insufficient, 2-3 -> limited, 4+ -> stronger.
+# Distinct lessons attempted, all-time: 1 -> insufficient, 2-3 -> limited, 4+ -> stronger.
 MIN_LESSONS_FOR_LIMITED_EVIDENCE = 2
 MIN_LESSONS_FOR_STRONGER_EVIDENCE = 4
 
@@ -53,20 +34,11 @@ class ModulePerformance:
     module_title: str
     weekly_attempts: int
     weekly_accuracy_pct: Optional[float]
-    # Distinct lessons ever attempted in this module — the evidence-strength driver.
     all_time_attempts: int
-    # Best attempt per lesson, summed across the module — mirrors the
-    # leaderboard's Max(score)/Max(total) convention (views._compute_leaderboard_for_cohort).
     all_time_accuracy_pct: Optional[float]
-    # Latest attempt per lesson, summed across the module — kept separate
-    # from all_time_accuracy_pct so a caller can see an improving vs
-    # declining trajectory instead of one averaged number.
     all_time_latest_accuracy_pct: Optional[float]
     evidence_strength: str
-    # Chronological earlier/recent split across every attempt in the module
-    # — not per-lesson best vs latest, which can't signal "improving" since
-    # a peak is never below the attempt that set it. None below 2 attempts.
-    # See _earlier_recent_split().
+    # Chronological earlier/recent split, not best-vs-latest — see _earlier_recent_split().
     earlier_accuracy_pct: Optional[float]
     recent_accuracy_pct: Optional[float]
 
@@ -92,12 +64,7 @@ def _accuracy_pct(rows) -> Optional[float]:
 
 
 def _earlier_recent_split(sequence: List[Tuple[int, int]]) -> Tuple[Optional[float], Optional[float]]:
-    """
-    Splits `sequence` (every (score, total) attempt in one module,
-    chronological, oldest first) down the middle into earlier/recent
-    accuracy — the second half gets the extra item when odd. (None, None)
-    if fewer than 2 attempts.
-    """
+    """Splits chronological attempts down the middle into earlier/recent accuracy."""
     n = len(sequence)
     if n < 2:
         return None, None
@@ -106,15 +73,7 @@ def _earlier_recent_split(sequence: List[Tuple[int, int]]) -> Tuple[Optional[flo
 
 
 def compute_module_performance(user, week_start: Optional[date] = None) -> List[ModulePerformance]:
-    """
-    One entry per module the user has ever attempted a quiz in. Each entry
-    carries both this week's figures and all-time figures, so evidence
-    strength reflects full history even in a quiet week.
-
-    Exactly 2 queries: one grouped aggregate for the week window, one flat
-    all-time fetch reduced to per-lesson best/latest in a single Python
-    pass — avoids a window-function subquery for "latest per lesson."
-    """
+    """One entry per module ever attempted, with both weekly and all-time figures."""
     _, _, range_start, range_end = get_week_bounds(week_start)
 
     weekly_by_module = {
@@ -131,16 +90,13 @@ def compute_module_performance(user, week_start: Optional[date] = None) -> List[
         MCQAttempt.objects
         .filter(user=user)
         .values_list('lesson_id', 'lesson__module_id', 'lesson__module__title', 'score', 'total')
-        .order_by('attempted_at')  # ascending: the last row seen per lesson is the latest attempt
+        .order_by('attempted_at')
     )
 
     module_titles = {}
     best_by_lesson = {}
     latest_by_lesson = {}
     lessons_by_module = defaultdict(list)
-    # Raw material for _earlier_recent_split(): every attempt per module, in
-    # fetch order, unlike best/latest_by_lesson which collapse to one
-    # figure per lesson.
     attempts_by_module = defaultdict(list)
 
     for lesson_id, module_id, module_title, score, total in all_time_rows:
@@ -151,7 +107,6 @@ def compute_module_performance(user, week_start: Optional[date] = None) -> List[
             best_by_lesson[lesson_id] = (score, total)
         else:
             prev_score, prev_total = best_by_lesson[lesson_id]
-            # Independent maxes, matching the leaderboard's Max(score)/Max(total) convention.
             best_by_lesson[lesson_id] = (max(prev_score, score), max(prev_total, total))
         latest_by_lesson[lesson_id] = (score, total)
 
@@ -189,7 +144,6 @@ def compute_module_performance(user, week_start: Optional[date] = None) -> List[
             recent_accuracy_pct=recent_pct,
         ))
 
-    # module_id as tiebreaker: two modules can share a title.
     results.sort(key=lambda mp: (mp.module_title, mp.module_id))
     return results
 
@@ -197,16 +151,7 @@ def compute_module_performance(user, week_start: Optional[date] = None) -> List[
 def identify_strongest_and_weakest(
     performances: List[ModulePerformance],
 ) -> Tuple[Optional[ModulePerformance], Optional[ModulePerformance]]:
-    """
-    Returns (strongest, weakest), conservative by design:
-      * only LIMITED-or-better evidence is eligible
-      * fewer than 2 eligible modules -> (None, None), nothing to compare
-      * a genuine tie at either end -> that side is None rather than an
-        arbitrary pick
-
-    Doesn't judge whether "weakest" is worth surfacing to the student —
-    that's an AI-layer/presentation call, not this function's job.
-    """
+    """(strongest, weakest); None if fewer than 2 eligible or a genuine tie."""
     qualifying = [
         mp for mp in performances
         if mp.evidence_strength != EVIDENCE_INSUFFICIENT and mp.all_time_accuracy_pct is not None

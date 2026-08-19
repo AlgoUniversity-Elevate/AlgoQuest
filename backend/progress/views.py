@@ -676,11 +676,7 @@ class InvalidWeekStartError(ValueError):
 
 
 def _parse_week_start_param(request):
-    """
-    Optional ?weekStart=YYYY-MM-DD for a specific past week; None (current
-    week) when absent. weekStart only selects which of request.user's own
-    weeks to return — there's no way to target another student's data.
-    """
+    """?weekStart=YYYY-MM-DD for a past week; None (current week) when absent."""
     raw = request.query_params.get('weekStart')
     if not raw:
         return None
@@ -699,14 +695,8 @@ def _parse_week_start_param(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def weekly_recap_view(request):
-    """
-    GET /api/profile/weekly-recap[?weekStart=YYYY-MM-DD]
-
-    Read-only — see POST .../weekly-recap/generate for the only way an
-    insight is (re)generated. Current-week metrics are always recomputed
-    fresh; a historical week is returned frozen. 'aiState' tells the
-    frontend which compact-card state to render (compute_ai_state).
-    """
+    """GET /api/profile/weekly-recap[?weekStart=YYYY-MM-DD] — read-only,
+    never triggers generation. Current week recomputes live; historical is frozen."""
     try:
         week_start = _parse_week_start_param(request)
     except InvalidWeekStartError as exc:
@@ -720,18 +710,8 @@ def weekly_recap_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def generate_weekly_recap_view(request):
-    """
-    POST /api/profile/weekly-recap/generate
-
-    The only endpoint that triggers AI generation. No body/params — always
-    targets the current week, making "a historical week can never be
-    regenerated" structural. A no-op if the insight isn't stale, a
-    generation is in flight, or a reclaim is still cooling down (FAILED
-    has no cooldown, so "Try Again" always retries immediately).
-
-    Always 200, reflecting whatever state the recap ends up in — no
-    special-cased error path for "nothing happened".
-    """
+    """POST /api/profile/weekly-recap/generate — the only endpoint that
+    triggers AI generation. Always targets the current week; always 200."""
     ctx = generate_weekly_recap_insight(request.user)
     ai_state = compute_ai_state(ctx)
     return Response(serialize_recap(ctx.recap, ai_state))

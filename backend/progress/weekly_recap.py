@@ -1,14 +1,5 @@
-"""
-Deterministic weekly-learning-activity aggregation for the Weekly Learning
-Recap feature.
-
-Computes facts only — counts, an accuracy percentage, achievement-unlock
-timestamps read straight from existing tables. Never calls the AI gateway
-and never invents data. Presentation, tone, and personalization are a
-caller's responsibility, not this module's.
-
-Entry point: compute_weekly_metrics(user, week_start=None) -> WeeklyMetrics
-"""
+"""Deterministic weekly-learning-activity aggregation. Computes facts only —
+never calls the AI gateway or invents data."""
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import List, Optional
@@ -22,9 +13,8 @@ from enrollments.models import Enrollment
 
 from .models import LessonProgress, MCQAttempt, UserStreak
 
-# Achievements with a genuine unlock timestamp — other badges (quiz_master,
-# half_way, course_complete, dedicated_learner) are computed on-the-fly with
-# no unlockedAt field, so can't be tied to a specific week.
+# Other badges (quiz_master, half_way, course_complete, dedicated_learner)
+# have no unlockedAt field, so can't be tied to a specific week.
 _TIMESTAMPED_ACHIEVEMENT_IDS = ('first_step', 'week_warrior', 'month_champion', 'early_bird')
 
 
@@ -62,14 +52,8 @@ class WeeklyMetrics:
 
 
 def get_week_bounds(week_start: Optional[date] = None):
-    """
-    Resolves the Monday-Sunday week containing `week_start` (normalized to
-    that week's Monday), or the current local week if omitted.
-
-    Returns (monday, sunday, range_start, range_end); range_start/range_end
-    form a half-open [Monday 00:00, next Monday 00:00) interval, covering
-    all of Sunday without a fragile "23:59:59" literal.
-    """
+    """Monday-Sunday week containing `week_start`, or the current local week.
+    Returns (monday, sunday, range_start, range_end), a half-open interval."""
     anchor = week_start or timezone.localdate()
     monday = anchor - timedelta(days=anchor.weekday())
     sunday = monday + timedelta(days=6)
@@ -83,12 +67,8 @@ def _in_range(dt: Optional[datetime], range_start: datetime, range_end: datetime
 
 
 def _early_bird_unlocked_at(user) -> Optional[datetime]:
-    """
-    Mirrors the early-bird rule used for the profile badge list
-    (views._get_profile): enrolled within 7 days of the batch's start date.
-    Reimplemented here (read-only, flat queries) since the view's logic
-    isn't factored out as a reusable function.
-    """
+    """Mirrors the profile badge list's early-bird rule: enrolled within 7
+    days of the batch's start date."""
     enrollments = list(Enrollment.objects.filter(user=user).values_list('cohort_id', 'enrolled_at'))
     if not enrollments:
         return None
@@ -134,11 +114,7 @@ def _weekly_achievements(user, streak: Optional[UserStreak], range_start: dateti
 
 
 def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMetrics:
-    """
-    Deterministic weekly learning metrics for `user`. Pure read — no
-    writes, no AI calls. No "study time" field, since no such data exists
-    in the schema.
-    """
+    """Deterministic weekly learning metrics for `user`. Pure read."""
     monday, sunday, range_start, range_end = get_week_bounds(week_start)
 
     lesson_completions = list(
@@ -165,9 +141,7 @@ def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMet
         ).values_list('created_at', flat=True)
     )
 
-    # "Active day" mirrors the profile activity heatmap's three signals
-    # (views._get_profile) — lesson completions, MCQ attempts, video notes —
-    # converted to local date so UTC storage can't split one day into two.
+    # Converted to local date so UTC storage can't split one day into two.
     active_dates = {timezone.localtime(dt).date() for dt in lesson_completions}
     active_dates |= {timezone.localtime(dt).date() for _, _, dt in mcq_rows}
     active_dates |= {timezone.localtime(dt).date() for dt in video_notes}
@@ -176,8 +150,7 @@ def compute_weekly_metrics(user, week_start: Optional[date] = None) -> WeeklyMet
     streak = UserStreak.objects.filter(user=user).only(
         'id', 'user_id', 'current_streak', 'week_unlocked_at', 'month_unlocked_at'
     ).first()
-    # UserStreak has no history — this is the current value, not what it
-    # was during the requested week. Only meaningful for the current week.
+    # Current value only, not a per-week historical snapshot.
     current_streak = streak.current_streak if streak else 0
 
     achievements = _weekly_achievements(user, streak, range_start, range_end)

@@ -2,12 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type WeeklyRecap } from "~/lib/api";
 import { addDaysIso, mondayOfIso } from "~/lib/utils";
 
-/**
- * Fetches the Weekly Learning Recap and exposes previous/next week
- * navigation, plus generateInsight() (POST .../weekly-recap/generate).
- * The backend is the only source of truth for aiState — this hook never
- * infers staleness, it only tracks which week is requested and re-fetches.
- */
+/** Fetches the recap and exposes week navigation plus generateInsight(). */
 export function useWeeklyRecap() {
   const currentWeekStart = mondayOfIso(new Date());
   const [requestedWeekStart, setRequestedWeekStart] = useState<string | null>(null);
@@ -47,9 +42,7 @@ export function useWeeklyRecap() {
     setRequestedWeekStart(next);
   }, [recap, currentWeekStart]);
 
-  // Always targets the current week; a no-op while already in flight so a
-  // rapid double-click can't fire twice. isGenerating is a client-side flag
-  // — the POST is a real AI call, with no separate signal to poll for.
+  // No-op while already in flight, so a rapid double-click can't fire twice.
   const generateInsight = useCallback(async () => {
     if (isGenerating || requestedWeekStart !== null) return;
     setIsGenerating(true);

@@ -1,22 +1,6 @@
-"""
-AI Learning Coach — turns deterministic weekly metrics and module
-performance evidence into a short, evidence-grounded interpretation
-(headline, summary, strongest/focus area + reason, recommendation, goal).
-
-Hard boundaries:
-  * The model is given only deterministic output (compute_weekly_metrics,
-    compute_module_performance) — it never computes a fact itself.
-  * Module titles are the one user-authored field sent to the model; they're
-    labeled untrusted DATA in SYSTEM_PROMPT and validated on the way back
-    out (_validate_ai_insights) — the model may only name a supplied module
-    with "limited"+ evidence and a title not shared by another module, so a
-    hostile or duplicate title can't survive validation.
-  * All provider access goes through ai_gateway.services.generate_completion
-    — this module knows nothing about keys, rotation, or timeouts.
-  * Any failure here (timeout, bad JSON, schema violation, invented module,
-    contradictory fields) is swallowed and reported as None; callers treat
-    None as "unavailable", not an error.
-"""
+"""AI Learning Coach — turns deterministic metrics into a short,
+evidence-grounded interpretation. Only given deterministic data (never
+computes facts itself); any AI failure degrades to None, not an error."""
 import concurrent.futures
 import json
 import logging
@@ -31,29 +15,15 @@ from .weekly_recap import WeeklyMetrics
 
 logger = logging.getLogger(__name__)
 
-# Always-present, non-empty-string fields, regardless of module evidence.
 REQUIRED_STRING_FIELDS = ('headline', 'summary', 'recommendation', 'next_week_goal')
-
-# Each JSON null or a non-empty string; null when evidence doesn't support naming a topic.
 NULLABLE_TOPIC_FIELDS = ('strongest_area', 'focus_area', 'focus_reason')
-
 ALL_RESPONSE_FIELDS = REQUIRED_STRING_FIELDS + NULLABLE_TOPIC_FIELDS
 
-# Caps total wall-clock wait on the AI gateway, regardless of how many keys
-# ai_gateway.key_pool rotates through — owned here, not in ai_gateway, so it
-# only bounds how long a caller waits, not key rotation itself.
-#
-# 150s, not the original 25s: live QA showed one key hit its full 60s
-# timeout before a healthy key succeeded ~114s in — 25s failed every real
-# request before reaching a healthy key.
+# Caps total wait on the AI gateway regardless of key rotation. 
 AI_CALL_TIMEOUT_BUDGET_SECONDS = 150
 
-# Minimum point gap between earlier_accuracy_pct and recent_accuracy_pct
-# (module_performance's chronological split) to call it a real trend, not noise.
-#
-# Reads those two fields, not all_time_accuracy_pct (peak) vs
-# all_time_latest_accuracy_pct (latest) — that pair can't signal
-# improvement, since a peak is never below the attempt that set it.
+# Min point gap to call it a real trend, not noise. Uses earlier/recent
+# split.
 TREND_GAP_THRESHOLD_PCT = 15.0
 TREND_IMPROVING = 'improving'
 TREND_DECLINING = 'declining'
@@ -61,10 +31,7 @@ TREND_STABLE = 'stable'
 
 
 def _trend_label(earlier_accuracy_pct: Optional[float], recent_accuracy_pct: Optional[float]) -> Optional[str]:
-    """
-    Deterministic trend classification from the earlier/recent split —
-    never left for the model to infer. None unless both values are present.
-    """
+    """None unless both values are present."""
     if earlier_accuracy_pct is None or recent_accuracy_pct is None:
         return None
     gap = round(recent_accuracy_pct - earlier_accuracy_pct, 1)
@@ -109,9 +76,7 @@ class AiInsightsValidationError(ValueError):
     """The AI response was well-formed JSON but didn't satisfy the schema."""
 
 
-# Human-readable context for achievement ids with a real unlock timestamp
-# (weekly_recap._TIMESTAMPED_ACHIEVEMENT_IDS). Copied from the badge list
-# (views._get_profile) — AI-prompt only, never exposed; keep both in sync.
+# AI-prompt context only, mirrors the badge list; never exposed via the API.
 ACHIEVEMENT_CONTEXT = {
     'first_step': {
         'name': 'First Step',
@@ -133,9 +98,7 @@ ACHIEVEMENT_CONTEXT = {
 
 
 def _build_module_payload(mp: ModulePerformance) -> dict:
-    # Trend is only surfaced for modules clearing the evidence bar — a
-    # module can have >=2 raw attempts (enough for a split) while still
-    # being "insufficient" by distinct-lesson count (e.g. 3 retakes of one lesson).
+    # Suppress trend if evidence is insufficient, even with enough raw attempts.
     trend = None
     if mp.evidence_strength != EVIDENCE_INSUFFICIENT:
         trend = _trend_label(mp.earlier_accuracy_pct, mp.recent_accuracy_pct)
@@ -152,13 +115,7 @@ def _build_module_payload(mp: ModulePerformance) -> dict:
 
 
 def build_ai_input(metrics: WeeklyMetrics, module_performance: Sequence[ModulePerformance] = ()) -> dict:
-    """
-    The exact, compact payload sent to the AI. No study-time field
-    (compute_weekly_metrics doesn't produce one) and no per-question data
-    (doesn't exist in the schema). Deliberately excludes module_id — the
-    model only ever refers to a module by title — and anything about the
-    user or raw quiz content.
-    """
+    """Compact AI payload; excludes module_id, user identity, raw quiz content."""
     return {
         'week_start': metrics.week_start.isoformat(),
         'week_end': metrics.week_end.isoformat(),
@@ -181,8 +138,7 @@ def build_ai_input(metrics: WeeklyMetrics, module_performance: Sequence[ModulePe
 
 
 def _build_user_message(payload: dict) -> str:
-    # Module titles are the only free-text user/content-author data here,
-    # and the entire prompt-injection surface for this call.
+    # Module titles are the only untrusted/injectable data here.
     return (
         "Here is this student's verified weekly learning data as JSON, including "
         "module-level quiz evidence where it exists. Base your entire response "
@@ -196,14 +152,8 @@ def _build_user_message(payload: dict) -> str:
 
 
 def _call_gateway_with_budget(messages, **kwargs) -> str:
-    """
-    Runs generate_completion under AI_CALL_TIMEOUT_BUDGET_SECONDS, raising
-    TimeoutError if exceeded (caller treats that like any other AI failure).
-
-    requests has no cooperative cancellation, so a timed-out call keeps
-    running in its thread — shutdown(wait=False) only frees this request's
-    thread, not the abandoned one.
-    """
+    """Bounds the call to AI_CALL_TIMEOUT_BUDGET_SECONDS; shutdown(wait=False)
+    frees this thread without waiting on the abandoned one."""
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     future = executor.submit(generate_completion, messages, **kwargs)
     try:
@@ -223,15 +173,8 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _validate_ai_insights(data, qualifying_module_titles: frozenset) -> dict:
-    """
-    Raises AiInsightsValidationError on any violation; else returns a
-    cleaned dict (all seven fields, topic fields possibly None).
-
-    qualifying_module_titles is the set of supplied titles with at least
-    "limited" evidence — the only names the model may use for
-    strongest_area/focus_area. This enforces "never invent a module" even
-    against a model that ignores every prompt instruction.
-    """
+    """Raises on any violation; else a cleaned dict. qualifying_module_titles
+    enforces "never invent a module" even against a noncompliant model."""
     if not isinstance(data, dict):
         raise AiInsightsValidationError('response is not a JSON object')
 
@@ -267,7 +210,6 @@ def _validate_ai_insights(data, qualifying_module_titles: frozenset) -> dict:
                 f'{field_name} {value!r} is not a supplied module with sufficient evidence'
             )
 
-    # Contradictions that are cheap and reliable to catch structurally.
     if (cleaned['focus_area'] is None) != (cleaned['focus_reason'] is None):
         raise AiInsightsValidationError('focus_area and focus_reason must both be null or both be set')
     if (
@@ -283,19 +225,9 @@ def get_weekly_ai_insights(
     metrics: WeeklyMetrics,
     module_performance: Sequence[ModulePerformance] = (),
 ) -> Optional[dict]:
-    """
-    Best-effort AI interpretation of already-verified metrics and module
-    evidence. Returns ALL_RESPONSE_FIELDS (topic fields possibly None), or
-    None on any untrusted outcome: gateway failure, timeout, malformed
-    JSON, schema violation, invented/insufficient module name, or a
-    contradictory pair. None is expected, not exceptional — callers must
-    degrade gracefully.
-    """
+    """Best-effort interpretation; None on any untrusted outcome — expected, not exceptional."""
     payload = build_ai_input(metrics, module_performance)
-    # Two different Module rows can share a title, and the model is never
-    # shown module_id — so a title appearing more than once is excluded
-    # from the qualifying set entirely, even if one duplicate individually
-    # has strong evidence, since naming it would be ambiguous.
+    # Ambiguous duplicate titles are excluded entirely, even if individually strong.
     title_counts = Counter(mp.module_title for mp in module_performance)
     qualifying_titles = frozenset(
         mp.module_title for mp in module_performance
