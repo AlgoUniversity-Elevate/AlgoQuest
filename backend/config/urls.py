@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/devices', include('devices.urls')),
     # Project Showcase routes
     path('api/showcase', include('showcase.urls')),
+    # Verified Completion Certificates
+    path('api/certificates', include('certificates.urls')),
 ]
 
 if settings.DEBUG:

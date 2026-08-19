@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: 297mm 210mm; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Outfit', Arial, Helvetica, sans-serif;
+    background: #faf8f5;
+  }
+
+  /* Outer gold metallic frame */
+  .frame {
+    width: 297mm;
+    height: 210mm;
+    padding: 3mm;
+    background: linear-gradient(135deg, #c59b27, #fdf0a6, #d4af37, #fbf5b7, #996d19);
+  }
+  .sheet {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background: #faf8f5;
+    overflow: hidden;
+  }
+
+  /* Left angled navy panel */
+  .left-panel {
+    position: absolute;
+    top: 0; left: 0;
+    width: 85mm;
+    height: 100%;
+    z-index: 2;
+    color: #fff;
+  }
+  .left-panel-shape { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .left-panel-content {
+    position: relative;
+    height: 100%;
+    padding: 9mm 7mm;
+  }
+  .brand-row { display: flex; align-items: center; gap: 3mm; }
+  .brand-logo { height: 26px; }
+  .brand-text .name { font-weight: 800; font-size: 13px; letter-spacing: -0.02em; }
+  .brand-text .name .u { color: #ef4444; }
+  .brand-text .tagline { font-size: 7px; color: #cbd5e1; margin-top: 1mm; }
+
+  .emblem-wrap {
+    position: absolute;
+    top: 75mm;
+    left: 15mm;
+    width: 55mm;
+    height: 55mm;
+  }
+
+  /* Right corner cutout accent */
+  .corner-cutout { position: absolute; bottom: 0; right: 0; width: 32mm; height: 46mm; z-index: 1; }
+
+  /* Main content */
+  .main {
+    position: relative;
+    z-index: 3;
+    margin-left: 85mm;
+    height: 100%;
+    padding: 10mm 14mm 8mm 11mm;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-meta { display: flex; flex-direction: column; align-items: flex-end; }
+  .top-meta .label { display: block; font-size: 9px; font-weight: 700; color: #64748b; letter-spacing: 1.5px; text-align: right; }
+  .top-meta .value { display: block; font-size: 12px; font-weight: 700; color: #991b1b; text-align: right; margin-top: 1mm; }
+
+  .ornament { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-top: 2mm; }
+  .ornament .line { height: 1px; width: 32mm; background: linear-gradient(90deg, transparent, #c59b27, transparent); }
+  .ornament .diamond { color: #c59b27; font-size: 9px; }
+
+  .title-block { text-align: center; margin-top: 5mm; }
+  .title-block .main-title {
+    font-weight: 900;
+    font-size: 40px;
+    letter-spacing: 6px;
+    color: #0f172a;
+    margin: 0;
+    text-transform: uppercase;
+  }
+  .title-block .sub-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #c59b27;
+    letter-spacing: 9px;
+    margin-top: 1mm;
+    text-transform: uppercase;
+  }
+
+  .recipient-block { text-align: center; margin-top: 5mm; }
+  .recipient-block .lead { font-size: 12px; color: #475569; font-style: italic; }
+  .recipient-block .name {
+    font-family: 'Brush Script MT', 'Segoe Script', cursive;
+    font-size: 44px;
+    color: #0f172a;
+    margin: 2mm 0;
+  }
+
+  .course-block { text-align: center; margin-top: 3mm; }
+  .course-block .lead { font-size: 11px; color: #475569; margin-bottom: 1.5mm; }
+  .course-block .name { font-size: 20px; font-weight: 800; color: #991b1b; margin: 0 0 1.5mm; }
+  .course-block .desc { font-size: 10px; color: #64748b; max-width: 150mm; margin: 0 auto; line-height: 1.5; }
+
+  .stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #e2e8f0;
+    border-radius: 6mm;
+    padding: 4mm 6mm;
+    margin-top: 5mm;
+  }
+  .stat { display: flex; align-items: center; gap: 3mm; }
+  .stat-icon {
+    width: 9mm; height: 9mm; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .stat-label { display: block; font-size: 7.5px; font-weight: 700; color: #64748b; letter-spacing: 0.6px; text-transform: uppercase; }
+  .stat-value { display: block; font-size: 11px; font-weight: 700; color: #1e293b; margin-top: 0.5mm; white-space: nowrap; }
+  .stat-divider { width: 1px; height: 8mm; background: #e2e8f0; }
+
+  .footer {
+    margin-top: auto;
+    padding-top: 6mm;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .sig-block { text-align: center; width: 62mm; }
+  .sig-block .script {
+    font-family: 'Brush Script MT', 'Segoe Script', cursive;
+    font-size: 24px;
+    color: #0f172a;
+  }
+  .sig-block .line { display: flex; align-items: center; gap: 2mm; margin: 1mm 0; }
+  .sig-block .line .l { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #c59b27, transparent); }
+  .sig-block .line .d { color: #c59b27; font-size: 7px; }
+  .sig-block .sig-name { font-size: 11px; font-weight: 700; color: #991b1b; }
+  .sig-block .sig-title { font-size: 8.5px; color: #64748b; }
+
+  .medal-wrap { display: flex; flex-direction: column; align-items: center; margin-bottom: -6mm; }
+  .medal-svg { filter: drop-shadow(0 2mm 3mm rgba(0,0,0,0.35)); }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="sheet">
+
+      <!-- Left angled navy panel -->
+      <div class="left-panel">
+        <svg class="left-panel-shape" viewBox="0 0 320 840" preserveAspectRatio="none">
+          <path d="M 0 0 L 265 0 L 310 140 L 195 710 L 255 840 L 0 840 Z" fill="#0e1628" />
+          <path d="M 265 0 L 310 140 L 195 710 L 255 840" stroke="#c59b27" stroke-width="6" fill="none" />
+        </svg>
+
+        <div class="left-panel-content">
+          <div class="brand-row">
+            {% if logo_data_uri %}<img class="brand-logo" src="{{ logo_data_uri }}" alt="AlgoUniversity">{% endif %}
+          </div>
+
+          <div class="emblem-wrap">
+            <svg width="55mm" height="55mm" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="98" fill="none" stroke="#c59b27" stroke-width="2" />
+              <g fill="#d4af37">
+                <ellipse cx="55" cy="158" rx="15" ry="6.5" transform="rotate(-35 55 158)" />
+                <ellipse cx="46" cy="136" rx="15" ry="6.5" transform="rotate(-18 46 136)" />
+                <ellipse cx="42" cy="112" rx="15" ry="6.5" transform="rotate(0 42 112)" />
+                <ellipse cx="45" cy="88" rx="15" ry="6.5" transform="rotate(18 45 88)" />
+                <ellipse cx="53" cy="66" rx="15" ry="6.5" transform="rotate(35 53 66)" />
+                <ellipse cx="145" cy="158" rx="15" ry="6.5" transform="rotate(35 145 158)" />
+                <ellipse cx="154" cy="136" rx="15" ry="6.5" transform="rotate(18 154 136)" />
+                <ellipse cx="158" cy="112" rx="15" ry="6.5" transform="rotate(0 158 112)" />
+                <ellipse cx="155" cy="88" rx="15" ry="6.5" transform="rotate(-18 155 88)" />
+                <ellipse cx="147" cy="66" rx="15" ry="6.5" transform="rotate(-35 147 66)" />
+              </g>
+              <circle cx="100" cy="100" r="60" fill="#0a0f1d" stroke="#c59b27" stroke-width="4" />
+              <polygon points="100,55 138,77 138,123 100,145 62,123 62,77" fill="none" stroke="#d4af37" stroke-width="2.5" />
+              <g transform="translate(100, 98) scale(1.7)" fill="#0a0f1d">
+                <path d="M 0 -14 L 18 -6 L 0 2 L -18 -6 Z" fill="#d4af37" />
+                <path d="M -11 0 V 8 C -11 12 11 12 11 8 V 0" fill="none" stroke="#d4af37" stroke-width="2.5" />
+                <path d="M 14 -4 V 11" stroke="#d4af37" stroke-width="1.5" />
+                <circle cx="14" cy="12" r="1.5" fill="#d4af37" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right corner cutout accent -->
+      <svg class="corner-cutout" viewBox="0 0 120 180" preserveAspectRatio="none">
+        <path d="M 120 0 L 35 125 L 0 180 L 120 180 Z" fill="#0a0f1d" />
+        <path d="M 120 0 L 35 125 L 0 180" stroke="#c59b27" stroke-width="4" fill="none" />
+      </svg>
+
+      <!-- Main content -->
+      <div class="main">
+        <div class="top-meta">
+          <span class="label">CERTIFICATE ID</span>
+          <span class="value">{{ certificate.certificate_number }}</span>
+        </div>
+
+        <div class="ornament"><span class="line"></span><span class="diamond">&#9670;</span><span class="line"></span></div>
+
+        <div class="title-block">
+          <p class="main-title">Certificate</p>
+          <p class="sub-title">Of Completion</p>
+        </div>
+
+        <div class="recipient-block">
+          <p class="lead">This is to certify that</p>
+          <p class="name">{{ student_name }}</p>
+          <div class="ornament"><span class="line"></span><span class="diamond">&#9670;</span><span class="line"></span></div>
+        </div>
+
+        <div class="course-block">
+          <p class="lead">has successfully completed the course</p>
+          <p class="name">{{ cohort.name }}</p>
+          {% if cohort.description %}<p class="desc">{{ cohort.description }}</p>{% endif %}
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-icon" style="background:#eef2ff;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </div>
+            <div>
+              <span class="stat-label">Completion Date</span>
+              <span class="stat-value">{{ certificate.issued_at|date:"d M, Y" }}</span>
+            </div>
+          </div>
+
+          {% if cohort.duration %}
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <div class="stat-icon" style="background:#fef2f2;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+            <div>
+              <span class="stat-label">Duration</span>
+              <span class="stat-value">{{ cohort.duration }}</span>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <div class="stat-icon" style="background:#fdf2f8;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#db2777" stroke-width="2">
+                <circle cx="12" cy="8" r="7"></circle>
+                <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+              </svg>
+            </div>
+            <div>
+              <span class="stat-label">Credential</span>
+              <span class="stat-value">Verified</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer">
+          <div class="sig-block">
+            <div class="script">Swapnil Daga</div>
+            <div class="line"><span class="l"></span><span class="d">&#9670;</span><span class="l"></span></div>
+            <div class="sig-name">Swapnil Daga</div>
+            <div class="sig-title">Instructor</div>
+          </div>
+
+          <div class="medal-wrap">
+            <svg class="medal-svg" width="30mm" height="34.5mm" viewBox="0 0 200 230">
+              <polygon points="78,185 78,225 92,205" fill="#991b1b" />
+              <polygon points="122,185 122,225 108,205" fill="#7a0016" />
+              <circle cx="100" cy="100" r="96" fill="#d4af37" stroke="#5b3e0b" stroke-width="2" />
+              <circle cx="100" cy="100" r="87" fill="#0a0f1d" stroke="#c59b27" stroke-width="2.5" />
+              <polygon points="100,48 135,68 135,108 100,128 65,108 65,68" fill="#0a0f1d" stroke="#d4af37" stroke-width="3" />
+              <polygon points="100,55 128,71 128,105 100,121 72,105 72,71" fill="none" stroke="#d4af37" stroke-width="1.5" />
+              <path d="M 100 74 L 114 82 V 98 L 100 106 L 86 98 V 82 Z" fill="#d4af37" />
+              <circle cx="100" cy="90" r="5" fill="#0a0f1d" />
+            </svg>
+          </div>
+
+          <div class="sig-block">
+            <div class="script">Pankaj Singh</div>
+            <div class="line"><span class="l"></span><span class="d">&#9670;</span><span class="l"></span></div>
+            <div class="sig-name">Pankaj Singh</div>
+            <div class="sig-title">Co-Founder, AlgoUniversity</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>

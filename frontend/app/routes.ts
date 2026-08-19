@@ -20,6 +20,8 @@ export default [
   // Showcase
   route("showcase", "routes/showcase.tsx"),
   route("showcase/:id", "routes/showcase.$id.tsx"),
+  // Certificates (public verification)
+  route("certificates/:id", "routes/certificates.$id.tsx"),
   // Legal pages
   route("privacy", "routes/privacy.tsx"),
   route("faq", "routes/faq.tsx"),

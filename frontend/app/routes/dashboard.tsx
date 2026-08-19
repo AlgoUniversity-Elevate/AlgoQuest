@@ -22,7 +22,9 @@ import {
   type Cohort,
   type BatchEnrollment,
   type ProfileData,
+  type CertificateStatusEntry,
 } from "~/lib/api";
+import { CertificateStatusCard } from "~/components/certificates/CertificateStatusCard";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { formatRelativeTime } from "~/lib/utils";
 import { Play, FileText, HelpCircle, Layers } from "lucide-react";
@@ -94,8 +96,13 @@ export default function Dashboard() {
   const [progressMap, setProgressMap] = useState<Record<string, ProgressInfo>>(
     {},
   );
+  const [certificates, setCertificates] = useState<CertificateStatusEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const refetchCertificates = () => {
+    api.getCertificateStatus().then((r) => setCertificates(r.certificates)).catch(() => {});
+  };
 
   // Redirect to signin if not authenticated
   useEffect(() => {
@@ -115,15 +122,18 @@ export default function Dashboard() {
           cohortsResponse,
           batchesResponse,
           profileData,
+          certificatesResponse,
         ] = await Promise.all([
           api.getEnrollments(),
           api.getCohorts(),
           api.getMyBatches(),
           api.fetchProfile().catch(() => null),
+          api.getCertificateStatus().catch(() => ({ certificates: [] as CertificateStatusEntry[] })),
         ]);
         setEnrollments(enrollmentsResponse.enrollments);
         setCohorts(cohortsResponse.cohorts);
         setBatches(batchesResponse);
+        setCertificates(certificatesResponse.certificates);
         if (profileData) {
           // Index by BOTH cohortSlug and cohortId, since the two endpoints
           // (getEnrollments vs fetchProfile) may not key on the same field.
@@ -410,6 +420,16 @@ export default function Dashboard() {
                             )}
                           </>
                         )}
+
+                        {/* Certificate status */}
+                        {(() => {
+                          const certEntry = certificates.find(
+                            (c) => c.cohortSlug === enrollment.cohortSlug,
+                          );
+                          return certEntry ? (
+                            <CertificateStatusCard entry={certEntry} onChanged={refetchCertificates} />
+                          ) : null;
+                        })()}
 
                         {/* Full-width button */}
                         <Link
