@@ -1,17 +1,7 @@
 """
-Idempotent local-dev/QA seed for end-to-end Weekly Learning Recap testing.
-
-Creates real, quiz-bearing Lesson + MCQ content under the existing System
-Design cohort so that testuser@algoelevate.ai can genuinely answer quizzes
-through the actual product UI, giving progress.module_performance real
-distinct-lesson evidence to compute against (up to "stronger" evidence with
-4+ real lessons per module) -- rather than fabricating MCQAttempt rows
-directly, which would test aggregation but not a real student workflow.
-
-This command creates NO MCQAttempt rows and calls no AI. See
-progress/tests.py for evidence/trend unit coverage, and (for an operator
-doing manual QA) submit real attempts through the app itself, or the
-`/api/progress/lesson/<id>/mcq` endpoint, after running this command.
+Idempotent QA seed: creates real, quiz-bearing Lesson + MCQ content so
+testuser@algoelevate.ai can answer real quizzes through the UI (rather
+than fabricating MCQAttempt rows directly). Calls no AI.
 
 Usage:
     python manage.py seed_weekly_recap_qa            # create/verify (idempotent)
@@ -23,20 +13,10 @@ from django.core.management.base import BaseCommand, CommandError
 TEST_EMAIL = "testuser@algoelevate.ai"
 COHORT_SLUG = "system-design"
 
-# A prefix used by no other seed data in the repo: create_test_user.py uses
-# "[E2E]", and the pre-existing undocumented local "Sample Topic" modules use
-# "[Seed]" (see the Phase-7 audit -- that content has no reproducible source
-# anywhere in the codebase). This one is reserved for Weekly-Recap-QA-only
-# content, so it can always be found and removed unambiguously without ever
-# touching real curriculum, the E2E fixture, or the other local seed data.
+# Unique prefix so this content can always be found and removed unambiguously.
 QA_MARKER = "[Weekly QA]"
 
-# 3 modules x 4 real, quiz-bearing lessons -- 4 distinct lessons per module
-# is what progress.module_performance.MIN_LESSONS_FOR_STRONGER_EVIDENCE
-# requires to reach evidence_strength="stronger" (see that module -- NOT
-# reproduced or altered here, only relied upon as a read-only threshold this
-# dataset is sized to satisfy). Simple, valid, developer-learning questions;
-# clearly marked as QA/dev seed data, not real curriculum.
+# 4 lessons/module reaches evidence_strength="stronger" (MIN_LESSONS_FOR_STRONGER_EVIDENCE).
 MODULES = [
     {
         "title": f"{QA_MARKER} Arrays & Hashing",
@@ -270,9 +250,7 @@ class Command(BaseCommand):
             self.stdout.write("No '[Weekly QA]' modules found -- nothing to clean up.")
             return
 
-        # CASCADE on Lesson.module and MCQ.lesson removes the lessons/MCQs too.
-        # Enrollment and the user account are intentionally left untouched --
-        # they aren't QA content created by this command, just a prerequisite.
+        # CASCADE removes lessons/MCQs; enrollment/user are left untouched.
         deleted, _ = qs.delete()
         self.stdout.write(self.style.SUCCESS(
             f"Removed {len(titles)} module(s) (lessons/MCQs cascaded): {titles}"

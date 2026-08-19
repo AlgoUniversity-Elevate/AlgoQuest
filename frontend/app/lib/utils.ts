@@ -29,12 +29,8 @@ export function formatRelativeTime(date: number | string | Date): string {
 
 /**
  * Local-calendar-date helpers for YYYY-MM-DD strings (e.g. the Weekly Recap's
- * weekStart). Deliberately never round-trip through `.toISOString()` /
- * `Date.UTC` — that converts through UTC and silently shifts the date by one
- * day for any user whose local timezone offset is positive (i.e. ahead of
- * UTC, which is most of Asia). These build the string from the Date's own
- * local getFullYear/getMonth/getDate instead, so "today" always means the
- * viewer's actual local today.
+ * weekStart). Never round-trip through `.toISOString()`/`Date.UTC` — that
+ * silently shifts the date by a day for timezones ahead of UTC.
  */
 export function toIsoDate(date: Date): string {
   const year = date.getFullYear();

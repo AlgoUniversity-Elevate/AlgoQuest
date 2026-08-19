@@ -834,7 +834,6 @@ function Overview({
           </div>
         </div>
 
-        {/* Weekly Learning Recap */}
         <WeeklyLearningRecap />
       </div>
 

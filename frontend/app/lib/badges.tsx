@@ -45,10 +45,7 @@ export const BADGE_RING: Record<string, string> = {
   dedicated_learner: "#3b82f6",
 };
 
-// The Weekly Recap API intentionally returns bare achievement ids only (no
-// name/description — see backend progress/weekly_recap_store.py), so the
-// display name for the ids it can return lives here, copied from the same
-// badge names shown on the Profile page rather than invented separately.
+// Weekly Recap API returns bare achievement ids only — display names live here.
 export const ACHIEVEMENT_NAMES: Record<string, string> = {
   first_step: "First Step",
   week_warrior: "Week Warrior",
