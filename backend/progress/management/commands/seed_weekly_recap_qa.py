@@ -1,8 +1,6 @@
 """
 Idempotent QA seed: creates real, quiz-bearing Lesson + MCQ content so
-testuser@algoelevate.ai can answer real quizzes through the UI (rather
-than fabricating MCQAttempt rows directly). Calls no AI.
-
+testuser@algoelevate.ai can answer real quizzes through the UI. Calls no AI.
 Usage:
     python manage.py seed_weekly_recap_qa            # create/verify (idempotent)
     python manage.py seed_weekly_recap_qa --cleanup   # remove only this data
