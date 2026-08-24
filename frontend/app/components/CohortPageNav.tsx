@@ -81,15 +81,23 @@ export function CohortPageNav({
       {/* Secondary Nav Tabs Row */}
       <div className="w-full px-4 h-12 flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar">
         <nav className="flex items-center gap-1 flex-1 min-w-max">
-          <Link
-            to={`/cohort/${slug}/hub`}
-            className={`hidden sm:flex items-center gap-1.5 ${tabBase} ${
-              activeTab === "hub" ? tabActive : tabInactive
-            } mr-2`}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            Back to Hub
-          </Link>
+          {activeTab === "hub" ? (
+            <Link
+              to="/dashboard"
+              className={`hidden sm:flex items-center gap-1.5 ${tabBase} ${tabInactive} mr-2`}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              Back to Dashboard
+            </Link>
+          ) : (
+            <Link
+              to={`/cohort/${slug}/hub`}
+              className={`hidden sm:flex items-center gap-1.5 ${tabBase} ${tabInactive} mr-2`}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              Back to Hub
+            </Link>
+          )}
 
           <span className="hidden sm:block text-border mx-1">|</span>
 
