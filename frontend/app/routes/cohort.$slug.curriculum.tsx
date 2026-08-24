@@ -34,7 +34,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronLeft,
-  Download,
+
   CheckCircle,
   XCircle,
   Circle,
@@ -819,16 +819,7 @@ function NotesViewer({
                     )}
                   </button>
                 )}
-                {hasFile && note.allowDownload ? (
-                  <a
-                    href={note.fileUrl}
-                    download
-                    className="flex items-center gap-1.5 text-xs text-primary hover:underline"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download
-                  </a>
-                ) : hasFile && !note.allowDownload ? null : (
+                {!hasFile && (
                   <span className="text-xs text-muted italic">No file</span>
                 )}
               </div>
