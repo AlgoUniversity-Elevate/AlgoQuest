@@ -160,7 +160,7 @@ class VideoInline(admin.StackedInline):
 class NotesInline(admin.StackedInline):
     model = Notes
     form = NotesAdminForm
-    fields = ('title', 'file_url', 'file', 'file_type', 'file_size_bytes', 'allow_download', 'order')
+    fields = ('title', 'file_url', 'file', 'file_type', 'file_size_bytes', 'order')
     extra = 0
 
 

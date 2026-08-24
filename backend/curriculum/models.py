@@ -240,10 +240,7 @@ class Notes(models.Model):
     )
     file_type = models.CharField(max_length=10, choices=FILE_TYPE_CHOICES, default='pdf')
     file_size_bytes = models.PositiveIntegerField(default=0)
-    allow_download = models.BooleanField(
-        default=True,
-        help_text="Allow students to download this file. Uncheck to make it view-only."
-    )
+
     order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

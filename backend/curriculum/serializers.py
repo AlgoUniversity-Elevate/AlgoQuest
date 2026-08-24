@@ -43,11 +43,11 @@ class NotesSerializer(serializers.ModelSerializer):
     fileType = serializers.CharField(source='file_type')
     fileSizeBytes = serializers.IntegerField(source='file_size_bytes')
     fileSizeDisplay = serializers.CharField(source='file_size_display')
-    allowDownload = serializers.BooleanField(source='allow_download')
+
 
     class Meta:
         model = Notes
-        fields = ('id', 'title', 'fileUrl', 'fileType', 'fileSizeBytes', 'fileSizeDisplay', 'allowDownload', 'order')
+        fields = ('id', 'title', 'fileUrl', 'fileType', 'fileSizeBytes', 'fileSizeDisplay', 'order')
 
     def get_fileUrl(self, obj):
         return _absolute_url(obj.effective_file_url, self.context)
