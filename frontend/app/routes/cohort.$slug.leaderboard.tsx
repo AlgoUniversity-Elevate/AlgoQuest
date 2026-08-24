@@ -24,6 +24,7 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import { CohortPageNav } from "~/components/CohortPageNav";
 
 export function meta() {
   return [{ title: "Leaderboard — AlgoUniversity" }];
@@ -39,191 +40,6 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
-// ─── Top Navigation Bar ───────────────────────────────────────────────────────
-function TopNav({
-  slug,
-  cohortName,
-}: {
-  slug: string;
-  cohortName: string;
-}) {
-  const { user, logout } = useAuth();
-  const { colorMode, toggleColorMode } = useTheme();
-  const navigate = useNavigate();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  const handleLogout = async () => {
-    setDropdownOpen(false);
-    await logout();
-    navigate("/");
-  };
-
-  const userInitials = user ? getInitials(user.name || user.email) : "?";
-
-  const tabBase =
-    "text-sm font-medium transition-colors duration-150 hover:text-foreground";
-  const tabInactive = "text-muted";
-  const tabActive =
-    "text-foreground bg-secondary rounded-md px-3 py-1.5";
-
-  return (
-    <header className="force-dark sticky top-0 z-30 border-b border-zinc-800 bg-zinc-900/90 backdrop-blur-md">
-      {/* ── Header ── */}
-      <header className="bg-zinc-900 border-b border-zinc-800 h-14 flex items-center justify-between px-4 shrink-0 z-10">
-        <div className="flex items-center gap-3">
-          <button
-
-            className="lg:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
-            aria-label="Toggle sidebar"
-          >
-          </button>
-          <div className="py-3">
-            <Link to="/">
-              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-12" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Right: theme toggle + user avatar + dropdown */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggleColorMode}
-            aria-label="Toggle color mode"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
-          >
-            {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-        <div className="relative shrink-0" ref={dropdownRef}>
-          <button
-            id="user-menu-btn"
-            onClick={() => setDropdownOpen((o) => !o)}
-            className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
-            aria-label="User menu"
-            aria-haspopup="true"
-            aria-expanded={dropdownOpen}
-          >
-            {userInitials}
-          </button>
-
-          {/* Dropdown */}
-          {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface-1 shadow-xl shadow-black/40 overflow-hidden z-50">
-              {/* User info */}
-              <div className="px-4 py-3 border-b border-border/50">
-                <p className="text-sm font-semibold text-foreground truncate">
-                  {user?.name || "User"}
-                </p>
-                <p className="text-xs text-muted truncate mt-0.5">
-                  {user?.email || ""}
-                </p>
-              </div>
-
-              {/* Menu items */}
-              <div className="py-1.5">
-                <Link
-                  to="/dashboard"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-muted" />
-                  Dashboard
-                </Link>
-                <Link
-                  to="/showcase"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <Layers className="w-4 h-4 text-muted" />
-                  Showcase
-                </Link>
-                <Link
-                  to="/profile"
-                  onClick={() => setDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <User className="w-4 h-4 text-muted" />
-                  Profile
-                </Link>
-              </div>
-
-              {/* Sign out */}
-              <div className="border-t border-border/50 py-1.5">
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-primary/5 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-        </div>
-
-      </header>
-
-      <div className="w-full px-4 h-12 flex items-center gap-4">
-        {/* Logo */}
-         <div className="bg-surface-1 border-b border-border">
-      </div>
-
-        {/* Center nav */}
-        <nav className="flex items-center gap-1 flex-1">
-          {/* Back to Hub — hidden on mobile */}
-          <Link
-            to={`/cohort/${slug}/hub`}
-            className={`hidden sm:flex items-center gap-1.5 ${tabBase} ${tabInactive} mr-2`}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            Back to Hub
-          </Link>
-
-          {/* Divider */}
-          <span className="hidden sm:block text-border mx-1">|</span>
-
-          <Link
-            to={`/cohort/${slug}/curriculum`}
-            className={`${tabBase} ${tabInactive} px-3 py-1.5`}
-          >
-            Course
-          </Link>
-
-          <Link
-            to={`/cohort/${slug}/bookmarks`}
-            className={`${tabBase} ${tabInactive} px-3 py-1.5`}
-          >
-            Bookmarks
-          </Link>
-
-          <Link
-            to={`/cohort/${slug}/knowledge-base`}
-            className={`${tabBase} ${tabInactive} px-3 py-1.5`}
-          >
-            Knowledge Base
-          </Link>
-
-          {/* Active: Leaderboard */}
-          <span className={`${tabBase} ${tabActive}`}>
-            Leaderboard
-          </span>
-        </nav>
-        </div>  
-    </header>
-  );
-}
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 function Avatar({
@@ -718,7 +534,7 @@ export default function CohortLeaderboard() {
   if (error) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
-        <TopNav slug={slug!} cohortName="" />
+        <CohortPageNav slug={slug!} activeTab="leaderboard" />
         <div className="flex-1 flex items-center justify-center px-4">
           <div className="text-center max-w-sm mx-auto">
             <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-5">
@@ -752,7 +568,7 @@ export default function CohortLeaderboard() {
   if (!data || data.totalMembers === 0) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
-        <TopNav slug={slug!} cohortName="" />
+        <CohortPageNav slug={slug!} activeTab="leaderboard" />
         <div className="flex-1 flex items-center justify-center px-4 text-center">
           <div>
             <div className="w-20 h-20 rounded-2xl bg-surface-2 border border-border flex items-center justify-center mx-auto mb-6">
@@ -774,7 +590,7 @@ export default function CohortLeaderboard() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* ── Custom Nav ── */}
-      <TopNav slug={slug!} cohortName={cohort.name} />
+      <CohortPageNav slug={slug!} cohortName={cohort.name} activeTab="leaderboard" />
 
       {/* ── Page body ── */}
       <main className="flex-1 max-w-[1000px] mx-auto w-full px-4 sm:px-6 md:px-8 py-6 md:py-8">

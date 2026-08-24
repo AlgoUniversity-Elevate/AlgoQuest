@@ -8,17 +8,26 @@ import {
   Sun,
   Moon,
   Bookmark,
+  ChevronLeft,
 } from "lucide-react";
 import { useTheme } from "~/lib/theme";
 import { GlobalSearch } from "./GlobalSearch";
+import { UserMenu } from "~/components/auth";
 
-interface CohortPageNavProps {
+export interface CohortPageNavProps {
   slug: string;
-  cohortName: string;
-  activeTab: "curriculum" | "knowledge-base" | "leaderboard" | "notes" | "bookmarks";
-
+  cohortName?: string;
+  activeTab: "hub" | "curriculum" | "knowledge-base" | "leaderboard" | "notes" | "bookmarks";
+  
   /** Mobile sidebar toggle button rendered on the left */
   menuToggle?: React.ReactNode;
+  
+  
+  /** Optional custom view toggler for the Course tab (e.g., Course vs Roadmap) */
+  courseViewToggle?: React.ReactNode;
+  
+  /** Optional extra items to render at the end of the secondary nav */
+  children?: React.ReactNode;
 }
 
 export function CohortPageNav({
@@ -26,6 +35,8 @@ export function CohortPageNav({
   cohortName,
   activeTab,
   menuToggle,
+  courseViewToggle,
+  children,
 }: CohortPageNavProps) {
   const { colorMode, toggleColorMode } = useTheme();
   const isDark = colorMode === "dark";
@@ -35,30 +46,22 @@ export function CohortPageNav({
   const tabInactive = "text-muted hover:text-foreground hover:bg-surface-2";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-900/90 backdrop-blur-md">
-      <div className="force-dark max-w-[1200px] mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
-        {menuToggle}
-        <Link
-          to={`/cohort/${slug}/hub`}
-          className="hidden sm:flex items-center gap-1.5 text-sm text-muted hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Hub
-        </Link>
-
-        <div className="hidden sm:block w-px h-4 bg-border" />
-
-        <span className="hidden sm:block text-sm font-medium text-foreground truncate max-w-[180px]">
-          {cohortName}
-        </span>
-
-        <div className="w-px h-5 bg-border hidden sm:block" />
-
-        <span className="text-sm font-medium text-foreground truncate hidden sm:block max-w-[140px] lg:max-w-xs">
-          {cohortName}
-        </span>
-
-        <div className="flex-1" />
+    <header className="force-dark sticky top-0 z-30 border-b border-zinc-800 bg-zinc-900/90 backdrop-blur-md flex flex-col">
+      {/* Top Header Row */}
+      <div className="bg-zinc-900 border-b border-zinc-800 h-14 flex items-center justify-between px-4 shrink-0 z-10 w-full">
+        <div className="flex items-center gap-3">
+          {menuToggle}
+          <div className="py-3 hidden sm:block">
+            <Link to="/">
+              <img src="/AlgoU_yc_white.png" alt="AlgoUniversity" className="h-8" />
+            </Link>
+          </div>
+          {cohortName && (
+            <span className="hidden md:block text-sm font-semibold text-muted ml-2 truncate max-w-[200px]">
+              {cohortName}
+            </span>
+          )}
+        </div>
 
         <div className={`${isDark ? "force-dark" : ""} flex items-center gap-2`}>
           <GlobalSearch cohortSlug={slug} />
@@ -70,44 +73,68 @@ export function CohortPageNav({
           >
             {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+          
+          <UserMenu />
         </div>
+      </div>
 
-        <nav className="flex items-center gap-1">
+      {/* Secondary Nav Tabs Row */}
+      <div className="w-full px-4 h-12 flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar">
+        <nav className="flex items-center gap-1 flex-1 min-w-max">
           <Link
-            to={`/cohort/${slug}/curriculum`}
-            className={`${tabBase} ${activeTab === "curriculum" ? tabActive : tabInactive}`}
+            to={`/cohort/${slug}/hub`}
+            className={`hidden sm:flex items-center gap-1.5 ${tabBase} ${
+              activeTab === "hub" ? tabActive : tabInactive
+            } mr-2`}
           >
-            <GraduationCap className="w-4 h-4 shrink-0" />
-            <span className="hidden xs:inline sm:inline">Course</span>
+            <ChevronLeft className="w-3.5 h-3.5" />
+            Back to Hub
           </Link>
+
+          <span className="hidden sm:block text-border mx-1">|</span>
+
+          {courseViewToggle ? (
+            courseViewToggle
+          ) : (
+            <Link
+              to={`/cohort/${slug}/curriculum`}
+              className={`${tabBase} ${activeTab === "curriculum" ? tabActive : tabInactive}`}
+            >
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span>Course</span>
+            </Link>
+          )}
+
           <Link
             to={`/cohort/${slug}/bookmarks`}
             className={`${tabBase} ${activeTab === "bookmarks" ? tabActive : tabInactive}`}
           >
             <Bookmark className="w-4 h-4 shrink-0" />
-            <span className="hidden xs:inline sm:inline">Bookmarks</span>
+            <span>Bookmarks</span>
           </Link>
           <Link
             to={`/cohort/${slug}/knowledge-base`}
             className={`${tabBase} ${activeTab === "knowledge-base" ? tabActive : tabInactive}`}
           >
             <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="hidden xs:inline sm:inline">Knowledge Base</span>
+            <span>Knowledge Base</span>
           </Link>
           <Link
             to={`/cohort/${slug}/leaderboard`}
             className={`${tabBase} ${activeTab === "leaderboard" ? tabActive : tabInactive}`}
           >
             <Trophy className="w-4 h-4 shrink-0" />
-            <span className="hidden xs:inline sm:inline">Leaderboard</span>
+            <span>Leaderboard</span>
           </Link>
           <Link
             to={`/cohort/${slug}/notes`}
             className={`${tabBase} ${activeTab === "notes" ? tabActive : tabInactive}`}
           >
             <StickyNote className="w-4 h-4 shrink-0" />
-            <span className="hidden xs:inline sm:inline">My Notes</span>
+            <span>My Notes</span>
           </Link>
+
+          {children}
         </nav>
       </div>
     </header>

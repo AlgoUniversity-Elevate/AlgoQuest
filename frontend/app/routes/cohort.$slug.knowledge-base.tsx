@@ -33,6 +33,7 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import { CohortPageNav } from "~/components/CohortPageNav";
 
 export function meta() {
   return [{ title: "Knowledge Base — AlgoUniversity" }];
@@ -419,9 +420,11 @@ export default function KnowledgeBasePage() {
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
-      {/* ── Header ── */}
-      <header className="force-dark bg-zinc-900 border-b border-zinc-800 h-14 flex items-center justify-between px-4 shrink-0 z-10">
-        <div className="flex items-center gap-3">
+      <CohortPageNav 
+        slug={slug!} 
+        cohortName="" 
+        activeTab="knowledge-base" 
+        menuToggle={
           <button
             onClick={() => setSidebarOpen((p) => !p)}
             className="lg:hidden p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
@@ -429,126 +432,8 @@ export default function KnowledgeBasePage() {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="py-3">
-            <Link to="/">
-              <img
-                src="/AlgoU_yc_white.png"
-                alt="AlgoUniversity"
-                className="h-8"
-              />
-            </Link>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggleColorMode}
-            aria-label="Toggle color mode"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
-          >
-            {colorMode === "dark" ? (
-              <Sun className="w-4 h-4" />
-            ) : (
-              <Moon className="w-4 h-4" />
-            )}
-          </button>
-          <div className="relative shrink-0" ref={dropdownRef}>
-            <button
-              onClick={() => setDropdownOpen((o) => !o)}
-              className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
-              aria-label="User menu"
-              aria-haspopup="true"
-              aria-expanded={dropdownOpen}
-            >
-              {userInitials}
-            </button>
-
-            {dropdownOpen && (
-              <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface-1 shadow-xl shadow-black/40 overflow-hidden z-50">
-                <div className="px-4 py-3 border-b border-border/50">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {user?.name || "User"}
-                  </p>
-                  <p className="text-xs text-muted truncate mt-0.5">
-                    {user?.email || ""}
-                  </p>
-                </div>
-                <div className="py-1.5">
-                  <Link
-                    to="/dashboard"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                  >
-                    <LayoutDashboard className="w-4 h-4 text-muted" />
-                    Dashboard
-                  </Link>
-                  <Link
-                    to="/showcase"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                  >
-                    <Layers className="w-4 h-4 text-muted" />
-                    Showcase
-                  </Link>
-                  <Link
-                    to="/profile"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-surface-2 transition-colors"
-                  >
-                    <User className="w-4 h-4 text-muted" />
-                    Profile
-                  </Link>
-                </div>
-                <div className="border-t border-border/50 py-1.5">
-                  <button
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-primary/5 transition-colors"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Sign out
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* ── Secondary Nav ── */}
-      <div className="force-dark bg-zinc-900/90 border-b border-zinc-800 shrink-0">
-        <div className="flex items-center gap-1 px-4 h-10">
-          <Link
-            to={`/cohort/${slug}/hub`}
-            className="hidden sm:flex items-center gap-1 text-sm text-muted hover:text-foreground transition-colors mr-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Hub
-          </Link>
-          <div className="hidden sm:block w-px h-4 bg-border mx-1" />
-          <Link
-            to={`/cohort/${slug}/curriculum`}
-            className="px-3 py-1 text-sm text-muted hover:text-foreground hover:bg-surface-2 rounded-md transition-colors"
-          >
-            Course
-          </Link>
-          <Link
-            to={`/cohort/${slug}/bookmarks`}
-            className="px-3 py-1 text-sm text-muted hover:text-foreground hover:bg-surface-2 rounded-md transition-colors"
-          >
-            Bookmarks
-          </Link>
-          <button className="px-3 py-1 text-sm font-medium bg-surface-2 text-foreground rounded-md border border-border">
-            Knowledge Base
-          </button>
-          <button
-            onClick={() =>
-              (window.location.href = `/cohort/${slug}/leaderboard`)
-            }
-            className="px-3 py-1 text-sm text-muted hover:text-foreground hover:bg-surface-2 rounded-md transition-colors"
-          >
-            Leaderboard
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* ── Mobile sidebar overlay ── */}

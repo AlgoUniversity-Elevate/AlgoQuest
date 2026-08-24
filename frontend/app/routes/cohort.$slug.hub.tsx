@@ -21,6 +21,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import { CourseCalendar } from "~/components/CourseCalendar";
+import { CohortPageNav } from "~/components/CohortPageNav";
 
 export function meta() {
   return [{ title: "Course Hub — AlgoUniversity" }];
@@ -125,22 +126,12 @@ export default function CohortHub() {
         : "bg-green-500/15 text-green-400";
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ── Breadcrumb ── */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-4">
-        <div className="flex items-center gap-2 text-sm">
-          <Link
-            to="/dashboard"
-            className="text-muted hover:text-foreground transition-colors"
-          >
-            Dashboard
-          </Link>
-          <span className="text-border">›</span>
-          <span className="text-foreground font-medium truncate">
-            {cohort.name}
-          </span>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background flex flex-col">
+      <CohortPageNav 
+        slug={slug!} 
+        cohortName={cohort.name} 
+        activeTab="hub" 
+      />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 space-y-6">
         {/* ── Hero card ── */}
