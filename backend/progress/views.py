@@ -667,6 +667,93 @@ def _update_profile(request):
         }
     })
 
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def weekly_summary_view(request):
+    """
+    GET /api/profile/weekly-summary
+
+    Raw weekly metrics only — counts, a duration estimate, streak, and
+    achievement-unlock timestamps. No goals, percentages, titles, or
+    motivational copy: that framing is a frontend responsibility.
+    """
+    user = request.user
+    today = date.today()
+    week_start = today - timedelta(days=today.weekday())  # Monday
+    week_end = week_start + timedelta(days=7)              # exclusive upper bound
+
+    lessons_this_week = LessonProgress.objects.filter(
+        user=user,
+        completed=True,
+        completed_at__date__gte=week_start,
+        completed_at__date__lt=week_end,
+    )
+    lessons_agg = lessons_this_week.aggregate(
+        count=Count('id'),
+        total_seconds=Sum('lesson__estimated_duration_seconds'),
+    )
+    lessons_completed = lessons_agg['count'] or 0
+    estimated_study_minutes = round((lessons_agg['total_seconds'] or 0) / 60)
+
+    quizzes_attempted = MCQAttempt.objects.filter(
+        user=user,
+        attempted_at__date__gte=week_start,
+        attempted_at__date__lt=week_end,
+    ).count()
+
+    try:
+        streak = UserStreak.objects.get(user=user)
+    except UserStreak.DoesNotExist:
+        streak = UserStreak(current_streak=0)
+
+    # Achievements — only badges with a real unlock timestamp can be scoped
+    # to "this week" (see _get_profile's badge list: the other four are
+    # boolean-only with no unlockedAt). Each entry is {id, unlockedAt};
+    # display name/description/icon are resolved client-side from the id,
+    # matching how profile.tsx already looks up badge presentation locally.
+    achievements = []
+
+    first_lp = (
+        LessonProgress.objects
+        .filter(user=user, completed=True, completed_at__isnull=False)
+        .order_by('completed_at')
+        .first()
+    )
+    if first_lp and week_start <= first_lp.completed_at.date() < week_end:
+        achievements.append({'id': 'first_step', 'unlockedAt': first_lp.completed_at.isoformat()})
+
+    week_unlocked_at = getattr(streak, 'week_unlocked_at', None)
+    if week_unlocked_at and week_start <= week_unlocked_at.date() < week_end:
+        achievements.append({'id': 'week_warrior', 'unlockedAt': week_unlocked_at.isoformat()})
+
+    month_unlocked_at = getattr(streak, 'month_unlocked_at', None)
+    if month_unlocked_at and week_start <= month_unlocked_at.date() < week_end:
+        achievements.append({'id': 'month_champion', 'unlockedAt': month_unlocked_at.isoformat()})
+
+    for enrollment in Enrollment.objects.filter(user=user).select_related('cohort'):
+        batch_enrollment = BatchEnrollment.objects.filter(
+            user=user, batch__cohort=enrollment.cohort
+        ).select_related('batch').first()
+        if batch_enrollment and batch_enrollment.batch.start_date:
+            enrolled_date = enrollment.enrolled_at.date()
+            deadline = batch_enrollment.batch.start_date + timedelta(days=7)
+            is_early_bird = enrolled_date <= deadline
+            if is_early_bird and week_start <= enrolled_date < week_end:
+                achievements.append({'id': 'early_bird', 'unlockedAt': enrollment.enrolled_at.isoformat()})
+                break
+
+    return Response({
+        'weekStart': week_start.isoformat(),
+        'weekEnd': (week_end - timedelta(days=1)).isoformat(),
+        'lessonsCompleted': lessons_completed,
+        'quizzesAttempted': quizzes_attempted,
+        'currentStreak': streak.current_streak,
+        'estimatedStudyMinutes': estimated_study_minutes,
+        'achievements': achievements,
+    })
+
+
 # ---------------------------------------------------------------------------
 # COHORT LEADERBOARD
 # ---------------------------------------------------------------------------

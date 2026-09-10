@@ -752,6 +752,14 @@ export const api = {
     });
   },
 
+  async getWeeklySummary(): Promise<WeeklySummary> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<WeeklySummary>("/api/profile/weekly-summary", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
   async getContinueLearning(
     cohortSlug: string,
   ): Promise<{ nextLessonId: number | null; progressPercent: number }> {
@@ -1431,6 +1439,21 @@ export interface ProfileData {
   activityHeatmap: { date: string; count: number; events: { type: 'lesson' | 'quiz' | 'note' | 'project'; label: string }[] }[];
   recentActivity: { lessonTitle: string; cohortName: string; completedAt: string }[];
   badges: ProfileBadge[];
+}
+
+export interface WeeklyAchievement {
+  id: string;
+  unlockedAt: string;
+}
+
+export interface WeeklySummary {
+  weekStart: string;
+  weekEnd: string;
+  lessonsCompleted: number;
+  quizzesAttempted: number;
+  currentStreak: number;
+  estimatedStudyMinutes: number;
+  achievements: WeeklyAchievement[];
 }
 
 export type {

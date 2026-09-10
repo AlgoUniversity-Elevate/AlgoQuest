@@ -42,6 +42,8 @@ import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
 import { StickyHeader } from "~/components/vsl";
+import { WeeklyRecapCard } from "~/components/weekly/WeeklyRecapCard";
+import { WeeklyAchievementModal } from "~/components/weekly/WeeklyAchievementModal";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
 // Convert badge name to the slug used in /badges/*.svg filenames.
@@ -725,6 +727,13 @@ function Overview({
   const [range, setRange] = useState<"3m" | "6m" | "1y">("1y");
   const { user, stats, enrollments, activityHeatmap, badges } = profile;
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [showWeeklyRecapModal, setShowWeeklyRecapModal] = useState(false);
+  const weeklyRecapTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const closeWeeklyRecapModal = () => {
+    setShowWeeklyRecapModal(false);
+    weeklyRecapTriggerRef.current?.focus();
+  };
 
   const joinDate = new Date(user.dateJoined).toLocaleDateString("en-US", {
     month: "long",
@@ -898,6 +907,12 @@ function Overview({
             </button>
           </div>
         </div>
+
+        {/* Weekly Learning Recap launcher — modal wiring lands in a follow-up */}
+        <WeeklyRecapCard
+          ref={weeklyRecapTriggerRef}
+          onClick={() => setShowWeeklyRecapModal(true)}
+        />
       </div>
 
       {/* ─── Right column ─── */}
@@ -975,6 +990,13 @@ function Overview({
             onClose={() => setShowSubmitModal(false)}
             onSuccess={() => setShowSubmitModal(false)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Weekly Learning Recap modal */}
+      <AnimatePresence>
+        {showWeeklyRecapModal && (
+          <WeeklyAchievementModal onClose={closeWeeklyRecapModal} />
         )}
       </AnimatePresence>
     </div>
