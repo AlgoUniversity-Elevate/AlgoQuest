@@ -1,12 +1,13 @@
 # AlgoQuest - Development Commands
 
-.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis db-create db-migrate db-seed lint test clean
+.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis redis-stop db-create db-migrate db-seed db-reset lint lint-fix typecheck test test-backend clean superuser
 
 # Colors for output
 BLUE := \033[0;34m
 GREEN := \033[0;32m
 YELLOW := \033[0;33m
 NC := \033[0m # No Color
+PYTHON ?= python3
 
 help: ## Show this help message
 	@echo "$(BLUE)AlgoQuest LMS - Development Commands$(NC)"
@@ -18,32 +19,28 @@ install: install-backend install-frontend ## Install all dependencies
 
 install-backend: ## Install Python dependencies
 	@echo "$(BLUE)Installing backend dependencies...$(NC)"
-	cd backend && python -m venv venv && \
+	cd backend && $(PYTHON) -m venv venv && \
 		. venv/bin/activate && \
 		pip install --upgrade pip && \
-		pip install -r requirements/development.txt
+		pip install -r requirements.txt -r requirements-test.txt
 
 install-frontend: ## Install Node dependencies
 	@echo "$(BLUE)Installing frontend dependencies...$(NC)"
-	cd frontend && npm install
+	cd frontend && npm ci
 
 # Development servers
-dev: ## Run all services (Redis + Django + Remix)
-	@echo "$(BLUE)Starting all services...$(NC)"
-	@echo "$(YELLOW)Run in separate terminals:$(NC)"
-	@echo "  1. make redis"
-	@echo "  2. make dev-backend"
-	@echo "  3. make dev-frontend"
+dev: ## Run the backend and frontend development servers
+	@$(MAKE) -j 2 dev-backend dev-frontend
 
-dev-backend: ## Run Django development server
+dev-backend: ## Run the Django development server
 	@echo "$(BLUE)Starting Django server on http://localhost:8000$(NC)"
-	cd backend && . venv/bin/activate && python manage.py runserver
+	cd backend && venv/bin/python manage.py runserver
 
-dev-frontend: ## Run Remix development server
-	@echo "$(BLUE)Starting Remix server on http://localhost:3000$(NC)"
+dev-frontend: ## Run the React Router development server
+	@echo "$(BLUE)Starting React Router server on http://localhost:5173$(NC)"
 	cd frontend && npm run dev
 
-redis: ## Start Redis (install via brew install redis)
+redis: ## Start optional Redis service (install separately)
 	@echo "$(BLUE)Starting Redis...$(NC)"
 	redis-server --daemonize yes
 	@echo "$(GREEN)Redis running on localhost:6379$(NC)"
@@ -53,33 +50,33 @@ redis-stop: ## Stop Redis
 	redis-cli shutdown || true
 
 # Database
-db-create: ## Create PostgreSQL database
+db-create: ## Create the PostgreSQL database (optional for local SQLite development)
 	@echo "$(BLUE)Creating database...$(NC)"
 	createdb algoquest || echo "$(YELLOW)Database may already exist$(NC)"
 
 db-migrate: ## Run Django migrations
 	@echo "$(BLUE)Running migrations...$(NC)"
-	cd backend && . venv/bin/activate && python manage.py migrate
+	cd backend && venv/bin/python manage.py migrate
 
 db-seed: ## Seed database with sample data
 	@echo "$(BLUE)Seeding database...$(NC)"
-	cd backend && . venv/bin/activate && python manage.py loaddata initial_data
+	cd backend && venv/bin/python manage.py seed_landing_content && venv/bin/python manage.py seed_data
 
-db-reset: ## Reset database (drop + create + migrate)
+db-reset: ## Reset the PostgreSQL database (optional for local SQLite development)
 	@echo "$(YELLOW)Resetting database...$(NC)"
 	dropdb algoquest || true
 	createdb algoquest
-	cd backend && . venv/bin/activate && python manage.py migrate
+	cd backend && venv/bin/python manage.py migrate
 
 # Code quality
 lint: ## Run linters
 	@echo "$(BLUE)Running linters...$(NC)"
-	cd backend && . venv/bin/activate && ruff check .
+	cd backend && venv/bin/ruff check .
 	cd frontend && npm run lint
 
 lint-fix: ## Run linters with auto-fix
 	@echo "$(BLUE)Running linters with auto-fix...$(NC)"
-	cd backend && . venv/bin/activate && ruff check --fix .
+	cd backend && venv/bin/ruff check --fix .
 	cd frontend && npm run lint -- --fix
 
 typecheck: ## Run type checking
@@ -89,12 +86,12 @@ typecheck: ## Run type checking
 # Testing
 test: ## Run all tests
 	@echo "$(BLUE)Running tests...$(NC)"
-	cd backend && . venv/bin/activate && pytest
+	cd backend && venv/bin/pytest
 	cd frontend && npm test
 
 test-backend: ## Run backend tests only
 	@echo "$(BLUE)Running backend tests...$(NC)"
-	cd backend && . venv/bin/activate && pytest
+	cd backend && venv/bin/pytest
 
 # Cleanup
 clean: ## Clean up generated files
@@ -110,4 +107,4 @@ clean: ## Clean up generated files
 # Superuser
 superuser: ## Create Django superuser
 	@echo "$(BLUE)Creating superuser...$(NC)"
-	cd backend && . venv/bin/activate && python manage.py createsuperuser
+	cd backend && venv/bin/python manage.py createsuperuser
