@@ -1,3 +1,5 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.utils import timezone

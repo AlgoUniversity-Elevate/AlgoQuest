@@ -134,6 +134,7 @@ AlgoQuest/
 │   ├── devices/ security/  # Device binding and security
 │   ├── showcase/           # Project showcase
 │   ├── analytics/          # PostHog events
+│   ├── notifications/      # In-app & email notifications, preferences
 │   ├── tests/              # Backend tests
 │   └── requirements.txt
 ├── frontend/               # React Router 7 app
