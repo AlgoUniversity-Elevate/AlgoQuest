@@ -45,3 +45,5 @@ By submitting a contribution you agree that it is licensed under the
 [Apache License 2.0](LICENSE), as described in Section 5 of that license.
 The AlgoUniversity name and logos are not licensed for reuse
 (see [TRADEMARKS.md](TRADEMARKS.md)).
+
+See [docs/LABELS.md](docs/LABELS.md) for labels and milestones.
