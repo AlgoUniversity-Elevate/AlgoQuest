@@ -183,10 +183,19 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
-    # Auth/OTP views opt in via config.throttling. Tune via env.
+    # Default throttles apply to all views; auth/OTP/AI views override with
+    # tighter scopes in config.throttling. Tune via env.
     # Tests share one process-wide cache, so limits are lifted when testing.
+    'DEFAULT_THROTTLE_CLASSES': (
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ),
     'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('THROTTLE_ANON', '120/min' if not _TESTING else '100000/min'),
+        'user': os.getenv('THROTTLE_USER', '600/min' if not _TESTING else '100000/min'),
         'auth': os.getenv('THROTTLE_AUTH', '30/min' if not _TESTING else '100000/min'),
+        'login': os.getenv('THROTTLE_LOGIN', '15/min' if not _TESTING else '100000/min'),
+        'signup': os.getenv('THROTTLE_SIGNUP', '10/min' if not _TESTING else '100000/min'),
         'ai': os.getenv('THROTTLE_AI', '30/hour' if not _TESTING else '100000/hour'),
         'otp': os.getenv('THROTTLE_OTP', '10/min' if not _TESTING else '100000/min'),
     },

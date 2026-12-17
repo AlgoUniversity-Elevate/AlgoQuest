@@ -14,7 +14,12 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 
 from analytics import events, identify, track
-from config.throttling import AuthRateThrottle, OtpRateThrottle
+from config.throttling import (
+    AuthRateThrottle,
+    LoginRateThrottle,
+    OtpRateThrottle,
+    SignupRateThrottle,
+)
 from devices.models import RefreshToken as DeviceRefreshToken
 from devices.models import hash_token
 from devices.views import (
@@ -52,7 +57,7 @@ User = get_user_model()
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AuthRateThrottle])
+@throttle_classes([SignupRateThrottle])
 def signup_view(request):
     """Register a new user, register their device (always first-time — a brand
     new account can never have a mismatch), and return a JWT access token plus
@@ -88,7 +93,7 @@ def signup_view(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AuthRateThrottle])
+@throttle_classes([LoginRateThrottle])
 def login_view(request):
     """Login and return JWT token. Locks account after 5 failed attempts for 24 hours."""
     serializer = LoginSerializer(data=request.data)
