@@ -10,6 +10,7 @@ from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
 
+
 # Load environment variables
 load_dotenv()
 
@@ -57,6 +58,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'import_export',
     # Local apps
+    'announcements',
     'users',
     'cohorts',
     'enrollments',
@@ -235,6 +237,7 @@ EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'AlgoQuest <noreply@example.com>')
+SITE_URL = os.getenv('SITE_URL', 'http://localhost:8001')
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
 
 # Dedicated mailbox for OTP login emails (falls back to the main email

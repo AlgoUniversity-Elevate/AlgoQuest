@@ -27,6 +27,7 @@ urlpatterns = [
     # Batch routes
     path('api/batches', include('batches.urls')),
     path('api/admin/batches', include('batches.admin_urls')),
+    path('api/admin/announcements/', include('announcements.urls')),
     # Curriculum routes
     path('api/curriculum', include('curriculum.urls')),
     path('api/admin/curriculum', include('curriculum.admin_urls')),
