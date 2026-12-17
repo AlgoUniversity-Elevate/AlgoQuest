@@ -123,6 +123,16 @@ class Cohort(models.Model):
         help_text='Subtitle with mentor credentials, e.g., "from Manohar Paluri, VP of AI @ Meta"'
     )
 
+    # Refund policy (self-serve refund requests, see enrollments.refunds)
+    refund_window_days = models.PositiveIntegerField(
+        default=7,
+        help_text='Days after enrollment during which a refund can be requested. 0 disables refunds.'
+    )
+    refund_max_progress_percent = models.PositiveIntegerField(
+        default=10,
+        help_text='Refunds are only allowed while course progress is below this percent.'
+    )
+
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
