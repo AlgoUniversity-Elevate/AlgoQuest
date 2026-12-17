@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'ai_gateway',
     'analytics',
     'ctf',
+    'notifications',
 ]
 
 MIDDLEWARE = [

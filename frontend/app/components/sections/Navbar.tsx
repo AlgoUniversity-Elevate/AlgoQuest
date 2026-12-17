@@ -8,6 +8,7 @@ import { Sun, Moon, Menu, X, LogIn, LayoutDashboard, Layers, Settings, LogOut, U
 import { useTheme } from "~/lib/theme";
 import { useAuth } from "~/lib/auth";
 import { UserMenu } from "~/components/auth/UserMenu";
+import { NotificationBell } from "~/components/notifications";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { cn } from "~/lib/utils";
 import { BrandLogo } from "~/components/ui/BrandLogo";
@@ -106,7 +107,10 @@ export function Navbar() {
             {isLoading ? (
               <div className="w-20 h-9 rounded-xl bg-surface-2 animate-pulse" />
             ) : isAuthenticated && user ? (
-              <UserMenu />
+              <>
+                <NotificationBell />
+                <UserMenu />
+              </>
             ) : (
               <Link
                 to="/signin"

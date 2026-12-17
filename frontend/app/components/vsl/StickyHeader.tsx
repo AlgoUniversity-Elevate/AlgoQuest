@@ -10,6 +10,7 @@ import { Button, Container } from "~/components/ui";
 import { CountdownTimer } from "./CountdownTimer";
 import { useAuth } from "~/lib/auth";
 import { UserMenu } from "~/components/auth";
+import { NotificationBell } from "~/components/notifications";
 import { useTheme } from "~/lib/theme";
 import { GlobalSearch } from "../GlobalSearch";
 import { AnalyticsEvent, track } from "~/lib/analytics";
@@ -105,7 +106,10 @@ export function StickyHeader({
             </button>
             {!isLoading && (
               isAuthenticated ? (
-                <UserMenu />
+                <>
+                  <NotificationBell />
+                  <UserMenu />
+                </>
               ) : (
                 <Link to="/signin" onClick={() => track(AnalyticsEvent.CTA_CLICKED, { cta: "sign_in", location: "sticky_header" })}>
                   <Button variant="ghost" size="sm" className="gap-1.5">

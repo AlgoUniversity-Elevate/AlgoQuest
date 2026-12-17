@@ -15,6 +15,7 @@ from progress.models import DailyActivity
 from ai_gateway.services import generate_completion
 from ai_gateway.exceptions import AiGatewayError
 from config.throttling import AiRateThrottle
+from notifications.services import notify_discussion_reply
 import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
@@ -356,7 +357,11 @@ def lesson_post_reply(request, cohort_slug, lesson_id, post_id):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
     try:
-        post = LessonPost.objects.get(id=post_id, lesson_id=lesson_id, lesson__module__cohort=cohort)
+        post = LessonPost.objects.select_related('user', 'lesson').get(
+            id=post_id,
+            lesson_id=lesson_id,
+            lesson__module__cohort=cohort,
+        )
     except LessonPost.DoesNotExist:
         return Response({'error': 'Post not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -365,6 +370,7 @@ def lesson_post_reply(request, cohort_slug, lesson_id, post_id):
         return Response({'error': 'content is required'}, status=status.HTTP_400_BAD_REQUEST)
 
     reply = LessonReply.objects.create(user=request.user, post=post, content=content)
+    notify_discussion_reply(reply, cohort.slug)
     track(events.DISCUSSION_REPLY_CREATED, user=request.user, request=request, properties={'lesson_id': lesson_id, 'post_id': post.id, 'cohort_slug': cohort.slug, 'length': len(content)})
     return Response(
         {'reply': LessonReplySerializer(reply, context={'request': request}).data},
