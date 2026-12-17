@@ -172,12 +172,26 @@ class HTMLEmbedInlineForm(forms.ModelForm):
             'rows': 6,
             'style': 'width:100%; resize:vertical; max-height:300px; font-family:monospace; font-size:13px;',
         }),
-        help_text="Paste raw HTML here — an &lt;iframe&gt; snippet, Loom, Figma, CodeSandbox, Google Form, etc."
+        help_text=(
+            "Paste an allow-listed &lt;iframe&gt; snippet (Loom, Figma, CodeSandbox, Google Form, etc.) "
+            "or static HTML. Scripts, event handlers, and unsafe URLs are stripped; see docs/lesson-embeds.md."
+        )
     )
 
     class Meta:
         model = HTMLEmbed
         fields = '__all__'
+
+    def clean_embed_html(self):
+        from .embed_sanitizer import sanitize_embed_html
+        raw = self.cleaned_data.get('embed_html', '')
+        sanitized = sanitize_embed_html(raw)
+        if raw.strip() and not sanitized:
+            raise forms.ValidationError(
+                "Embed HTML contained only disallowed elements or scripts. "
+                "Use an allow-listed <iframe> or static HTML snippet (see docs/lesson-embeds.md)."
+            )
+        return sanitized
 
 
 class HTMLEmbedInline(admin.StackedInline):

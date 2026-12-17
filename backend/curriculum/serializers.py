@@ -56,11 +56,15 @@ class NotesSerializer(serializers.ModelSerializer):
 
 
 class HTMLEmbedSerializer(serializers.ModelSerializer):
-    embedHtml = serializers.CharField(source='embed_html')
+    embedHtml = serializers.SerializerMethodField()
 
     class Meta:
         model = HTMLEmbed
         fields = ('id', 'title', 'embedHtml', 'order')
+
+    def get_embedHtml(self, obj):
+        from .embed_sanitizer import sanitize_embed_html
+        return sanitize_embed_html(obj.embed_html)
 
 
 class MCQSerializer(serializers.ModelSerializer):
