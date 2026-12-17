@@ -163,9 +163,9 @@ export function Navbar() {
                     <User className="w-4 h-4 text-primary" />
                   </div>
                 )}
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-foreground truncate">{user.name}</p>
-                  <p className="text-xs text-muted truncate">{user.email}</p>
+                <div className="min-w-0" data-ph-no-autocapture>
+                  <p data-ph-mask className="text-sm font-bold text-foreground truncate">{user.name}</p>
+                  <p data-ph-mask className="text-xs text-muted truncate">{user.email}</p>
                 </div>
               </div>
               <div className="mt-3 pt-2 border-t border-border grid grid-cols-3 gap-2 text-center text-xs">

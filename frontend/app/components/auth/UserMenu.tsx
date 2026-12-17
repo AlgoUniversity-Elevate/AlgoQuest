@@ -72,7 +72,10 @@ export function UserMenu() {
             <User className="w-3.5 h-3.5 text-primary" />
           </div>
         )}
-        <span className="text-sm font-semibold text-foreground max-w-[120px] truncate">
+        <span
+          data-ph-mask
+          className="text-sm font-semibold text-foreground max-w-[120px] truncate"
+        >
           {user.name}
         </span>
         <ChevronDown
@@ -96,9 +99,9 @@ export function UserMenu() {
             className="absolute right-0 mt-2 w-60 rounded-2xl bg-card border border-border shadow-2xl overflow-hidden z-50 py-1"
           >
             {/* User Info Header */}
-            <div className="px-4 py-3 border-b border-border">
-              <p className="text-sm font-bold text-foreground truncate">{user.name}</p>
-              <p className="text-xs text-muted truncate mt-0.5">{user.email}</p>
+            <div className="px-4 py-3 border-b border-border" data-ph-no-autocapture>
+              <p data-ph-mask className="text-sm font-bold text-foreground truncate">{user.name}</p>
+              <p data-ph-mask className="text-xs text-muted truncate mt-0.5">{user.email}</p>
             </div>
 
             {/* Menu Items */}

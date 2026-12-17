@@ -4,6 +4,7 @@
 
 import { Link } from "react-router";
 import { BrandLogo } from "~/components/ui/BrandLogo";
+import { openCookiePreferences, useOptionalConsent } from "~/lib/consent";
 
 interface FooterProps {
   variant?: "default" | "minimal";
@@ -16,12 +17,32 @@ interface FooterProps {
 
 export function Footer({ variant = "default" }: FooterProps) {
   const year = 2026;
+  const consent = useOptionalConsent();
+  const handleOpenCookieSettings = () => {
+    if (consent) {
+      consent.openPreferences();
+    } else {
+      openCookiePreferences();
+    }
+  };
 
   if (variant === "minimal") {
     return (
       <footer className="bg-background border-t border-border py-8 px-4" aria-label="Footer">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-muted">
           <p>&copy; {year} AlgoQuest</p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy" className="hover:text-foreground transition-colors duration-200">
+              Privacy Policy
+            </Link>
+            <button
+              type="button"
+              onClick={handleOpenCookieSettings}
+              className="hover:text-foreground transition-colors duration-200"
+            >
+              Cookie settings
+            </button>
+          </div>
         </div>
       </footer>
     );
@@ -126,9 +147,22 @@ export function Footer({ variant = "default" }: FooterProps) {
           <p className="text-xs text-muted">
             &copy; {year} AlgoQuest
           </p>
-          <p className="text-xs text-muted">
-            Learn with purpose. Build with people.
-          </p>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+            <Link
+              to="/privacy"
+              className="hover:text-foreground transition-colors duration-200"
+            >
+              Privacy Policy
+            </Link>
+            <button
+              type="button"
+              onClick={handleOpenCookieSettings}
+              className="hover:text-foreground transition-colors duration-200"
+            >
+              Cookie settings
+            </button>
+            <span>Learn with purpose. Build with people.</span>
+          </div>
         </div>
       </div>
     </footer>

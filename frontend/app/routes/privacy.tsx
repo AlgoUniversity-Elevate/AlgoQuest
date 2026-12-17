@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Link } from "react-router";
 import { BrandLogo } from "~/components/ui/BrandLogo";
+import { Button } from "~/components/ui/Button";
+import { openCookiePreferences, useOptionalConsent } from "~/lib/consent";
 
 export function meta() {
   return [
@@ -11,6 +13,16 @@ export function meta() {
 }
 
 export default function PrivacyPolicy() {
+  const consent = useOptionalConsent();
+
+  const handleOpenPreferences = () => {
+    if (consent) {
+      consent.openPreferences();
+    } else {
+      openCookiePreferences();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-gray-300">
       {/* Header */}
@@ -140,11 +152,41 @@ export default function PrivacyPolicy() {
               <li>Browser type and settings</li>
               <li>Website usage information</li>
             </ul>
-            <p className="text-gray-300 leading-relaxed">
-              The AlgoUniversity website uses cookies. Cookies are small text files that are placed on your computer
-              by websites that you visit. They are widely used in order to make websites work, or work more
-              efficiently, as well as to provide information to the owners of the site.
+            <p className="text-gray-300 leading-relaxed mb-4">
+              The AlgoUniversity website uses cookies and browser storage. Strictly necessary storage is used to keep
+              authentication sessions, device security, theme preferences, and your consent choice working reliably.
             </p>
+            <div className="rounded-xl border border-gray-800 bg-white/5 p-5 mt-4">
+              <h3 className="text-lg font-semibold text-white mb-2">
+                Analytics &amp; Session Replay Consent
+              </h3>
+              <p className="text-sm text-gray-300 leading-relaxed mb-4">
+                Optional product analytics and masked session replay (powered by PostHog) are disabled by default and
+                only initialized after you grant explicit consent. Form inputs and personal information (such as your
+                name, email address, and phone number) are masked in session replays. You can update or revoke your
+                consent preferences at any time.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={handleOpenPreferences}
+                >
+                  Manage Cookie Preferences
+                </Button>
+                {consent?.hasDecided && (consent.preferences.analytics || consent.preferences.sessionReplay) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={consent.revokeConsent}
+                  >
+                    Revoke Optional Consent
+                  </Button>
+                )}
+              </div>
+            </div>
           </section>
 
           <section className="mb-10">
