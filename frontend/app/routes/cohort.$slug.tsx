@@ -927,11 +927,11 @@ function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequir
             <div className="mb-6 space-y-2 text-sm">
               <div className="flex justify-between gap-3">
                 <span className="text-gray-400">Name</span>
-                <span className="text-white text-right truncate">{user.name}</span>
+                <span data-ph-mask className="text-white text-right truncate">{user.name}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-gray-400">Email</span>
-                <span className="text-white text-right break-all">{user.email}</span>
+                <span data-ph-mask className="text-white text-right break-all">{user.email}</span>
               </div>
             </div>
           ) : (
@@ -943,7 +943,11 @@ function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequir
             {isAuthenticated ? 'Confirm Enrollment' : 'Sign In & Enroll'}
           </Button>
           <p className="text-xs text-gray-500 text-center mt-4">
-            By proceeding, you agree to our Terms of Service and Privacy Policy.
+            By proceeding, you agree to our Terms of Service and{" "}
+            <Link to="/privacy" className="text-gray-300 underline hover:text-white">
+              Privacy Policy
+            </Link>
+            .
           </p>
         </div>
       </div>

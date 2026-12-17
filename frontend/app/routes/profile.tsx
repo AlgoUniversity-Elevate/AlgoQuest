@@ -37,6 +37,7 @@ import {
   LayoutDashboard,
   User,
   LogOut,
+  Shield,
 } from "lucide-react";
 import { Button, Card, CardContent, Badge, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
@@ -45,6 +46,7 @@ import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
 import { StickyHeader } from "~/components/vsl";
 import { AnalyticsEvent, track } from "~/lib/analytics";
+import { openCookiePreferences, useOptionalConsent } from "~/lib/consent";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
 // Convert badge name to the slug used in /badges/*.svg filenames.
@@ -766,10 +768,10 @@ function Overview({
                 Edit Profile
               </button>
             </div>
-            <h2 className="text-lg font-bold text-foreground">{user.name}</h2>
-            <p className="text-sm text-muted mb-3">{user.email}</p>
+            <h2 data-ph-mask className="text-lg font-bold text-foreground">{user.name}</h2>
+            <p data-ph-mask className="text-sm text-muted mb-3">{user.email}</p>
             {user.bio && (
-              <p className="text-sm text-muted mb-3 leading-relaxed">
+              <p data-ph-mask className="text-sm text-muted mb-3 leading-relaxed">
                 {user.bio}
               </p>
             )}
@@ -779,7 +781,7 @@ function Overview({
                 Joined {joinDate}
               </p>
               {user.location && (
-                <p className="flex items-center gap-2">
+                <p data-ph-mask className="flex items-center gap-2">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                   {user.location}
                 </p>
@@ -995,6 +997,7 @@ function Settings({
   onCancel: () => void;
 }) {
   const toast = useToast();
+  const consent = useOptionalConsent();
   const [form, setForm] = useState({
     name: profile.user.name,
     phone: profile.user.phone,
@@ -1239,6 +1242,66 @@ function Settings({
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Privacy & Cookie Preferences */}
+      <div className="mt-6 rounded-2xl border border-border bg-surface-1 overflow-hidden">
+        <div className="p-6 border-b border-border flex items-center gap-3">
+          <Shield className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+          <div>
+            <h2 className="text-lg font-bold text-foreground">
+              Privacy &amp; Cookie Preferences
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Control optional analytics and masked session replay. Changes take effect immediately.
+            </p>
+          </div>
+        </div>
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 text-sm">
+            <p className="text-foreground font-medium">
+              Analytics:{" "}
+              <span className="text-muted">
+                {consent?.preferences.analytics ? "Enabled" : "Disabled"}
+              </span>
+              {" · "}
+              Session Replay:{" "}
+              <span className="text-muted">
+                {consent?.preferences.sessionReplay ? "Enabled (masked)" : "Disabled"}
+              </span>
+            </p>
+            <p className="text-xs text-muted">
+              Review details in our{" "}
+              <Link to="/privacy" className="text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {consent?.hasDecided &&
+              (consent.preferences.analytics || consent.preferences.sessionReplay) && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={consent.revokeConsent}
+                >
+                  Revoke consent
+                </Button>
+              )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                consent ? consent.openPreferences() : openCookiePreferences()
+              }
+            >
+              Manage preferences
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );
