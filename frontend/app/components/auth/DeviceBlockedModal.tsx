@@ -56,9 +56,9 @@ export function DeviceBlockedModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="sm">
+    <Modal isOpen={isOpen} onClose={onClose} ariaLabel="Device Already Registered" size="sm">
       <div className="text-center mb-6">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10" aria-hidden="true">
           <ShieldAlert className="h-6 w-6 text-red-500" />
         </div>
         <h2 className="text-lg font-bold text-foreground mb-2">Device Already Registered</h2>

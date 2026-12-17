@@ -40,22 +40,27 @@ const testimonials: Testimonial[] = [
 export function TestimonialsSection() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
+    if (paused) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => {
       setDirection(1);
       setCurrentIndex((prev) => (prev + 1) % testimonials.length);
     }, 5000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [paused]);
 
   const handlePrev = () => {
+    setPaused(true);
     setDirection(-1);
     setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
   };
 
   const handleNext = () => {
+    setPaused(true);
     setDirection(1);
     setCurrentIndex((prev) => (prev + 1) % testimonials.length);
   };
@@ -89,8 +94,17 @@ export function TestimonialsSection() {
           </div>
         </ScrollReveal>
 
-        <div className="relative">
-          <div className="overflow-hidden">
+        <div
+          className="relative"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Student testimonials"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
+          <div className="overflow-hidden" aria-live={paused ? "polite" : "off"} aria-atomic="true">
             <AnimatePresence initial={false} custom={direction} mode="wait">
               <motion.div
                 key={currentIndex}
@@ -128,22 +142,36 @@ export function TestimonialsSection() {
           {/* Navigation */}
           <div className="flex items-center justify-center gap-4 mt-8">
             <button
+              type="button"
               onClick={handlePrev}
-              className="w-10 h-10 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center transition-colors"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") handlePrev();
+                if (e.key === "ArrowRight") handleNext();
+              }}
+              aria-label="Previous testimonial"
+              className="w-10 h-10 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <div className="flex gap-2">
               {testimonials.map((_, index) => (
                 <button
+                  type="button"
                   key={index}
+                  aria-label={`Go to testimonial ${index + 1}`}
+                  aria-current={index === currentIndex ? "true" : undefined}
                   onClick={() => {
+                    setPaused(true);
                     setDirection(index > currentIndex ? 1 : -1);
                     setCurrentIndex(index);
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft") handlePrev();
+                    if (e.key === "ArrowRight") handleNext();
+                  }}
                   className={cn(
-                    "w-2 h-2 rounded-full transition-all duration-300",
+                    "w-2 h-2 rounded-full transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     index === currentIndex
                       ? "w-6 bg-primary"
                       : "bg-surface-3 hover:bg-muted"
@@ -153,10 +181,16 @@ export function TestimonialsSection() {
             </div>
 
             <button
+              type="button"
               onClick={handleNext}
-              className="w-10 h-10 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center transition-colors"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") handlePrev();
+                if (e.key === "ArrowRight") handleNext();
+              }}
+              aria-label="Next testimonial"
+              className="w-10 h-10 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>

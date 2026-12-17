@@ -32,14 +32,18 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalP
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      ariaLabel="Authentication"
       size="sm"
     >
       {/* Tab Switcher */}
-      <div className="flex rounded-xl bg-surface-2 p-1 mb-6">
+      <div role="tablist" aria-label="Authentication mode" className="flex rounded-xl bg-surface-2 p-1 mb-6">
         <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "login"}
           onClick={() => setMode("login")}
           className={cn(
-            "flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all",
+            "flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
             mode === "login"
               ? "bg-surface-1 text-foreground shadow-sm"
               : "text-muted hover:text-foreground"
@@ -48,9 +52,12 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalP
           Sign In
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "signup"}
           onClick={() => setMode("signup")}
           className={cn(
-            "flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all",
+            "flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
             mode === "signup"
               ? "bg-surface-1 text-foreground shadow-sm"
               : "text-muted hover:text-foreground"

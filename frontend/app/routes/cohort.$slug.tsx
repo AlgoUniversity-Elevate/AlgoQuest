@@ -7,7 +7,7 @@ import { useAuth } from "~/lib/auth";
 import { useTheme } from "~/lib/theme";
 import { AuthModal, UserMenu } from "~/components/auth";
 import { ArrowLeft, Check, X, Loader2, CheckCircle, XCircle, Clock, Users, Calendar, TrendingUp, Star, Play, Sun, Moon } from "lucide-react";
-import { Container, Section, Button, Badge } from "~/components/ui";
+import { Container, Section, Button, Badge, Modal } from "~/components/ui";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "~/components/animations";
 import { InstructorSection } from "~/components/vsl/InstructorSection";
 import { TestimonialWall } from "~/components/vsl/TestimonialWall";
@@ -244,15 +244,16 @@ export default function CohortPage() {
               <ArrowLeft className="w-5 h-5" />
               <span className="hidden sm:inline">Back to Cohorts</span>
             </Link>
-            <Link to="/">
+            <Link to="/" aria-label="AlgoUniversity home" className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <BrandLogo size="nav" surface="dark" />
             </Link>
             {/* Right side: theme toggle + Auth + CTA */}
             <div className="flex items-center gap-3">
               <button
+                type="button"
                 onClick={toggleColorMode}
                 aria-label="Toggle color mode"
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -291,6 +292,7 @@ export default function CohortPage() {
       </header>
 
       {/* Hero Section */}
+      <main id="main-content">
       <section className="relative min-h-[500px] lg:min-h-[600px] flex items-center overflow-hidden pt-16">
         {/* Background Video or Image */}
         <div className="absolute inset-0">
@@ -686,6 +688,7 @@ export default function CohortPage() {
       </section>
 
       {/* Footer */}
+      </main>
       <Footer contact={landingContent.contact} />
 
       {/* Auth Modal */}
@@ -721,25 +724,31 @@ function PricingCard({ plan, isSelected, onSelect, onEnroll }: { plan: PricingPl
 
   return (
     <div
-      onClick={onSelect}
       className={cn(
-        "relative bg-card border-2 rounded-2xl transition-all duration-300 cursor-pointer",
+        "relative bg-card border-2 rounded-2xl transition-all duration-300",
         isSelected
           ? "border-primary shadow-lg shadow-primary/20 ring-2 ring-primary/20"
           : "border-border hover:border-primary/50 hover:shadow-lg"
       )}
     >
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={isSelected}
+        aria-label={`Select ${plan.name} plan`}
+        className="absolute inset-0 w-full h-full rounded-2xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      />
       {/* Recommended badge */}
       {isUpfront && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+        <div className="z-10 pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2">
           <div className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-1.5 rounded-full text-sm font-semibold shadow-lg">
-            <Star className="w-3.5 h-3.5 fill-current" />
+            <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
             Best Value
           </div>
         </div>
       )}
 
-      <div className="p-6 pt-8">
+      <div className="relative z-10 pointer-events-none p-6 pt-8">
         {/* Badge */}
         <div className="text-center mb-4">
           <Badge variant={isUpfront ? "primary" : isTrial ? "success" : "warning"} className="mb-4">
@@ -778,11 +787,9 @@ function PricingCard({ plan, isSelected, onSelect, onEnroll }: { plan: PricingPl
 
         {/* Enroll Button */}
         <Button
-          onClick={(e) => {
-            e.stopPropagation();
-            onEnroll();
-          }}
-          className="w-full"
+          type="button"
+          onClick={onEnroll}
+          className="relative z-20 pointer-events-auto w-full"
           variant={isSelected ? "primary" : "outline"}
         >
           {isTrial ? "Start Trial" : "Enroll Now"}
@@ -796,7 +803,7 @@ function PricingCard({ plan, isSelected, onSelect, onEnroll }: { plan: PricingPl
             </p>
           ) : (
             <div className="flex items-center justify-center gap-1.5 text-success">
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4" aria-hidden="true" />
               <span className="text-xs font-medium">7-day full refund guarantee</span>
             </div>
           )}
@@ -848,70 +855,99 @@ function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequir
     }
   };
 
-  const modalCardBase = "max-w-md w-full bg-gradient-to-br from-gray-900 to-black rounded-2xl backdrop-blur-sm";
-  const successGlow = "border border-green-500/30 shadow-[0_0_50px_rgba(34,197,94,0.2)]";
-  const errorGlow = "border border-red-500/30 shadow-[0_0_50px_rgba(239,68,68,0.2)]";
-  const primaryGlow = "border border-primary/30 shadow-[0_0_50px_rgba(168,85,247,0.2)]";
+  const modalCardBase = "w-full bg-gradient-to-br from-gray-900 to-black rounded-2xl backdrop-blur-sm";
+  const successGlow = "border-green-500/30 shadow-[0_0_50px_rgba(34,197,94,0.2)]";
+  const errorGlow = "border-red-500/30 shadow-[0_0_50px_rgba(239,68,68,0.2)]";
+  const primaryGlow = "border-primary/30 shadow-[0_0_50px_rgba(168,85,247,0.2)]";
 
   if (status === 'success') {
     return (
-      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className={cn(modalCardBase, successGlow)}>
-          <div className="py-8 px-6 text-center">
-            <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 ring-green-500/30">
-              <CheckCircle className="w-12 h-12 text-green-500" />
-            </div>
-            <h2 className="text-2xl font-bold mb-4 text-white">You're enrolled!</h2>
-            <p className="text-gray-400 mb-6">Welcome to {cohort.name}!</p>
-            <Button onClick={onClose} className="w-full">Continue</Button>
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        ariaLabel="Enrollment complete"
+        flush
+        showCloseButton={false}
+        className={cn("max-w-md", modalCardBase, successGlow)}
+      >
+        <div className="py-8 px-6 text-center">
+          <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 ring-green-500/30">
+            <CheckCircle className="w-12 h-12 text-green-500" aria-hidden="true" />
           </div>
+          <h2 className="text-2xl font-bold mb-4 text-white">You're enrolled!</h2>
+          <p className="text-gray-400 mb-6">Welcome to {cohort.name}!</p>
+          <Button onClick={onClose} className="w-full">Continue</Button>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   if (status === 'failed') {
     return (
-      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className={cn(modalCardBase, errorGlow)}>
-          <div className="py-8 px-6 text-center">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 bg-red-500/20 ring-red-500/30">
-              <XCircle className="w-12 h-12 text-red-500" />
-            </div>
-            <h2 className="text-2xl font-bold mb-4 text-white">Enrollment Failed</h2>
-            <p className="text-gray-400 mb-6">{errorMessage}</p>
-            <div className="flex gap-4">
-              <Button onClick={onClose} variant="secondary" className="flex-1">Cancel</Button>
-              <Button onClick={() => setStatus('idle')} className="flex-1">Try Again</Button>
-            </div>
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        ariaLabel="Enrollment failed"
+        flush
+        showCloseButton={false}
+        className={cn("max-w-md", modalCardBase, errorGlow)}
+      >
+        <div className="py-8 px-6 text-center">
+          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 bg-red-500/20 ring-red-500/30">
+            <XCircle className="w-12 h-12 text-red-500" aria-hidden="true" />
+          </div>
+          <h2 className="text-2xl font-bold mb-4 text-white">Enrollment Failed</h2>
+          <p className="text-gray-400 mb-6">{errorMessage}</p>
+          <div className="flex gap-4">
+            <Button onClick={onClose} variant="secondary" className="flex-1">Cancel</Button>
+            <Button onClick={() => setStatus('idle')} className="flex-1">Try Again</Button>
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   if (status === 'enrolling') {
     return (
-      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className={cn(modalCardBase, primaryGlow)}>
-          <div className="py-8 px-6 text-center">
-            <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 ring-primary/30">
-              <Loader2 className="w-12 h-12 text-primary animate-spin" />
-            </div>
-            <h2 className="text-2xl font-bold mb-4 text-white">Enrolling...</h2>
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        ariaLabel="Enrolling"
+        flush
+        showCloseButton={false}
+        closeOnEscape={false}
+        closeOnOverlayClick={false}
+        className={cn("max-w-md", modalCardBase, primaryGlow)}
+      >
+        <div className="py-8 px-6 text-center">
+          <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-6 ring-1 ring-primary/30">
+            <Loader2 className="w-12 h-12 text-primary animate-spin motion-reduce:animate-none" aria-hidden="true" />
           </div>
+          <h2 className="text-2xl font-bold mb-4 text-white">Enrolling...</h2>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
-      <div className={cn("max-w-lg w-full bg-gradient-to-br from-gray-900 to-black rounded-2xl my-auto", primaryGlow)}>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      ariaLabel="Confirm Enrollment"
+      flush
+      showCloseButton={false}
+      className={cn("max-w-lg", modalCardBase, primaryGlow)}
+    >
+      <div>
         <div className="flex items-center justify-between p-6 border-b border-white/10">
           <h2 className="text-xl font-bold text-white">Confirm Enrollment</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition" aria-label="Close">
-            <X className="w-6 h-6" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg text-gray-400 hover:text-white transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="Close"
+          >
+            <X className="w-6 h-6" aria-hidden="true" />
           </button>
         </div>
         <div className="p-6">
@@ -942,11 +978,11 @@ function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequir
           <Button onClick={handleConfirm} className="w-full" size="lg" glow>
             {isAuthenticated ? 'Confirm Enrollment' : 'Sign In & Enroll'}
           </Button>
-          <p className="text-xs text-gray-500 text-center mt-4">
+          <p className="text-xs text-gray-400 text-center mt-4">
             By proceeding, you agree to our Terms of Service and Privacy Policy.
           </p>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

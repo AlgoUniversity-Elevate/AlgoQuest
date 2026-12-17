@@ -53,19 +53,12 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14 md:h-16 gap-4">
           
-          {/* ── Left: AlgoQuest mark + divider + AlgoUniversity logo image ONLY ── */}
+          {/* ── Left: AlgoUniversity logo ── */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
             <Link
               to="/"
-              className="flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
-              aria-label="AlgoQuest home"
-            >
-            </Link>
-
-            <Link
-              to="/"
               className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
-              aria-label="AlgoUniversity"
+              aria-label="AlgoUniversity home"
             >
               <BrandLogo size="nav" />
             </Link>
@@ -73,12 +66,12 @@ export function Navbar() {
 
           {/* ── Center: Limited Seats indicator ── */}
           <div className="hidden sm:flex items-center gap-2 text-xs sm:text-sm font-medium px-3 py-1 rounded-full bg-primary/5 border border-primary/15">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
             </span>
-            <span className="text-red-500 font-medium">Limited Seats Available —</span>
-            <span className="text-red-500 font-bold">Enroll Now</span>
+            <span className="text-primary font-medium">Limited Seats Available —</span>
+            <span className="text-primary font-bold">Enroll Now</span>
           </div>
 
           {/* ── Right: Search + Theme toggle + Authentication State (Log in / UserMenu) ── */}
@@ -140,12 +133,12 @@ export function Navbar() {
       {mobileOpen && (
         <div className="md:hidden bg-background border-t border-border px-4 py-4 space-y-3">
           <div className="sm:hidden flex items-center gap-2 text-xs font-medium py-2 px-3 rounded-lg bg-primary/5 border border-primary/15 mb-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
             </span>
-            <span className="text-red-500 font-medium">Limited Seats Available —</span>
-            <span className="text-red-500 font-bold">Enroll Now</span>
+            <span className="text-primary font-medium">Limited Seats Available —</span>
+            <span className="text-primary font-bold">Enroll Now</span>
           </div>
 
           {/* User info on mobile if authenticated */}

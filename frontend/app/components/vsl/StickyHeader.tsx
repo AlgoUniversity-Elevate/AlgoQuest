@@ -66,7 +66,11 @@ export function StickyHeader({
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <div className="flex items-center gap-4">
-            <Link to="/">
+            <Link
+              to="/"
+              aria-label="AlgoUniversity home"
+              className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
               {logo || (
                 <BrandLogo size="nav" surface={isDark ? "dark" : "auto"} />
               )}
@@ -77,8 +81,8 @@ export function StickyHeader({
           <div className="hidden md:flex items-center gap-4">
             {urgencyText && (
               <div className="flex items-center gap-2 text-sm">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
                 </span>
                 <span className="text-primary font-medium">{urgencyText}</span>
@@ -97,9 +101,10 @@ export function StickyHeader({
           <div className={`${isDark ? "force-dark" : ""} flex items-center gap-3`}>
             {isAuthenticated && <GlobalSearch />}
             <button
+              type="button"
               onClick={toggleColorMode}
               aria-label="Toggle color mode"
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>

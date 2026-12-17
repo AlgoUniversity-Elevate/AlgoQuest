@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -67,5 +68,47 @@ describe("Modal", () => {
   it("hides close button when showCloseButton is false and no title", () => {
     render(<Modal isOpen onClose={vi.fn()} showCloseButton={false}>Content</Modal>);
     expect(screen.queryByRole("button", { name: "Close modal" })).not.toBeInTheDocument();
+  });
+
+  it("exposes dialog semantics and traps/restores focus", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Open</button>
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Dialog Title">
+            <button type="button">First action</button>
+            <button type="button" onClick={() => setOpen(false)}>Done</button>
+          </Modal>
+        </div>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Open" });
+    await user.click(trigger);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAccessibleName("Dialog Title");
+
+    const closeBtn = screen.getByRole("button", { name: "Close modal" });
+    const firstBtn = screen.getByRole("button", { name: "First action" });
+    const doneBtn = screen.getByRole("button", { name: "Done" });
+    expect(closeBtn).toHaveFocus();
+
+    await user.tab();
+    expect(firstBtn).toHaveFocus();
+    await user.tab();
+    expect(doneBtn).toHaveFocus();
+    await user.tab();
+    expect(closeBtn).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(doneBtn).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

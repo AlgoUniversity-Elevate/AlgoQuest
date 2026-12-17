@@ -94,11 +94,12 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
       />
 
       <div className="w-full">
-        <label className="block text-sm font-medium text-foreground mb-1.5">
+        <label htmlFor="signup-password" className="block text-sm font-medium text-foreground mb-1.5">
           Password
         </label>
         <div className="relative">
           <input
+            id="signup-password"
             type={showPassword ? "text" : "password"}
             className="w-full px-4 py-3 pr-10 rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200"
             placeholder="At least 6 characters"
@@ -120,11 +121,12 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
       </div>
 
       <div className="w-full">
-        <label className="block text-sm font-medium text-foreground mb-1.5">
+        <label htmlFor="signup-confirm-password" className="block text-sm font-medium text-foreground mb-1.5">
           Confirm Password
         </label>
         <div className="relative">
           <input
+            id="signup-confirm-password"
             type={showConfirmPassword ? "text" : "password"}
             className="w-full px-4 py-3 pr-10 rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200"
             placeholder="Confirm your password"

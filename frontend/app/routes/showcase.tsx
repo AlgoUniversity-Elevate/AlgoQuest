@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTheme } from "~/lib/theme";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import {
   Github, ExternalLink, Search, Filter, X, Loader2,
   Plus, CheckCircle, Clock, XCircle, Layers, LogIn

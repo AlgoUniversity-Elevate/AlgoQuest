@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   Github, ExternalLink, ArrowLeft, Calendar, User,
   Loader2, MessageSquare, Send, Layers

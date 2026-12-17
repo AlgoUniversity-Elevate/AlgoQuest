@@ -1,6 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { MotionConfig } from "motion/react";
 
 interface MotionContextValue {
   reducedMotion: boolean;
@@ -26,7 +27,9 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
   return (
     <MotionContext.Provider value={{ reducedMotion }}>
-      {children}
+      <MotionConfig reducedMotion="user">
+        {children}
+      </MotionConfig>
     </MotionContext.Provider>
   );
 }

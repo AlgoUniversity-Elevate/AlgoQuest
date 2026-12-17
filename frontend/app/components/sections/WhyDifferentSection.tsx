@@ -3,8 +3,8 @@
 "use client";
 
 import { useState } from "react";
-import { Rocket, Zap, Package, Briefcase, Users, Target, Award, TrendingUp, Code, Brain, Play, X } from "lucide-react";
-import { Container, Section } from "~/components/ui";
+import { Rocket, Zap, Package, Briefcase, Users, Target, Award, TrendingUp, Code, Brain, Play } from "lucide-react";
+import { Container, Modal, Section } from "~/components/ui";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "~/components/animations";
 import type { WhyDifferentConfig, WhyDifferentCard } from "~/lib/api";
 
@@ -45,9 +45,11 @@ export function WhyDifferentSection({ config, cards }: WhyDifferentSectionProps)
         {config?.videoUrl && (
           <ScrollReveal>
             <div className="max-w-5xl mx-auto mb-16 lg:mb-24">
-              <div
-                className="relative rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(168,85,247,0.3)] cursor-pointer group"
+              <button
+                type="button"
+                className="relative w-full rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(168,85,247,0.3)] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 onClick={() => setShowVideoModal(true)}
+                aria-label="Play video: Why Elevate is Different"
               >
                 {config.videoThumbnail && (
                   <img
@@ -56,15 +58,12 @@ export function WhyDifferentSection({ config, cards }: WhyDifferentSectionProps)
                     className="w-full h-full object-cover"
                   />
                 )}
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
-                  <button
-                    className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-gradient-to-r from-primary to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(168,85,247,0.6)]"
-                    aria-label="Play video"
-                  >
+                <span className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors" aria-hidden="true">
+                  <span className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-gradient-to-r from-primary to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(168,85,247,0.6)]">
                     <Play className="w-10 h-10 lg:w-12 lg:h-12 text-white fill-white ml-1" />
-                  </button>
-                </div>
-              </div>
+                  </span>
+                </span>
+              </button>
 
               {/* Presenter Info */}
               {config.presenterName && (
@@ -103,22 +102,15 @@ export function WhyDifferentSection({ config, cards }: WhyDifferentSectionProps)
       </Container>
 
       {/* Video Modal */}
-      {showVideoModal && config?.videoUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setShowVideoModal(false)}
+      {config?.videoUrl && (
+        <Modal
+          isOpen={showVideoModal}
+          onClose={() => setShowVideoModal(false)}
+          ariaLabel="Why Elevate is Different"
+          flush
+          className="max-w-5xl bg-black border-white/10"
         >
-          <div
-            className="relative w-full max-w-5xl aspect-video"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowVideoModal(false)}
-              className="absolute -top-12 right-0 text-white hover:text-primary transition-colors"
-              aria-label="Close video"
-            >
-              <X className="w-8 h-8" />
-            </button>
+          <div className="aspect-video w-full">
             <iframe
               width="100%"
               height="100%"
@@ -130,7 +122,7 @@ export function WhyDifferentSection({ config, cards }: WhyDifferentSectionProps)
               className="w-full h-full rounded-xl"
             />
           </div>
-        </div>
+        </Modal>
       )}
     </Section>
   );

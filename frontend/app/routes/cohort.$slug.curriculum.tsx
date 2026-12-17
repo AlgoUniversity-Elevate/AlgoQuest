@@ -25,7 +25,8 @@ import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
-import { Button } from "~/components/ui";
+import { Button, Modal } from "~/components/ui";
+import { useDialogFocus } from "~/hooks/useDialogFocus";
 import { motion, AnimatePresence } from "motion/react";
 
 import {
@@ -116,7 +117,7 @@ function Sidebar({
     setCollapsed((prev) => ({ ...prev, [moduleId]: !prev[moduleId] }));
 
   return (
-    <nav className="h-full overflow-y-auto bg-surface-1 flex flex-col">
+    <nav aria-label="Course content" className="h-full overflow-y-auto bg-surface-1 flex flex-col">
       <div className="px-4 py-3 border-b border-border">
         <p className="text-xs font-bold text-foreground uppercase tracking-widest">
           Course Content
@@ -128,8 +129,10 @@ function Sidebar({
           return (
             <div key={mod.id} className="border-b border-border">
               <button
+                type="button"
+                aria-expanded={isOpen}
                 onClick={() => toggle(mod.id)}
-                className="w-full flex items-start justify-between px-4 py-3 text-left hover:bg-surface-2 transition-colors"
+                className="w-full flex items-start justify-between px-4 py-3 text-left hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
                 <span className="flex-1 min-w-0">
                   <span className="block text-[10px] font-semibold text-muted uppercase tracking-wider mb-0.5">
@@ -145,9 +148,9 @@ function Sidebar({
                   )}
                 </span>
                 {isOpen ? (
-                  <ChevronDown className="w-4 h-4 text-muted shrink-0 ml-2 mt-0.5" />
+                  <ChevronDown className="w-4 h-4 text-muted shrink-0 ml-2 mt-0.5" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="w-4 h-4 text-muted shrink-0 ml-2 mt-0.5" />
+                  <ChevronRight className="w-4 h-4 text-muted shrink-0 ml-2 mt-0.5" aria-hidden="true" />
                 )}
               </button>
               {isOpen && (
@@ -165,58 +168,74 @@ function Sidebar({
                       <li
                         key={lesson.id}
                         className={[
-                          "relative flex items-start gap-3 px-4 py-2.5 cursor-pointer transition-colors",
+                          "relative flex items-start gap-3 px-4 py-2.5 transition-colors",
                           isActive
                             ? "bg-primary/10 border-l-2 border-primary"
                             : "border-l-2 border-transparent hover:bg-surface-2",
                         ].join(" ")}
-                        onClick={() => !isLocked && onSelectLesson(lesson.id)}
                       >
                         {/* Completion toggle on left */}
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onCompleteLesson(lesson.id, !lesson.completed);
-                          }}
-                          className="shrink-0 mt-0.5"
+                          type="button"
+                          onClick={() => onCompleteLesson(lesson.id, !lesson.completed)}
+                          aria-label={
+                            lesson.completed
+                              ? `Mark ${lesson.title} as incomplete`
+                              : `Mark ${lesson.title} as complete`
+                          }
+                          aria-pressed={lesson.completed}
+                          className="shrink-0 mt-0.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           {lesson.completed ? (
-                            <CheckCircle className="w-4 h-4 text-green-500" />
+                            <CheckCircle className="w-4 h-4 text-green-500" aria-hidden="true" />
                           ) : (
-                            <Circle className={`w-4 h-4 ${isActive ? "text-primary" : "text-muted"} hover:text-green-500 transition-colors`} />
+                            <Circle className={`w-4 h-4 ${isActive ? "text-primary" : "text-muted"} hover:text-green-500 transition-colors`} aria-hidden="true" />
                           )}
                         </button>
 
                         {/* Title + meta */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className={`text-sm leading-snug ${isActive ? "text-primary font-medium" : "text-foreground"}`}>
+                        <div className="flex-1 min-w-0 flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => !isLocked && onSelectLesson(lesson.id)}
+                            aria-current={isActive ? "page" : undefined}
+                            className="flex-1 min-w-0 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <span className={`block text-sm leading-snug ${isActive ? "text-primary font-medium" : "text-foreground"}`}>
                               {lesson.title}
-                            </p>
-                            {onToggleBookmark && bookmarkedLessonIds && (
-                              <button
-                                onClick={(e) => onToggleBookmark(lesson.id, e)}
-                                className={`shrink-0 p-1 -mt-0.5 -mr-1 rounded-full transition-colors ${
-                                  bookmarkedLessonIds.has(lesson.id)
-                                    ? "text-primary bg-primary/10 hover:bg-primary/20"
-                                    : "text-muted hover:text-foreground hover:bg-surface-2"
-                                }`}
-                                title={bookmarkedLessonIds.has(lesson.id) ? "Remove bookmark" : "Bookmark"}
-                              >
-                                <Bookmark className={`w-3.5 h-3.5 transition-transform ${bookmarkedLessonIds.has(lesson.id) ? "fill-current scale-110" : ""}`} />
-                              </button>
-                            )}
-                          </div>
-                          <p className="flex items-center gap-1 text-xs text-muted mt-0.5">
-                            <LessonIcon type={lesson.lessonType} className="w-3 h-3" />
-                            <span className="capitalize">{lesson.lessonType}</span>
-                            {(lesson.estimatedDurationSeconds ?? 0) > 0 && (
-                              <>
-                                <span className="mx-1">&#8226;</span>
-                                <span>{formatDuration(lesson.estimatedDurationSeconds ?? 0)}</span>
-                              </>
-                            )}
-                          </p>
+                            </span>
+                            <span className="flex items-center gap-1 text-xs text-muted mt-0.5">
+                              <LessonIcon type={lesson.lessonType} className="w-3 h-3" />
+                              <span className="capitalize">{lesson.lessonType}</span>
+                              {(lesson.estimatedDurationSeconds ?? 0) > 0 && (
+                                <>
+                                  <span className="mx-1" aria-hidden="true">&#8226;</span>
+                                  <span>{formatDuration(lesson.estimatedDurationSeconds ?? 0)}</span>
+                                </>
+                              )}
+                            </span>
+                          </button>
+                          {onToggleBookmark && bookmarkedLessonIds && (
+                            <button
+                              type="button"
+                              onClick={(e) => onToggleBookmark(lesson.id, e)}
+                              aria-label={
+                                bookmarkedLessonIds.has(lesson.id)
+                                  ? `Remove bookmark for ${lesson.title}`
+                                  : `Bookmark ${lesson.title}`
+                              }
+                              aria-pressed={bookmarkedLessonIds.has(lesson.id)}
+                              className={`shrink-0 p-1 -mt-0.5 -mr-1 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                                bookmarkedLessonIds.has(lesson.id)
+                                  ? "text-primary bg-primary/10 hover:bg-primary/20"
+                                  : "text-muted hover:text-foreground hover:bg-surface-2"
+                              }`}
+                              title={bookmarkedLessonIds.has(lesson.id) ? "Remove bookmark" : "Bookmark"}
+                            >
+                              <Bookmark className={`w-3.5 h-3.5 transition-transform ${bookmarkedLessonIds.has(lesson.id) ? "fill-current scale-110" : ""}`} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </li>
                     );
@@ -419,10 +438,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         {/* ── Thumbnail preview (shown before user clicks play) ── */}
         {!started && (
           <button
+            type="button"
             id={`yt-thumb-play-${youtubeVideoId}`}
             aria-label="Play video"
             onClick={() => setStarted(true)}
-            className="absolute inset-0 w-full h-full group focus:outline-none"
+            className="absolute inset-0 w-full h-full group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
             style={{ zIndex: 20 }}
           >
             {/* Thumbnail image */}
@@ -487,14 +507,14 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         {ytEnded && (
           <div
             className="absolute inset-0 bg-black/90 flex flex-col items-center justify-center gap-4 z-30"
-            onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-white/70 text-sm">Video complete</p>
+            <p className="text-white/80 text-sm">Video complete</p>
             <button
+              type="button"
               onClick={handleReplay}
-              className="flex items-center gap-2 bg-white text-black font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-white/90 transition-colors"
+              className="flex items-center gap-2 bg-white text-black font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-white/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
               Watch again
             </button>
           </div>
@@ -509,14 +529,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
 
         {/* Custom fullscreen button (replaces YouTube's disabled fs button) */}
         <button
+          type="button"
           onClick={handleFullscreen}
           title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
           aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-          className="absolute bottom-2.5 right-2.5 z-40 p-1.5 rounded bg-black/60 text-white hover:bg-black/85 transition-colors"
+          className="absolute bottom-2.5 right-2.5 z-40 p-1.5 rounded bg-black/75 text-white hover:bg-black/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {isFullscreen
-            ? <Minimize className="w-4 h-4" />
-            : <Maximize className="w-4 h-4" />}
+            ? <Minimize className="w-4 h-4" aria-hidden="true" />
+            : <Maximize className="w-4 h-4" aria-hidden="true" />}
         </button>
       </div>
     );
@@ -536,9 +557,12 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         controls
         controlsList="nodownload"
         disablePictureInPicture
+        aria-label="Lesson video player"
         className="w-full h-full"
         onContextMenu={blockContextMenu}
-      />
+      >
+        <track kind="captions" label="English captions" default />
+      </video>
       {/* Canvas watermark — survives CSS hiding & DOM removal */}
       <WatermarkOverlay
         userName={user?.name ?? ""}
@@ -1087,18 +1111,20 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
   return (
     <div>
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 mb-4 group"
+        className="w-full flex items-center gap-2 mb-4 group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <MessageSquare className="w-4 h-4 text-foreground" />
+        <MessageSquare className="w-4 h-4 text-foreground" aria-hidden="true" />
         <span className="text-base font-semibold text-foreground">Lecture Thread</span>
         {posts.length > 0 && (
           <span className="text-xs font-normal text-muted">({posts.length})</span>
         )}
         {open ? (
-          <ChevronUp className="w-4 h-4 text-muted ml-auto group-hover:text-foreground transition-colors" />
+          <ChevronUp className="w-4 h-4 text-muted ml-auto group-hover:text-foreground transition-colors" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-muted ml-auto group-hover:text-foreground transition-colors" />
+          <ChevronDown className="w-4 h-4 text-muted ml-auto group-hover:text-foreground transition-colors" aria-hidden="true" />
         )}
       </button>
 
@@ -1110,8 +1136,9 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
               value={postContent}
               onChange={(e) => setPostContent(e.target.value)}
               placeholder="Ask a question or share a thought about this lesson…"
+              aria-label="Ask a question or share a thought about this lesson"
               rows={3}
-              className="w-full text-sm bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full text-sm bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handlePost();
               }}
@@ -1163,7 +1190,7 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                           {editingPostId === post.id ? (
                             <div className="space-y-2 mt-1">
                               <textarea
-                                autoFocus
+                                aria-label="Edit post"
                                 value={editPostContent}
                                 onChange={(e) => setEditPostContent(e.target.value)}
                                 rows={3}
@@ -1236,19 +1263,23 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                           <>
                             {post.editCount < 2 && (
                               <button
+                                type="button"
                                 onClick={() => handleStartEditPost(post)}
-                                className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-primary transition-colors"
+                                className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-primary transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                aria-label="Edit post"
                                 title={`Edit post (${2 - post.editCount} edit${2 - post.editCount === 1 ? "" : "s"} remaining)`}
                               >
-                                <PenLine className="w-3.5 h-3.5" />
+                                <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             )}
                             <button
+                              type="button"
                               onClick={() => setConfirmDelete({ type: "post", postId: post.id })}
-                              className={`${post.editCount >= 2 ? "ml-auto " : ""}flex items-center gap-1 text-xs text-muted hover:text-red-500 transition-colors`}
+                              className={`${post.editCount >= 2 ? "ml-auto " : ""}flex items-center gap-1 text-xs text-muted hover:text-red-500 transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+                              aria-label="Delete post"
                               title="Delete post"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           </>
                         )}
@@ -1259,7 +1290,7 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                     {replyingTo === post.id && (
                       <div className="px-4 pb-4 border-t border-border pt-3 bg-surface-2/50">
                         <textarea
-                          autoFocus
+                          aria-label="Write a reply"
                           value={replyContent}
                           onChange={(e) => setReplyContent(e.target.value)}
                           placeholder="Write a reply…"
@@ -1308,18 +1339,21 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                                       {reply.editCount < 2 && (
                                         <button
                                           onClick={() => handleStartEditReply(reply)}
-                                          className="text-muted hover:text-primary transition-colors"
+                                          className="text-muted hover:text-primary transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                          aria-label="Edit reply"
                                           title={`Edit reply (${2 - reply.editCount} edit${2 - reply.editCount === 1 ? "" : "s"} remaining)`}
                                         >
-                                          <PenLine className="w-3 h-3" />
+                                          <PenLine className="w-3 h-3" aria-hidden="true" />
                                         </button>
                                       )}
                                       <button
+                                        type="button"
                                         onClick={() => setConfirmDelete({ type: "reply", postId: post.id, replyId: reply.id })}
-                                        className="text-muted hover:text-red-500 transition-colors"
+                                        className="text-muted hover:text-red-500 transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        aria-label="Delete reply"
                                         title="Delete reply"
                                       >
-                                        <Trash2 className="w-3 h-3" />
+                                        <Trash2 className="w-3 h-3" aria-hidden="true" />
                                       </button>
                                     </div>
                                   )}
@@ -1327,7 +1361,7 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
                                 {editingReplyId === reply.id ? (
                                   <div className="space-y-2 mt-1">
                                     <textarea
-                                      autoFocus
+                                      aria-label="Edit reply"
                                       value={editReplyContent}
                                       onChange={(e) => setEditReplyContent(e.target.value)}
                                       rows={2}
@@ -1374,34 +1408,34 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
       )}
 
       {/* Delete Confirmation Modal */}
-      {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-surface-1 border border-border rounded-xl p-6 max-w-sm w-full mx-4 shadow-xl">
-            <h3 className="text-base font-semibold text-foreground mb-2">
-              Delete {confirmDelete.type === "post" ? "Post" : "Reply"}?
-            </h3>
-            <p className="text-sm text-muted mb-6">
-              This action cannot be undone.
-              {confirmDelete.type === "post" &&
-                " All replies to this post will also be deleted."}
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setConfirmDelete(null)}
-                className="text-sm text-muted hover:text-foreground px-4 py-2 rounded-lg border border-border transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="text-sm font-medium bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title={confirmDelete ? `Delete ${confirmDelete.type === "post" ? "Post" : "Reply"}?` : "Confirm Delete"}
+        size="sm"
+      >
+        <p className="text-sm text-muted mb-6">
+          This action cannot be undone.
+          {confirmDelete?.type === "post" &&
+            " All replies to this post will also be deleted."}
+        </p>
+        <div className="flex gap-3 justify-end">
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(null)}
+            className="text-sm text-muted hover:text-foreground px-4 py-2 rounded-lg border border-border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmDelete}
+            className="text-sm font-medium bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Delete
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
@@ -1795,8 +1829,11 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
       </h3>
       
       {/* 3D Flip Card */}
-      <div 
-        className="relative w-full max-w-2xl aspect-[3/2] cursor-pointer"
+      <button
+        type="button"
+        aria-pressed={isFlipped}
+        aria-label={isFlipped ? "Show flashcard concept" : "Reveal flashcard explanation"}
+        className="relative w-full max-w-2xl aspect-[3/2] cursor-pointer text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         style={{ perspective: "1000px" }}
         onClick={() => setIsFlipped(!isFlipped)}
       >
@@ -1812,13 +1849,13 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
             style={{ backfaceVisibility: "hidden" }}
           >
             <span className="absolute top-6 left-6 text-xs font-bold text-primary/80 uppercase tracking-widest flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-primary/80 animate-pulse"></span> Concept
+              <span className="w-2 h-2 rounded-full bg-primary/80 animate-pulse motion-reduce:animate-none"></span> Concept
             </span>
             <p className="text-2xl md:text-3xl text-foreground text-center font-bold tracking-tight leading-relaxed px-4">
               {currentCard.front}
             </p>
             <span className="absolute bottom-6 text-xs text-muted-foreground font-medium flex items-center gap-1 group-hover:text-primary/70 transition-colors duration-300">
-              Click to reveal <ChevronRight className="w-3 h-3" />
+              Click or press Enter to reveal <ChevronRight className="w-3 h-3" aria-hidden="true" />
             </span>
           </div>
 
@@ -1828,7 +1865,7 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
             style={{ backfaceVisibility: "hidden", transform: "rotateX(180deg)" }}
           >
             <span className="absolute top-6 left-6 text-xs font-bold text-primary uppercase tracking-widest flex items-center gap-2">
-              <Sparkles className="w-3 h-3" /> Explanation
+              <Sparkles className="w-3 h-3" aria-hidden="true" /> Explanation
             </span>
             <div className="w-full flex-1 flex flex-col justify-center text-lg md:text-xl text-foreground/90 text-left leading-relaxed">
               <ul className="space-y-4">
@@ -1843,11 +1880,11 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
               </ul>
             </div>
             <span className="absolute bottom-6 text-xs text-muted-foreground font-medium group-hover:text-primary/70 transition-colors duration-300">
-              Click to flip back
+              Click or press Enter to flip back
             </span>
           </div>
         </motion.div>
-      </div>
+      </button>
 
       {/* Navigation */}
       <div className="flex items-center gap-4 mt-8">
@@ -2049,7 +2086,7 @@ function LessonContent({
                       <span className="font-semibold text-primary">{formatTimestamp(noteTimestamp)}</span>
                     </p>
                     <textarea
-                      autoFocus
+                      aria-label="Lesson note content"
                       value={noteContent}
                       onChange={(e) => setNoteContent(e.target.value)}
                       placeholder="Type your note…"
@@ -2097,11 +2134,13 @@ function LessonContent({
                             </button>
                             <p className="flex-1 text-sm text-foreground leading-snug break-words">{note.content}</p>
                             <button
+                              type="button"
                               onClick={() => handleDeleteNote(note.id)}
-                              className="shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
+                              className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted hover:text-red-500 transition-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              aria-label="Delete note"
                               title="Delete note"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         </li>
@@ -2187,18 +2226,13 @@ function FocusPrepOverlay({
   onCancel: () => void;
   onStart: () => void;
 }) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", handleEscape);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, onCancel]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus({
+    isOpen,
+    containerRef: dialogRef,
+    onClose: onCancel,
+  });
 
   return (
     <AnimatePresence>
@@ -2209,16 +2243,26 @@ function FocusPrepOverlay({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
-          onClick={onCancel}
         >
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Close focus session dialog"
+            onClick={onCancel}
+            className="absolute inset-0 w-full h-full cursor-default"
+          />
           <div
-            className="relative w-full max-w-xl flex flex-col items-center text-center"
-            onClick={(e) => e.stopPropagation()}
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="focus-prep-title"
+            tabIndex={-1}
+            className="relative w-full max-w-xl flex flex-col items-center text-center focus:outline-none"
           >
             <span className="text-5xl mb-4" role="img" aria-label="Brain">
               🧠
             </span>
-            <h2 className="text-2xl font-semibold text-white">
+            <h2 id="focus-prep-title" className="text-2xl font-semibold text-white">
               Start Focus Session
             </h2>
             <p className="mt-2 text-sm text-white/60 max-w-sm">
@@ -2306,6 +2350,7 @@ export default function CurriculumPage() {
   const [pendingLessonId, setPendingLessonId] = useState<number | null>(null);
   const lessonRequestRef = useRef(0);
   const mainRef = useRef<HTMLElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [bookmarkedLessonIds, setBookmarkedLessonIds] = useState<Set<number>>(new Set());
@@ -2317,6 +2362,12 @@ export default function CurriculumPage() {
   );
   const [focusMode, setFocusMode] = useState(false);
   const [showFocusModePrompt, setShowFocusModePrompt] = useState(false);
+
+  useDialogFocus({
+    isOpen: mobileSidebarOpen && activeView !== "roadmap",
+    containerRef: mobileDrawerRef,
+    onClose: () => setMobileSidebarOpen(false),
+  });
 
   const toggleFocusMode = () => {
     setFocusMode((prev) => {
@@ -2595,28 +2646,31 @@ export default function CurriculumPage() {
                 <>
                   <button
                     type="button"
+                    aria-pressed={activeView === "lesson"}
                     onClick={() => setActiveView("lesson")}
                     className={`${viewTabBase} ${activeView === "lesson" ? viewTabActive : viewTabInactive}`}
                   >
-                    <GraduationCap className="w-4 h-4 shrink-0" />
+                    <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Course</span>
                   </button>
                   <button
                     type="button"
+                    aria-pressed={activeView === "roadmap"}
                     onClick={() => setActiveView("roadmap")}
                     className={`${viewTabBase} ${activeView === "roadmap" ? viewTabActive : viewTabInactive}`}
                   >
-                    <MapIcon className="w-4 h-4 shrink-0" />
+                    <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Roadmap</span>
                   </button>
                   <button
                     type="button"
+                    aria-pressed={focusMode}
                     onClick={() => setShowFocusModePrompt(true)}
                     aria-label="Focus Mode"
                     title="Focus Mode"
                     className={`${viewTabBase} ${viewTabInactive}`}
                   >
-                    <Lightbulb className="w-4 h-4 shrink-0" />
+                    <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Focus</span>
                   </button>
                 </>
@@ -2649,21 +2703,33 @@ export default function CurriculumPage() {
       {mobileSidebarOpen && activeView !== "roadmap" && (
         <div className="fixed inset-0 z-50 lg:hidden">
           {/* Backdrop */}
-          <div
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Close course content"
             className="absolute inset-0 bg-black/60"
             onClick={() => setMobileSidebarOpen(false)}
           />
           {/* Drawer */}
-          <div className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] bg-surface-1 flex flex-col shadow-2xl">
+          <div
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Course content"
+            tabIndex={-1}
+            className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] bg-surface-1 flex flex-col shadow-2xl focus:outline-none"
+          >
             <div className="flex items-center justify-between p-4 border-b border-border">
               <p className="text-xs font-semibold text-muted uppercase tracking-wider">
                 Course Content
               </p>
               <button
+                type="button"
+                aria-label="Close course content"
                 onClick={() => setMobileSidebarOpen(false)}
-                className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
+                className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <XIcon className="w-4 h-4" />
+                <XIcon className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">
@@ -2704,7 +2770,7 @@ export default function CurriculumPage() {
         </AnimatePresence>
 
         {/* Content */}
-        <motion.main ref={mainRef} layout transition={{ duration: 0.28, ease: "easeInOut" }} className="flex-1 overflow-y-auto">
+        <motion.main id="main-content" ref={mainRef} layout transition={{ duration: 0.28, ease: "easeInOut" }} className="flex-1 overflow-y-auto focus:outline-none">
           {activeView === "roadmap" ? (
             <div className="px-4 sm:px-6 py-6 sm:py-8">
               <RoadmapView

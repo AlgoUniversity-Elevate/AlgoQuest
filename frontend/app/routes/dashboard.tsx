@@ -190,6 +190,7 @@ export default function Dashboard() {
       <StickyHeader alwaysVisible urgencyText="" />
 
       {/* Dashboard Content */}
+      <main id="main-content">
       <Section padding="lg" className="pt-16">
         <Container>
           {/* Welcome Section */}
@@ -329,7 +330,7 @@ export default function Dashboard() {
                         : enrollment.status;
                   const statusColor =
                     enrollment.status === "completed"
-                      ? "text-green-500"
+                      ? "text-success"
                       : enrollment.status === "active"
                         ? "text-primary"
                         : "text-muted";
@@ -396,9 +397,16 @@ export default function Dashboard() {
                         </div>
                         {hasProgress && (
                           <>
-                            <div className="w-full bg-surface-2 rounded-full h-2 mb-2">
+                            <div
+                              role="progressbar"
+                              aria-valuenow={Math.round(progress.progressPercent)}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-label={`${cohort?.name || "Course"} progress`}
+                              className="w-full bg-surface-2 rounded-full h-2 mb-2"
+                            >
                               <div
-                                className="h-full bg-primary rounded-full transition-all duration-500"
+                                className="h-full bg-primary rounded-full transition-all duration-500 motion-reduce:transition-none"
                                 style={{
                                   width: `${Math.min(progress.progressPercent, 100)}%`,
                                 }}
@@ -480,6 +488,7 @@ export default function Dashboard() {
 
         </Container>
       </Section>
+      </main>
     </div>
   );
 }

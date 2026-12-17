@@ -107,8 +107,9 @@ export default function ForgotPassword() {
           {step === "email" ? (
             <form onSubmit={handleSendCode} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-gray-300">Email address</label>
+                <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-300">Email address</label>
                 <input
+                  id="forgot-email"
                   type="email"
                   required
                   value={email}
@@ -133,8 +134,9 @@ export default function ForgotPassword() {
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-gray-300">6-digit code</label>
+                <label htmlFor="forgot-otp" className="block text-sm font-medium text-gray-300">6-digit code</label>
                 <input
+                  id="forgot-otp"
                   type="text"
                   required
                   value={otp}

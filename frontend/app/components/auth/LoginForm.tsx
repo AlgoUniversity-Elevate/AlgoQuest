@@ -220,11 +220,12 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
 
       <div>
         <div className="w-full">
-          <label className="block text-sm font-medium text-foreground mb-1.5">
+          <label htmlFor="login-password" className="block text-sm font-medium text-foreground mb-1.5">
             Password
           </label>
           <div className="relative">
             <input
+              id="login-password"
               type={showPassword ? "text" : "password"}
               className="w-full px-4 py-3 pr-10 rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200"
               placeholder="Enter your password"

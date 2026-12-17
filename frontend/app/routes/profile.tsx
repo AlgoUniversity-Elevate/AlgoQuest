@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import {
   BookOpen,
   Flame,
@@ -115,6 +115,7 @@ function ConfettiCanvas({ run }: { run: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!run) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -276,7 +277,7 @@ function BadgeCard({
       >
         {badge.unlocked && (
           <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
-            <div className="absolute -inset-full bg-gradient-to-r from-transparent via-white/6 to-transparent -skew-x-12 animate-[shimmer_3.5s_ease-in-out_infinite]" />
+            <div className="absolute -inset-full bg-gradient-to-r from-transparent via-white/6 to-transparent -skew-x-12 animate-[shimmer_3.5s_ease-in-out_infinite] motion-reduce:animate-none" />
           </div>
         )}
         {!badge.unlocked && (
@@ -870,22 +871,25 @@ function Overview({
         <div className="rounded-2xl border border-border bg-surface-1 p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 Project Showcase
-              </h3>
+              </h2>
               <Link
                 to="/showcase"
-                className="text-muted hover:text-foreground transition-colors"
+                aria-label="Open Project Showcase"
+                className="text-muted hover:text-foreground transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>
             <button
+              type="button"
               onClick={() => setShowSubmitModal(true)}
-              className="w-6 h-6 rounded-md border border-border bg-surface-2 flex items-center justify-center hover:bg-surface-3 transition-colors"
+              className="w-6 h-6 rounded-md border border-border bg-surface-2 flex items-center justify-center hover:bg-surface-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               title="Add Project"
+              aria-label="Add Project"
             >
-              <Plus className="w-3.5 h-3.5 text-muted" />
+              <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
             </button>
           </div>
           <div className="rounded-xl border border-dashed border-border/50 p-6 text-center">
@@ -940,9 +944,10 @@ function Overview({
         <div className="rounded-xl border border-border bg-surface-1 p-5">
           <div className="flex items-center justify-end mb-2">
             <select
+              aria-label="Activity heatmap time range"
               value={range}
               onChange={(e) => setRange(e.target.value as "3m" | "6m" | "1y")}
-              className="text-xs px-2.5 py-1.5 rounded-lg bg-surface-2 border border-border text-muted focus:outline-none focus:ring-1 focus:ring-primary/40"
+              className="text-xs px-2.5 py-1.5 rounded-lg bg-surface-2 border border-border text-muted focus:outline-none focus:ring-2 focus:ring-primary/50"
             >
               <option value="3m">Last 3 Months</option>
               <option value="6m">Last 6 Months</option>
@@ -1313,16 +1318,18 @@ export default function Profile() {
       <ConfettiCanvas run={runConfetti} />
       <StickyHeader alwaysVisible urgencyText="" />
 
-      <main className="flex-1 mt-20 p-6 md:p-8 max-w-7xl mx-auto w-full">
+      <main id="main-content" className="flex-1 mt-20 p-6 md:p-8 max-w-7xl mx-auto w-full">
         {/* Header row: title + tab switcher */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <h1 className="text-2xl font-bold text-foreground">Your Profile</h1>
           <div className="flex gap-1 bg-surface-1 border border-border rounded-lg p-1 w-fit">
             {(["overview", "settings"] as const).map((tab) => (
               <button
+                type="button"
+                aria-pressed={activeTab === tab}
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-5 py-1.5 rounded-md text-sm font-medium capitalize transition-all ${
+                className={`px-5 py-1.5 rounded-md text-sm font-medium capitalize transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   activeTab === tab
                     ? "bg-surface-3 text-foreground shadow-sm"
                     : "text-muted hover:text-foreground"

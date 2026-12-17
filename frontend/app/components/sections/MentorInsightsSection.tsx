@@ -3,8 +3,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, Play } from "lucide-react";
-import { Section, Container } from "~/components/ui";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Section, Container, Modal } from "~/components/ui";
 import { ScrollReveal } from "~/components/animations";
 import type { MentorInsight, MentorInsightsConfig } from "~/lib/api";
 
@@ -48,9 +48,12 @@ export function MentorInsightsSection({
       const newScrollPosition =
         scrollContainerRef.current.scrollLeft +
         (direction === "left" ? -scrollAmount : scrollAmount);
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       scrollContainerRef.current.scrollTo({
         left: newScrollPosition,
-        behavior: "smooth",
+        behavior: prefersReducedMotion ? "auto" : "smooth",
       });
     }
   };
@@ -94,8 +97,9 @@ export function MentorInsightsSection({
         <div className="relative group">
           {/* Left scroll button */}
           <button
+            type="button"
             onClick={() => scroll("left")}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-black/80 backdrop-blur-sm rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-primary hover:scale-110 border border-white/20"
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-black/80 backdrop-blur-sm rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-300 hover:bg-primary hover:scale-110 border border-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Scroll left"
           >
             <ChevronLeft className="w-6 h-6" />
@@ -113,10 +117,12 @@ export function MentorInsightsSection({
               }
             `}</style>
             {insights.map((insight) => (
-              <div
+              <button
+                type="button"
                 key={insight.id}
                 onClick={() => handleCardClick(insight.videoUrl)}
-                className="flex-shrink-0 w-[280px] lg:w-[320px] snap-center cursor-pointer group/card"
+                aria-label={`Play insight: ${insight.title}`}
+                className="flex-shrink-0 w-[280px] lg:w-[320px] snap-center cursor-pointer group/card text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="relative h-[500px] lg:h-[560px] rounded-2xl overflow-hidden bg-gradient-to-b from-gray-800 to-black border border-white/10 hover:border-primary/50 transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_40px_rgba(239,68,68,0.4)]">
                   {/* Thumbnail */}
@@ -155,14 +161,15 @@ export function MentorInsightsSection({
                     </div>
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
           {/* Right scroll button */}
           <button
+            type="button"
             onClick={() => scroll("right")}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-black/80 backdrop-blur-sm rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-primary hover:scale-110 border border-white/20"
+            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-black/80 backdrop-blur-sm rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-300 hover:bg-primary hover:scale-110 border border-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Scroll right"
           >
             <ChevronRight className="w-6 h-6" />
@@ -181,31 +188,25 @@ export function MentorInsightsSection({
       </Container>
 
       {/* Video Modal */}
-      {selectedVideo && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm px-4"
-          onClick={closeModal}
-        >
-          <div
-            className="relative w-full max-w-[500px] aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={closeModal}
-              className="absolute top-4 right-4 z-10 w-10 h-10 bg-black/80 backdrop-blur-sm rounded-full flex items-center justify-center text-white hover:bg-primary transition-colors"
-              aria-label="Close video"
-            >
-              <X className="w-6 h-6" />
-            </button>
+      <Modal
+        isOpen={!!selectedVideo}
+        onClose={closeModal}
+        ariaLabel="Mentor insight video"
+        flush
+        className="max-w-[500px] bg-black border-white/10"
+      >
+        {selectedVideo && (
+          <div className="aspect-[9/16] w-full">
             <iframe
               src={getYouTubeEmbedUrl(selectedVideo)}
+              title="Mentor insight video"
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </Section>
   );
 }

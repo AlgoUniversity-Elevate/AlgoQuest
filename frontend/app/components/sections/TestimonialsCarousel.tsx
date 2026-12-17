@@ -56,6 +56,7 @@ const AUTOPLAY_MS = 5000;
 export function TestimonialsCarousel() {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
   const total = TESTIMONIALS.length;
 
   const next = useCallback(() => setCurrent((c) => (c + 1) % total), [total]);
@@ -74,20 +75,38 @@ export function TestimonialsCarousel() {
     setPaused(true);
   };
 
-  // Keyboard navigation
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowLeft") go(prev)();
-    if (e.key === "ArrowRight") go(next)();
-  };
+  // Keyboard navigation across carousel & controls
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        prev();
+        setPaused(true);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        next();
+        setPaused(true);
+      }
+    };
+    el.addEventListener("keydown", onKeyDown);
+    return () => el.removeEventListener("keydown", onKeyDown);
+  }, [prev, next]);
 
   const iconBtn =
     "w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted hover:text-foreground hover:border-primary/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
   return (
     <section
+      ref={sectionRef}
       className="bg-background py-12 sm:py-16 border-t border-border"
       aria-label="Student testimonials"
       aria-roledescription="carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
 
@@ -110,12 +129,6 @@ export function TestimonialsCarousel() {
             height is fixed to the tallest quote and never jumps. */}
         <div
           className="mt-8 grid"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onFocus={() => setPaused(true)}
-          onBlur={() => setPaused(false)}
-          onKeyDown={handleKeyDown}
-          tabIndex={0}
           aria-live={paused ? "polite" : "off"}
           aria-atomic="true"
           role="group"
@@ -157,7 +170,7 @@ export function TestimonialsCarousel() {
         {/* Controls: arrows + dots in one row */}
         <div className="mt-6 flex items-center justify-center gap-4">
           <button type="button" onClick={go(prev)} className={iconBtn} aria-label="Previous testimonial">
-            <ChevronLeft size={16} />
+            <ChevronLeft size={16} aria-hidden="true" />
           </button>
           <div className="flex items-center gap-2" aria-label="Slide navigation">
             {TESTIMONIALS.map((_, i) => (
@@ -174,7 +187,7 @@ export function TestimonialsCarousel() {
             ))}
           </div>
           <button type="button" onClick={go(next)} className={iconBtn} aria-label="Next testimonial">
-            <ChevronRight size={16} />
+            <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
