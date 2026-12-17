@@ -1,6 +1,9 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
 from django.db.models import Q
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from .models import FlashcardReview
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -997,3 +1000,59 @@ def sync_lesson_video_duration(request, cohort_slug, lesson_id):
         'estimatedDurationSeconds': lesson.estimated_duration_seconds
     })
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def due_flashcards(request):
+    today = timezone.localdate()
+
+    flashcards = Flashcard.objects.filter(
+        user=request.user
+    ).filter(
+        Q(review__isnull=True) |
+        Q(review__due__lte=today)
+    ).order_by('review__due', 'id')
+
+    serializer = FlashcardSerializer(flashcards, many=True)
+
+    return Response({
+        'count': len(serializer.data),
+        'flashcards': serializer.data
+    })
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def review_flashcard(request, flashcard_id):
+    quality = request.data.get('quality') if isinstance(request.data, dict) else None
+
+    if type(quality) is not int or not 0 <= quality <= 5:
+        return Response(
+            {'error': 'Quality must be an integer between 0 and 5.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    flashcard = get_object_or_404(
+        Flashcard.objects.select_for_update(),
+        id=flashcard_id,
+        user=request.user
+    )
+
+    review, created = FlashcardReview.objects.get_or_create(
+        flashcard=flashcard
+    )
+
+    if not created and review.due > timezone.localdate():
+        return Response(
+            {'error': 'This flashcard is not due yet.'},
+            status=status.HTTP_409_CONFLICT
+        )
+
+    review.record_review(quality)
+
+    return Response({
+        'flashcard_id': flashcard.id,
+        'repetitions': review.repetitions,
+        'interval': review.interval,
+        'ease': review.ease,
+        'due': review.due,
+        'last_reviewed': review.last_reviewed
+    })

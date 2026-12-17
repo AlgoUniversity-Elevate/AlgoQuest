@@ -4,6 +4,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path('/flashcards/due', views.due_flashcards, name='due-flashcards'),
+    path('/flashcards/<int:flashcard_id>/review',views.review_flashcard,name='review-flashcard'),
     path('/<slug:cohort_slug>', views.curriculum_detail, name='curriculum-detail'),
     path('/<slug:cohort_slug>/search-index', views.search_index, name='search-index'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>', views.lesson_detail, name='lesson-detail'),
