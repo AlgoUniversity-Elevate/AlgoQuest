@@ -8,6 +8,7 @@ import threading
 import time
 
 from django.conf import settings
+from django.core.cache import cache
 
 from .exceptions import NoKeysConfiguredError
 
@@ -25,6 +26,7 @@ class KeyPool:
     right environment variable.
     """
 
+    _provider_name = "default"
     _unconfigured_message = (
         "No API keys configured for this provider's key pool."
     )
@@ -36,27 +38,60 @@ class KeyPool:
         self._keys = keys
         self._cycle = itertools.cycle(self._keys)
         self._lock = threading.Lock()
-        self._cooldowns = {}  
+        self._cooldowns = {}
+
+    def _cache_cooldown_key(self, fp: str) -> str:
+        return f"ai_gateway:key_cooldown:{self._provider_name}:{fp}"
 
     def _next_raw(self) -> str:
         with self._lock:
             return next(self._cycle)
 
+    def _cooldown_remaining_locked(self, fp: str, now_mono: float, now_wall: float) -> float:
+        local_until = self._cooldowns.get(fp, 0.0)
+        remaining = max(0.0, local_until - now_mono)
+        try:
+            shared_until = cache.get(self._cache_cooldown_key(fp))
+        except Exception:
+            shared_until = None
+        if isinstance(shared_until, (int, float)) and shared_until > now_wall:
+            remaining = max(remaining, shared_until - now_wall)
+        return remaining
+
     def _cooldown_until(self, key: str) -> float:
-        return self._cooldowns.get(key_fingerprint(key), 0.0)
+        fp = key_fingerprint(key)
+        now_mono = time.monotonic()
+        now_wall = time.time()
+        with self._lock:
+            remaining = self._cooldown_remaining_locked(fp, now_mono, now_wall)
+        return now_mono + remaining if remaining > 0 else 0.0
 
     def _is_cooling_down(self, key: str) -> bool:
         return self._cooldown_until(key) > time.monotonic()
 
     def mark_failed(self, key: str, cooldown_seconds: float) -> None:
-        """Take `key` out of rotation for `cooldown_seconds`."""
+        """Take `key` out of rotation for `cooldown_seconds` (local + shared cache)."""
+        fp = key_fingerprint(key)
         with self._lock:
-            self._cooldowns[key_fingerprint(key)] = time.monotonic() + cooldown_seconds
+            self._cooldowns[fp] = time.monotonic() + cooldown_seconds
+        try:
+            cache.set(
+                self._cache_cooldown_key(fp),
+                time.time() + cooldown_seconds,
+                timeout=max(1, int(cooldown_seconds) + 1),
+            )
+        except Exception:
+            pass
 
     def mark_success(self, key: str) -> None:
         """Clear any cooldown on `key` after a successful call."""
+        fp = key_fingerprint(key)
         with self._lock:
-            self._cooldowns.pop(key_fingerprint(key), None)
+            self._cooldowns.pop(fp, None)
+        try:
+            cache.delete(self._cache_cooldown_key(fp))
+        except Exception:
+            pass
 
     def candidates(self):
 
@@ -79,10 +114,28 @@ class KeyPool:
     def size(self) -> int:
         return len(self._keys)
 
+    def status_snapshot(self) -> list[dict]:
+        """Return safe, non-secret status metadata for every key in this pool."""
+        now_mono = time.monotonic()
+        now_wall = time.time()
+        with self._lock:
+            snapshot = []
+            for key in self._keys:
+                fp = key_fingerprint(key)
+                remaining_f = self._cooldown_remaining_locked(fp, now_mono, now_wall)
+                remaining = max(0, int(remaining_f)) if remaining_f > 0 else 0
+                snapshot.append({
+                    "fingerprint": fp,
+                    "cooling_down": remaining > 0,
+                    "cooldown_remaining_seconds": remaining,
+                })
+            return snapshot
+
 
 class NimKeyPool(KeyPool):
     """Round-robin selector over NVIDIA NIM API keys."""
 
+    _provider_name = "nim"
     _unconfigured_message = (
         "NVIDIA_NIM_API_KEYS is not configured. Set it in the environment "
         "as a comma-separated list of keys before using the AI gateway."
@@ -92,6 +145,7 @@ class NimKeyPool(KeyPool):
 class GroqKeyPool(KeyPool):
     """Round-robin selector over Groq API keys."""
 
+    _provider_name = "groq"
     _unconfigured_message = (
         "GROQ_API_KEYS is not configured. Set it in the environment as a "
         "comma-separated list of keys before using the Groq fallback."
