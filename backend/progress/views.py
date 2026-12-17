@@ -167,37 +167,6 @@ def mark_lesson_complete(request, lesson_id):
         'streakDay': current_streak,
     })
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def security_log(request):
-    """POST /api/security/log — silently log security events."""
-    import logging
-    logger = logging.getLogger('security')
-    logger.info(
-        'Security event | user=%s type=%s lesson=%s cohort=%s',
-        request.user.email,
-        request.data.get('event_type', 'unknown'),
-        request.data.get('lesson_id'),
-        request.data.get('cohort_slug'),
-    )
-    return Response({'logged': True})
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def security_log(request):
-    """POST /api/security/log — silently log security events."""
-    import logging
-    logger = logging.getLogger('security')
-    logger.info(
-        'Security event | user=%s type=%s lesson=%s cohort=%s',
-        request.user.email,
-        request.data.get('event_type', 'unknown'),
-        request.data.get('lesson_id'),
-        request.data.get('cohort_slug'),
-    )
-    return Response({'logged': True})
-
-
 @api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def lesson_checklist(request, lesson_id):
