@@ -1,5 +1,9 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
+import json
+import logging
+
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
@@ -7,20 +11,42 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from analytics import events, track
-from cohorts.models import Cohort
-from enrollments.models import Enrollment
-from batches.models import BatchEnrollment
-from progress.models import DailyActivity
-from ai_gateway.services import generate_completion
 from ai_gateway.exceptions import AiGatewayError
+from ai_gateway.services import generate_completion
+from analytics import events, track
+from batches.models import BatchEnrollment
+from cohorts.models import Cohort
 from config.throttling import AiRateThrottle
-import hashlib
-import json
-import logging
-from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
-from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
-from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
+from enrollments.models import Enrollment
+from progress.models import DailyActivity
+
+from .models import (
+    ContentEvent,
+    Flashcard,
+    GeneratedQuizAttempt,
+    GeneratedQuizQuestion,
+    Lesson,
+    LessonPost,
+    LessonReply,
+    Module,
+    VideoNote,
+)
+from .serializers import (
+    FlashcardSerializer,
+    GeneratedQuizQuestionSerializer,
+    LessonPostSerializer,
+    LessonReplySerializer,
+    LessonSerializer,
+    ModuleAdminSerializer,
+    ModuleSerializer,
+    VideoNoteSerializer,
+)
+from .transcripts import (
+    TranscriptFetchError,
+    fetch_youtube_transcript,
+    is_youtube_url,
+    truncate_transcript,
+)
 
 logger = logging.getLogger(__name__)
 def _generate_content_hash(content: dict) -> str:

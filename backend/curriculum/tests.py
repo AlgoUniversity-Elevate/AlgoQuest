@@ -5,11 +5,12 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from cohorts.models import Cohort
-from enrollments.models import Enrollment
-from curriculum.models import Module, Lesson, Flashcard, GeneratedQuizQuestion
-from users.models import User
 from ai_gateway.exceptions import AiGatewayError
+from cohorts.models import Cohort
+from curriculum.models import Flashcard, GeneratedQuizQuestion, Lesson, Module
+from enrollments.models import Enrollment
+from users.models import User
+
 
 class FlashcardsAPITests(APITestCase):
     def setUp(self):
