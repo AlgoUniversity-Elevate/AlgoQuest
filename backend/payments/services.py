@@ -19,7 +19,7 @@ from django.utils import timezone
 from analytics import events, track
 from cohorts.models import Cohort
 from enrollments.models import Enrollment
-from .models import WebhookEvent
+from .models import ProcessedRefund, WebhookEvent
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -272,23 +272,37 @@ def _handle_payment_success(
 
 
 def _handle_payment_failed(event: WebhookEvent, payment_entity: dict) -> DispatchOutcome:
-    """Record payment failure without downgrading an already active or completed enrollment."""
+    """Mark pending or unsettled pre-payment enrollments failed; keep settled enrollments active."""
     payment_id = str(payment_entity.get('id') or '').strip()
     order_id = str(payment_entity.get('order_id') or '').strip()
     notes = _extract_notes(payment_entity)
     email = str(notes.get('email') or payment_entity.get('email') or '').strip()
 
     enrollment, user, _ = _find_enrollment_and_targets(order_id, payment_id, notes, email)
-    if enrollment is not None and enrollment.status == 'pending':
-        changed_fields = ['status']
-        enrollment.status = 'failed'
-        if payment_id and not enrollment.payment_id:
-            enrollment.payment_id = payment_id
-            changed_fields.append('payment_id')
-        if order_id and not enrollment.order_id:
-            enrollment.order_id = order_id
-            changed_fields.append('order_id')
-        enrollment.save(update_fields=changed_fields)
+    if enrollment is not None:
+        # POST /api/enrollments creates an active amount=0 row without payment_id before payment;
+        # distinguish those unsettled pre-payment rows from already-settled paid enrollments.
+        is_unsettled_prepayment = (
+            enrollment.status == 'active'
+            and enrollment.amount == 0
+            and not enrollment.payment_id
+        )
+        if enrollment.status == 'pending' or is_unsettled_prepayment:
+            was_active = enrollment.status == 'active'
+            changed_fields = ['status']
+            enrollment.status = 'failed'
+            if payment_id and not enrollment.payment_id:
+                enrollment.payment_id = payment_id
+                changed_fields.append('payment_id')
+            if order_id and not enrollment.order_id:
+                enrollment.order_id = order_id
+                changed_fields.append('order_id')
+            enrollment.save(update_fields=changed_fields)
+            if was_active:
+                Cohort.objects.filter(
+                    pk=enrollment.cohort_id,
+                    enrolled_count__gt=0,
+                ).update(enrolled_count=F('enrolled_count') - 1)
 
     track(
         events.PAYMENT_FAILED,
@@ -308,12 +322,15 @@ def _handle_refund_processed(
     refund_entity: dict,
     payment_entity: dict,
 ) -> DispatchOutcome:
-    """Track cumulative refunds and revoke enrollment only once fully refunded."""
+    """Deduplicate by refund_id, track cumulative refunds, and revoke once fully refunded."""
     refund_id = str(refund_entity.get('id') or '').strip()
     payment_id = str(refund_entity.get('payment_id') or payment_entity.get('id') or '').strip()
     order_id = str(payment_entity.get('order_id') or refund_entity.get('order_id') or '').strip()
     notes = _extract_notes(payment_entity, refund_entity)
     email = str(notes.get('email') or payment_entity.get('email') or '').strip()
+
+    if not refund_id:
+        raise InvalidWebhookPayloadError('Missing refund id')
 
     refund_amount = _parse_paise_amount(refund_entity.get('amount'))
     payment_refunded_total = _parse_paise_amount(
@@ -345,6 +362,20 @@ def _handle_refund_processed(
             status=WebhookEvent.STATUS_IGNORED,
             note='No matching enrollment found for refund',
         )
+
+    # Deduplicate by Razorpay refund ID so replaying the same refund payload with a new
+    # X-Razorpay-Event-Id cannot double-count partial refund totals.
+    if ProcessedRefund.objects.filter(refund_id=refund_id).exists():
+        return DispatchOutcome(
+            status=WebhookEvent.STATUS_PROCESSED,
+            note=f'Refund {refund_id} already applied',
+        )
+
+    ProcessedRefund.objects.create(
+        refund_id=refund_id,
+        enrollment=enrollment,
+        amount=refund_amount or Decimal('0.00'),
+    )
 
     if enrollment.status == 'refunded':
         return DispatchOutcome(status=WebhookEvent.STATUS_PROCESSED)
@@ -524,12 +555,19 @@ def process_razorpay_webhook(event_id: str, event_type: str, payload: dict) -> W
             )
             locked_event.status = WebhookEvent.STATUS_FAILED
             locked_event.last_error = f"{type(exc).__name__}: {exc}"
+            update_fields = ['attempts', 'status', 'last_error', 'updated_at']
             threshold = getattr(settings, 'RAZORPAY_WEBHOOK_FAILURE_ALERT_THRESHOLD', 3)
-            if locked_event.attempts >= threshold and not locked_event.alert_sent:
+            # Claim alert delivery atomically under select_for_update() so concurrent retries
+            # cannot both trigger duplicate sends.
+            if (
+                locked_event.attempts >= threshold
+                and not locked_event.alert_sent
+                and not locked_event.alert_in_progress
+            ):
+                locked_event.alert_in_progress = True
+                update_fields.append('alert_in_progress')
                 alert_exc = exc
-            locked_event.save(
-                update_fields=['attempts', 'status', 'last_error', 'updated_at']
-            )
+            locked_event.save(update_fields=update_fields)
         else:
             locked_event.status = outcome.status
             locked_event.processed_at = timezone.now()
@@ -548,10 +586,19 @@ def process_razorpay_webhook(event_id: str, event_type: str, payload: dict) -> W
             )
 
     if alert_exc is not None and locked_event is not None:
-        if _send_failure_alert(locked_event, alert_exc):
-            WebhookEvent.objects.filter(pk=locked_event.pk, alert_sent=False).update(
-                alert_sent=True
-            )
+        delivered = False
+        try:
+            delivered = _send_failure_alert(locked_event, alert_exc)
+        finally:
+            if delivered:
+                WebhookEvent.objects.filter(pk=locked_event.pk).update(
+                    alert_sent=True,
+                    alert_in_progress=False,
+                )
+            else:
+                WebhookEvent.objects.filter(pk=locked_event.pk).update(
+                    alert_in_progress=False,
+                )
 
     return WebhookProcessResult(
         http_status=500,

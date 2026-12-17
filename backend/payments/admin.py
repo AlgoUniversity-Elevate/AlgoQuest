@@ -4,7 +4,7 @@ from django.contrib import admin
 from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 
-from .models import WebhookEvent
+from .models import ProcessedRefund, WebhookEvent
 
 
 class WebhookEventResource(resources.ModelResource):
@@ -17,6 +17,7 @@ class WebhookEventResource(resources.ModelResource):
             'status',
             'attempts',
             'alert_sent',
+            'alert_in_progress',
             'last_error',
             'received_at',
             'processed_at',
@@ -33,6 +34,7 @@ class WebhookEventAdmin(ImportExportModelAdmin):
         'status',
         'attempts',
         'alert_sent',
+        'alert_in_progress',
         'received_at',
         'processed_at',
     ]
@@ -40,3 +42,12 @@ class WebhookEventAdmin(ImportExportModelAdmin):
     search_fields = ['event_id', 'event_type', 'last_error']
     ordering = ['-received_at']
     readonly_fields = ['received_at', 'updated_at', 'processed_at']
+
+
+@admin.register(ProcessedRefund)
+class ProcessedRefundAdmin(admin.ModelAdmin):
+    list_display = ['refund_id', 'enrollment', 'amount', 'applied_at']
+    search_fields = ['refund_id', 'enrollment__user__email', 'enrollment__payment_id']
+    ordering = ['-applied_at']
+    raw_id_fields = ['enrollment']
+    readonly_fields = ['applied_at']

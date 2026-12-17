@@ -739,3 +739,108 @@ class RazorpayWebhookTests(APITestCase):
             res5 = self._post_webhook(payload, event_id='evt_smtp_retry')
             self.assertEqual(res5.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
             self.assertEqual(len(mail.outbox), 1)
+
+    def test_payment_failed_marks_unsettled_prepayment_enrollment_failed_and_adjusts_count(self):
+        # POST /api/enrollments creates an active row with amount=0 and empty payment_id
+        enrollment = Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            amount=Decimal('0.00'),
+            status='active',
+        )
+        Cohort.objects.filter(pk=self.cohort.pk).update(enrolled_count=1)
+
+        res = self._post_webhook(
+            {
+                'event': 'payment.failed',
+                'payload': {
+                    'payment': {
+                        'entity': {
+                            'id': 'pay_pre_fail_1',
+                            'order_id': 'order_pre_fail_1',
+                            'notes': {
+                                'email': self.user.email,
+                                'cohortSlug': self.cohort.slug,
+                            },
+                        }
+                    }
+                },
+            },
+            event_id='evt_pre_fail_1',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        enrollment.refresh_from_db()
+        self.cohort.refresh_from_db()
+        self.assertEqual(enrollment.status, 'failed')
+        self.assertEqual(self.cohort.enrolled_count, 0)
+
+    def test_replayed_partial_refund_with_new_event_id_dedupes_by_refund_id(self):
+        enrollment = Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            payment_id='pay_ref_dedupe_1',
+            order_id='order_ref_dedupe_1',
+            amount=Decimal('500.00'),
+            status='active',
+        )
+        Cohort.objects.filter(pk=self.cohort.pk).update(enrolled_count=1)
+
+        partial_payload = {
+            'event': 'refund.processed',
+            'payload': {
+                'refund': {
+                    'entity': {
+                        'id': 'rfnd_same_id_1',
+                        'payment_id': 'pay_ref_dedupe_1',
+                        'amount': 20000,
+                        'status': 'processed',
+                    }
+                }
+            },
+        }
+        res1 = self._post_webhook(partial_payload, event_id='evt_ref_dedupe_1')
+        res2 = self._post_webhook(partial_payload, event_id='evt_ref_dedupe_2')
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+
+        enrollment.refresh_from_db()
+        self.cohort.refresh_from_db()
+        self.assertEqual(enrollment.status, 'active')
+        self.assertEqual(enrollment.refunded_amount, Decimal('200.00'))
+        self.assertEqual(self.cohort.enrolled_count, 1)
+
+    def test_alert_in_progress_prevents_concurrent_duplicate_alerts(self):
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            order_id='order_claim_1',
+            amount=Decimal('500.00'),
+            status='pending',
+        )
+        payload = {
+            'event': 'payment.captured',
+            'payload': {
+                'payment': {
+                    'entity': {
+                        'id': 'pay_claim_1',
+                        'order_id': 'order_claim_1',
+                        'amount': 50000,
+                    }
+                }
+            },
+        }
+        WebhookEvent.objects.create(
+            event_id='evt_claim_1',
+            event_type='payment.captured',
+            payload=payload,
+            status=WebhookEvent.STATUS_FAILED,
+            attempts=3,
+            alert_sent=False,
+            alert_in_progress=True,
+        )
+        mail.outbox.clear()
+        with patch('payments.services.dispatch_webhook_event', side_effect=RuntimeError('Still failing')):
+            res = self._post_webhook(payload, event_id='evt_claim_1')
+            self.assertEqual(res.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        self.assertEqual(len(mail.outbox), 0)
