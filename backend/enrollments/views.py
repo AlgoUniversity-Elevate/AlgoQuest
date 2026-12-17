@@ -113,7 +113,7 @@ def enrollment_check(request):
     try:
         enrollment = Enrollment.objects.get(user=request.user, cohort=cohort)
         return Response({
-            'enrolled': True,
+            'enrolled': enrollment.status in ('active', 'completed'),
             'authenticated': True,
             'enrollment': EnrollmentSerializer(enrollment).data,
         })

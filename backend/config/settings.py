@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'users',
     'cohorts',
     'enrollments',
+    'payments',
     'content',
     'batches',
     'curriculum',
@@ -256,6 +257,15 @@ OTP_MAX_REQUESTS_PER_HOUR = int(os.getenv('OTP_MAX_REQUESTS_PER_HOUR', '5'))
 SECURITY_ADMIN_EMAILS = [
     e.strip() for e in os.getenv('SECURITY_ADMIN_EMAILS', '').split(',') if e.strip()
 ]
+
+# Razorpay webhook configuration
+RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '')
+RAZORPAY_WEBHOOK_FAILURE_ALERT_THRESHOLD = int(
+    os.getenv('RAZORPAY_WEBHOOK_FAILURE_ALERT_THRESHOLD', '3')
+)
+PAYMENT_ADMIN_EMAILS = [
+    e.strip() for e in os.getenv('PAYMENT_ADMIN_EMAILS', '').split(',') if e.strip()
+] or SECURITY_ADMIN_EMAILS
 
 # Device binding (single-device account login) settings
 DEVICE_REFRESH_TOKEN_LIFETIME = timedelta(days=int(os.getenv('REFRESH_TOKEN_LIFETIME_DAYS', '30')))

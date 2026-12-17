@@ -10,6 +10,7 @@ class Enrollment(models.Model):
         ('pending', 'Pending'),
         ('active', 'Active'),
         ('completed', 'Completed'),
+        ('failed', 'Failed'),
         ('refunded', 'Refunded'),
     ]
 
