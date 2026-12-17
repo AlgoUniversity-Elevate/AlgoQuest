@@ -1,0 +1,152 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}AI Key Pool & Cost Dashboard | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{{ changelist_url }}">{% trans 'AI Usage Logs' %}</a>
+  &rsaquo; {% trans 'Key Pool Cost Dashboard' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<style>
+  .ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ai-card { background: var(--darkened-bg, #f8f9fa); border: 1px solid var(--border-color, #ddd); border-radius: 6px; padding: 14px; }
+  .ai-card-label { font-size: 12px; color: var(--body-quiet-color, #666); text-transform: uppercase; letter-spacing: 0.04em; }
+  .ai-card-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .ai-badge-ok { background: #1e7e34; color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+  .ai-badge-warn { background: #c0392b; color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+  .ai-badge-muted { background: #6c757d; color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+  .ai-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
+</style>
+
+<div class="ai-toolbar">
+  <a href="{{ config_url }}" class="button default">Edit Quota &amp; Cooldown Config</a>
+  <a href="{{ cache_list_url }}" class="button">Manage Lesson Caches ({{ dashboard.summary.cached_lessons_count }})</a>
+  <a href="{{ changelist_url }}" class="button">View Raw Usage Logs</a>
+</div>
+
+<div class="module" style="padding: 12px 16px; margin-bottom: 20px;">
+  <strong>Active Limits:</strong>
+  Daily Quota: <strong>{{ dashboard.config.daily_user_quota }}/user</strong> &middot;
+  Lesson Cooldown: <strong>{{ dashboard.config.lesson_cooldown_seconds }}s</strong> &middot;
+  User Cost Cap: <strong>${{ dashboard.config.daily_user_cost_cap_usd }}/day</strong> &middot;
+  Global Cost Cap: <strong>${{ dashboard.config.global_daily_cost_cap_usd }}/day</strong> &middot;
+  Cache TTL: <strong>{{ dashboard.config.cache_ttl_hours }}h</strong> &middot;
+  Enforcement:
+  {% if dashboard.config.enforce_limits %}
+    <span class="ai-badge-ok">Enabled</span>
+  {% else %}
+    <span class="ai-badge-warn">Disabled</span>
+  {% endif %}
+</div>
+
+<div class="ai-grid">
+  <div class="ai-card">
+    <div class="ai-card-label">Today Spend</div>
+    <div class="ai-card-value">${{ dashboard.summary.today_cost_usd }}</div>
+    <div style="font-size:12px;margin-top:4px;">{{ dashboard.summary.today_live_calls }} live calls</div>
+  </div>
+  <div class="ai-card">
+    <div class="ai-card-label">7-Day / 30-Day Spend</div>
+    <div class="ai-card-value">${{ dashboard.summary.seven_day_cost_usd }}</div>
+    <div style="font-size:12px;margin-top:4px;">30d: ${{ dashboard.summary.thirty_day_cost_usd }}</div>
+  </div>
+  <div class="ai-card">
+    <div class="ai-card-label">All-Time Spend</div>
+    <div class="ai-card-value">${{ dashboard.summary.total_cost_usd }}</div>
+    <div style="font-size:12px;margin-top:4px;">{{ dashboard.summary.total_tokens }} tokens</div>
+  </div>
+  <div class="ai-card">
+    <div class="ai-card-label">Cache Hit Rate</div>
+    <div class="ai-card-value">{{ dashboard.summary.cache_hit_rate_pct }}%</div>
+    <div style="font-size:12px;margin-top:4px;">{{ dashboard.summary.cache_hits }} hits (~${{ dashboard.summary.estimated_savings_usd }} saved)</div>
+  </div>
+  <div class="ai-card">
+    <div class="ai-card-label">Abuse Blocks (429)</div>
+    <div class="ai-card-value">{{ dashboard.summary.rate_limited_count }}</div>
+    <div style="font-size:12px;margin-top:4px;">Errors: {{ dashboard.summary.error_count }}</div>
+  </div>
+</div>
+
+<h2>Key Pool Usage &amp; Cost</h2>
+<div class="results" style="margin-bottom: 24px;">
+  <table style="width: 100%;">
+    <thead>
+      <tr>
+        <th>Provider</th>
+        <th>Key Fingerprint</th>
+        <th>Pool Status</th>
+        <th>Today Calls</th>
+        <th>7d Calls</th>
+        <th>Total Calls (Errors)</th>
+        <th>Prompt / Completion Tokens</th>
+        <th>Today Cost (USD)</th>
+        <th>Total Cost (USD)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for k in dashboard.keys %}
+      <tr>
+        <td><strong>{{ k.provider|upper }}</strong></td>
+        <td><code>{{ k.key_fingerprint }}</code></td>
+        <td>
+          {% if not k.configured %}
+            <span class="ai-badge-muted">Retired</span>
+          {% elif k.cooling_down %}
+            <span class="ai-badge-warn">Cooldown ({{ k.cooldown_remaining_seconds }}s)</span>
+          {% else %}
+            <span class="ai-badge-ok">Healthy</span>
+          {% endif %}
+        </td>
+        <td>{{ k.today_calls }}</td>
+        <td>{{ k.seven_day_calls }}</td>
+        <td>{{ k.success_calls }} ({{ k.error_calls }})</td>
+        <td>{{ k.prompt_tokens }} / {{ k.completion_tokens }}</td>
+        <td>${{ k.today_cost_usd }}</td>
+        <td><strong>${{ k.total_cost_usd }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="9">No API keys configured or logged yet.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Top Users Today</h2>
+<div class="results">
+  <table style="width: 100%;">
+    <thead>
+      <tr>
+        <th>User</th>
+        <th>Live Calls</th>
+        <th>Cache Hits</th>
+        <th>Rate Limited (429)</th>
+        <th>Total Tokens</th>
+        <th>Today Cost (USD)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in dashboard.top_users_today %}
+      <tr>
+        <td>{{ u.email }}</td>
+        <td>{{ u.live_calls }}</td>
+        <td>{{ u.cache_hits }}</td>
+        <td>{{ u.rate_limited }}</td>
+        <td>{{ u.total_tokens }}</td>
+        <td><strong>${{ u.today_cost_usd }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">No AI usage recorded today.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

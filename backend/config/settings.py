@@ -302,6 +302,15 @@ GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE = int(
     os.getenv('GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE', '3600')
 )
 
+# AI endpoint rate-limiting, caching & cost-cap defaults (overridden at runtime
+# by ai_gateway.models.AiRateLimitConfig in Django Admin).
+AI_DAILY_USER_QUOTA = int(os.getenv('AI_DAILY_USER_QUOTA', '20'))
+AI_LESSON_COOLDOWN_SECONDS = int(os.getenv('AI_LESSON_COOLDOWN_SECONDS', '300'))
+AI_DAILY_USER_COST_CAP_USD = os.getenv('AI_DAILY_USER_COST_CAP_USD', '0.5000')
+AI_GLOBAL_DAILY_COST_CAP_USD = os.getenv('AI_GLOBAL_DAILY_COST_CAP_USD', '10.0000')
+AI_CACHE_TTL_HOURS = int(os.getenv('AI_CACHE_TTL_HOURS', '168'))
+AI_ENFORCE_LIMITS = os.getenv('AI_ENFORCE_LIMITS', 'True').lower() == 'true'
+
 POSTHOG_API_KEY = os.getenv('POSTHOG_API_KEY', '')
 POSTHOG_HOST = os.getenv('POSTHOG_HOST', 'https://us.i.posthog.com')
 POSTHOG_ENABLED = bool(POSTHOG_API_KEY) and 'test' not in sys.argv
