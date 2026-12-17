@@ -178,6 +178,7 @@ The Django admin panel includes:
 
 - **Import/Export**: CSV, Excel, JSON export for all models
 - **Content Management**: Testimonials, FAQs, Instructors, etc.
+- **Lesson HTML Embeds**: Sandboxed interactive embeds (see [docs/lesson-embeds.md](docs/lesson-embeds.md))
 - **Per-Cohort Content**: Assign specific content to each cohort
 - **Landing Page Config**: Hero, countdown, stats, and more
 

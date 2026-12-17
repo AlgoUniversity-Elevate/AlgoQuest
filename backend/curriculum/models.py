@@ -301,8 +301,9 @@ class HTMLEmbed(models.Model):
     )
     embed_html = models.TextField(
         help_text=(
-            "Paste raw HTML here — an <iframe> snippet, a CodeSandbox embed, a Figma frame, "
-            "a Loom video, a Google Form, etc. The HTML is rendered as-is inside the lesson."
+            "Paste an allow-listed <iframe> snippet (Loom, Figma, CodeSandbox, Google Form, etc.) "
+            "or static HTML. Scripts, event handlers, and unsafe URLs are stripped automatically; "
+            "content renders inside a sandboxed iframe. See docs/lesson-embeds.md."
         )
     )
     order = models.PositiveIntegerField(default=0)
@@ -312,6 +313,11 @@ class HTMLEmbed(models.Model):
         ordering = ['order']
         verbose_name = 'HTML Embed'
         verbose_name_plural = 'HTML Embeds'
+
+    def save(self, *args, **kwargs):
+        from .embed_sanitizer import sanitize_embed_html
+        self.embed_html = sanitize_embed_html(self.embed_html)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         label = self.title or f"Embed #{self.pk}"
