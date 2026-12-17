@@ -1,5 +1,6 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
@@ -9,12 +10,23 @@ from rest_framework.response import Response
 
 from analytics import events, track
 from cohorts.models import Cohort
+from config.throttling import AiRateThrottle
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
 from progress.models import DailyActivity
-from ai_gateway.services import generate_completion
 from ai_gateway.exceptions import AiGatewayError
-from config.throttling import AiRateThrottle
+from ai_gateway.models import AiLessonCache, AiUsageLog
+from ai_gateway.rate_limit import (
+    AiLimitExceeded,
+    acquire_ai_slot,
+    compute_content_hash,
+    finalize_ai_slot,
+    get_cached_lesson_payload,
+    record_cache_hit,
+    record_rate_limit_block,
+    store_lesson_cache,
+)
+from ai_gateway.services import consume_last_completion_meta, generate_completion
 import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
@@ -536,6 +548,173 @@ def search_index(request, cohort_slug):
     return Response({'items': items})
 
 
+_FLASHCARDS_PROMPT_VERSION = "v1"
+_QUIZ_PROMPT_VERSION = "v1"
+
+
+def _is_force_request(request) -> bool:
+    raw = request.data.get("force") if isinstance(request.data, dict) else None
+    if raw is None:
+        raw = request.data.get("regenerate") if isinstance(request.data, dict) else None
+    if raw is None:
+        raw = request.query_params.get("force")
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, str):
+        return raw.strip().lower() in ("1", "true", "yes")
+    return bool(raw)
+
+
+def _build_lesson_ai_context(lesson) -> tuple[str, bool]:
+    context_parts = [f"Title: {lesson.title}"]
+    if lesson.description:
+        context_parts.append(f"Description: {lesson.description}")
+
+    for note in lesson.notes.all():
+        context_parts.append(f"Notes attached: {note.title}")
+
+    for mcq in lesson.mcqs.all():
+        context_parts.append(f"MCQ Question: {mcq.question}\nAnswer Explanation: {mcq.explanation}")
+
+    video = getattr(lesson, "video", None)
+    content_notes = video.content_notes.strip() if video and video.content_notes else ""
+    if content_notes:
+        context_parts.append(f"Video Content Notes:\n{content_notes}")
+
+    transcript = _get_lesson_transcript(lesson)
+    if transcript:
+        context_parts.append(f"Video Transcript:\n{truncate_transcript(transcript)}")
+
+    has_real_content = bool(
+        (lesson.description and lesson.description.strip())
+        or lesson.notes.exists()
+        or lesson.mcqs.exists()
+        or content_notes
+        or transcript
+    )
+    return "\n\n".join(context_parts), has_real_content
+
+
+def _ai_event_properties(
+    lesson,
+    count: int,
+    *,
+    endpoint: str,
+    cache_hit: bool,
+    meta=None,
+    provider: str = "",
+    model: str = "",
+) -> dict:
+    props = {
+        "lesson_id": lesson.id,
+        "count": count,
+        "endpoint": endpoint,
+        "cache_hit": cache_hit,
+        "provider": meta.provider if meta else (provider or "cache"),
+        "model": meta.model if meta else model,
+        "key_fingerprint": meta.key_fingerprint if meta else "",
+        "prompt_tokens": meta.prompt_tokens if meta else 0,
+        "completion_tokens": meta.completion_tokens if meta else 0,
+        "total_tokens": meta.total_tokens if meta else 0,
+        "estimated_cost_usd": float(meta.estimated_cost_usd) if meta else 0.0,
+    }
+    if meta is not None:
+        props["latency_ms"] = meta.latency_ms
+    return props
+
+
+def _save_user_flashcards(user, lesson, valid_flashcards: list[dict], *, replace: bool):
+    with transaction.atomic():
+        if replace:
+            Flashcard.objects.filter(user=user, lesson=lesson).delete()
+        created = [
+            Flashcard(
+                user=user,
+                lesson=lesson,
+                front=card["front"],
+                back=card["back"],
+                order=idx,
+            )
+            for idx, card in enumerate(valid_flashcards)
+        ]
+        Flashcard.objects.bulk_create(created)
+    return Flashcard.objects.filter(lesson=lesson, user=user).order_by("order")
+
+
+def _save_user_quiz_questions(user, lesson, valid_questions: list[dict], *, replace: bool):
+    with transaction.atomic():
+        if replace:
+            GeneratedQuizQuestion.objects.filter(user=user, lesson=lesson).delete()
+        created = [
+            GeneratedQuizQuestion(
+                user=user,
+                lesson=lesson,
+                question=q_data["question"],
+                question_type=q_data["question_type"],
+                options=q_data["options"],
+                correct_answer=q_data["correct_answer"],
+                explanation=q_data["explanation"],
+                order=idx,
+            )
+            for idx, q_data in enumerate(valid_questions)
+        ]
+        GeneratedQuizQuestion.objects.bulk_create(created)
+    return GeneratedQuizQuestion.objects.filter(user=user, lesson=lesson).order_by("order")
+
+
+def _serve_cached_ai_response(
+    request,
+    lesson,
+    *,
+    feature: str,
+    endpoint: str,
+    event_name: str,
+    payload_key: str,
+    serialized_items: list,
+    cache_entry: AiLessonCache | None = None,
+) -> Response:
+    record_cache_hit(
+        user=request.user,
+        lesson=lesson,
+        feature=feature,
+        cache_entry=cache_entry,
+    )
+    track(
+        event_name,
+        user=request.user,
+        request=request,
+        properties=_ai_event_properties(
+            lesson,
+            len(serialized_items),
+            endpoint=endpoint,
+            cache_hit=True,
+            provider=(cache_entry.provider or 'cache') if cache_entry else 'cache',
+            model=cache_entry.model if cache_entry else '',
+        ),
+    )
+    return Response(
+        {payload_key: serialized_items, 'cached': True},
+        headers={'X-AI-Cache': 'HIT'},
+    )
+
+
+def _handle_rate_limit(request, lesson, feature: str, endpoint: str, exc: AiLimitExceeded) -> Response:
+    record_rate_limit_block(user=request.user, lesson=lesson, feature=feature, exc=exc)
+    track(
+        events.AI_RATE_LIMITED,
+        user=request.user,
+        request=request,
+        properties={
+            "lesson_id": lesson.id,
+            "endpoint": endpoint,
+            "reason": exc.code,
+            "retry_after_seconds": exc.retry_after_seconds,
+            "reset_at": exc.reset_at,
+        },
+    )
+    return exc.to_response()
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AiRateThrottle])
@@ -548,43 +727,60 @@ def generate_flashcards(request, lesson_id):
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Check if flashcards already exist for this user
-    existing_flashcards = Flashcard.objects.filter(lesson=lesson, user=request.user).order_by('order')
-    if existing_flashcards.exists():
-        return Response({'flashcards': FlashcardSerializer(existing_flashcards, many=True).data})
+    force = _is_force_request(request)
+    context_text, has_real_content = _build_lesson_ai_context(lesson)
+    content_hash = compute_content_hash(context_text, _FLASHCARDS_PROMPT_VERSION)
+    existing_cache = AiLessonCache.objects.filter(
+        lesson=lesson, feature=AiLessonCache.FEATURE_FLASHCARDS
+    ).first()
+    content_changed = existing_cache is not None and existing_cache.content_hash != content_hash
 
-    context_parts = [f"Title: {lesson.title}"]
-    if lesson.description:
-        context_parts.append(f"Description: {lesson.description}")
+    # 1. Per-user deduplication (bypassed when force-regenerating or lesson content changed)
+    if not force and not content_changed:
+        existing_flashcards = Flashcard.objects.filter(lesson=lesson, user=request.user).order_by('order')
+        if existing_flashcards.exists():
+            return _serve_cached_ai_response(
+                request,
+                lesson,
+                feature=AiUsageLog.FEATURE_FLASHCARDS,
+                endpoint='generate_flashcards',
+                event_name=events.AI_FLASHCARDS_GENERATED,
+                payload_key='flashcards',
+                serialized_items=FlashcardSerializer(existing_flashcards, many=True).data,
+            )
 
-    for note in lesson.notes.all():
-        context_parts.append(f"Notes attached: {note.title}")
-    
-    for mcq in lesson.mcqs.all():
-        context_parts.append(f"MCQ Question: {mcq.question}\nAnswer Explanation: {mcq.explanation}")
-
-    video = getattr(lesson, 'video', None)
-    content_notes = (video.content_notes.strip() if video and video.content_notes else '')
-    if content_notes:
-        context_parts.append(f"Video Content Notes:\n{content_notes}")
-
-    transcript = _get_lesson_transcript(lesson)
-    if transcript:
-        context_parts.append(f"Video Transcript:\n{truncate_transcript(transcript)}")
-
-    context_text = "\n\n".join(context_parts)
-
-    has_real_content = bool(
-        (lesson.description and lesson.description.strip())
-        or lesson.notes.exists()
-        or lesson.mcqs.exists()
-        or content_notes
-        or transcript
-    )
     if not has_real_content:
         return Response(
             {'error': "This lesson doesn't have enough content yet to generate flashcards."},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
+    # 2. Shared lesson cache check (serves cross-user requests without burning quota)
+    if not force:
+        cache_entry = get_cached_lesson_payload(lesson, AiLessonCache.FEATURE_FLASHCARDS, content_hash)
+        if cache_entry is not None:
+            cached_cards = cache_entry.payload.get('flashcards') or []
+            if cached_cards:
+                saved_flashcards = _save_user_flashcards(
+                    request.user, lesson, cached_cards, replace=True
+                )
+                return _serve_cached_ai_response(
+                    request,
+                    lesson,
+                    feature=AiUsageLog.FEATURE_FLASHCARDS,
+                    endpoint='generate_flashcards',
+                    event_name=events.AI_FLASHCARDS_GENERATED,
+                    payload_key='flashcards',
+                    serialized_items=FlashcardSerializer(saved_flashcards, many=True).data,
+                    cache_entry=cache_entry,
+                )
+
+    # 3. Enforce per-lesson cooldown, per-user daily quota, and cost caps
+    try:
+        usage_log = acquire_ai_slot(request.user, lesson, AiUsageLog.FEATURE_FLASHCARDS)
+    except AiLimitExceeded as exc:
+        return _handle_rate_limit(
+            request, lesson, AiUsageLog.FEATURE_FLASHCARDS, 'generate_flashcards', exc
         )
 
     system_prompt = (
@@ -600,17 +796,27 @@ def generate_flashcards(request, lesson_id):
         "Return strictly a JSON object with a single 'flashcards' array, where each item has a 'front' and a 'back' property."
     )
 
-    # 3. Call AI Gateway
+    # 4. Call AI Gateway
+    consume_last_completion_meta()
     try:
         reply = generate_completion([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Lesson Content:\n{context_text}"}
         ])
-    except AiGatewayError:
+    except AiGatewayError as exc:
+        finalize_ai_slot(usage_log, status_value=AiUsageLog.STATUS_ERROR, error_detail=str(exc))
+        track(
+            events.AI_GENERATION_FAILED,
+            user=request.user,
+            request=request,
+            properties={'lesson_id': lesson.id, 'endpoint': 'generate_flashcards', 'error': str(exc)[:200]},
+        )
         logger.exception("Flashcard generation failed for lesson %s", lesson_id)
         return Response({'error': 'AI generation failed'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    # 4. Parse and Validate AI output
+    meta = consume_last_completion_meta()
+
+    # 5. Parse and Validate AI output
     try:
         import re
         cleaned_reply = reply.strip()
@@ -667,28 +873,54 @@ def generate_flashcards(request, lesson_id):
             valid_flashcards.append({'front': front, 'back': back})
             
     except Exception:
+        finalize_ai_slot(
+            usage_log,
+            status_value=AiUsageLog.STATUS_ERROR,
+            meta=meta,
+            error_detail='Malformed AI response',
+        )
+        track(
+            events.AI_GENERATION_FAILED,
+            user=request.user,
+            request=request,
+            properties={'lesson_id': lesson.id, 'endpoint': 'generate_flashcards', 'error': 'Malformed AI response'},
+        )
         logger.exception(
             "Malformed AI response for flashcards on lesson %s. Raw reply: %r",
             lesson_id, reply,
         )
         return Response({'error': 'Malformed AI response'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # 5. Save and Return
-    created_flashcards = []
-    for idx, card in enumerate(valid_flashcards):
-        created_flashcards.append(Flashcard(
-            user=request.user,
-            lesson=lesson,
-            front=card['front'],
-            back=card['back'],
-            order=idx
-        ))
-        
-    Flashcard.objects.bulk_create(created_flashcards)
-    
-    saved_flashcards = Flashcard.objects.filter(lesson=lesson).order_by('order')
-    track(events.AI_FLASHCARDS_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_flashcards)})
-    return Response({'flashcards': FlashcardSerializer(saved_flashcards, many=True).data})
+    # 6. Save, Cache, Log & Return
+    saved_flashcards = _save_user_flashcards(
+        request.user, lesson, valid_flashcards, replace=(force or content_changed)
+    )
+    store_lesson_cache(
+        lesson=lesson,
+        feature=AiLessonCache.FEATURE_FLASHCARDS,
+        content_hash=content_hash,
+        prompt_version=_FLASHCARDS_PROMPT_VERSION,
+        payload={'flashcards': valid_flashcards},
+        provider=meta.provider if meta else '',
+        model=meta.model if meta else '',
+    )
+    finalize_ai_slot(usage_log, status_value=AiUsageLog.STATUS_SUCCESS, meta=meta)
+    track(
+        events.AI_FLASHCARDS_GENERATED,
+        user=request.user,
+        request=request,
+        properties=_ai_event_properties(
+            lesson,
+            len(valid_flashcards),
+            endpoint='generate_flashcards',
+            cache_hit=False,
+            meta=meta,
+        ),
+    )
+    return Response(
+        {'flashcards': FlashcardSerializer(saved_flashcards, many=True).data, 'cached': False},
+        headers={'X-AI-Cache': 'MISS'},
+    )
 
 
 # ==============================================================================
@@ -704,58 +936,79 @@ def generate_quiz(request, lesson_id):
     
     Flow:
     1. Deduplication Check: Checks if a quiz already exists for (user, lesson).
-       If found, returns the existing quiz questions without re-calling AI.
-    2. Context Gathering: Compiles lesson title, description, notes, and transcript.
-    3. AI Gateway Request: Prompt Nvidia NIM LLM to generate 10 quiz questions (MCQ + True/False).
-    4. Robust Parsing & Normalization: Sanitizes LLM output variations (string vs int indices, option text matching).
-    5. Persistence: Saves questions to database and returns serialized questions (with correct_answer hidden).
+       If found (and not forced and content unchanged), returns the existing quiz without re-calling AI.
+    2. Shared Cache Check: Serves cached lesson quiz by content hash if available.
+    3. Rate Limit & Cooldown: Enforces per-lesson cooldown, per-user daily quota, and cost caps.
+    4. AI Gateway Request: Prompt Groq -> NVIDIA NIM LLM to generate 10 quiz questions (MCQ + True/False).
+    5. Robust Parsing & Normalization: Sanitizes LLM output variations (string vs int indices, option text matching).
+    6. Persistence & Tracking: Saves questions + cache, logs usage/cost, and emits PostHog event.
     """
     try:
-        lesson = Lesson.objects.get(id=lesson_id)
+        lesson = Lesson.objects.get(id=lesson_id, is_published=True)
     except Lesson.DoesNotExist:
         return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
 
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Deduplication: Return existing generated quiz for this user and lesson if available
-    existing_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
-    if existing_questions.exists():
-        return Response({'questions': GeneratedQuizQuestionSerializer(existing_questions, many=True).data})
+    force = _is_force_request(request)
+    context_text, has_real_content = _build_lesson_ai_context(lesson)
+    content_hash = compute_content_hash(context_text, _QUIZ_PROMPT_VERSION)
+    existing_cache = AiLessonCache.objects.filter(
+        lesson=lesson, feature=AiLessonCache.FEATURE_QUIZ
+    ).first()
+    content_changed = existing_cache is not None and existing_cache.content_hash != content_hash
 
-    # 2. Gather context — everything available (notes, MCQs) is fed to the AI;
-    # for a video-only lesson with none of that, description + transcript carry it.
-    context_text = f"Lesson Title: {lesson.title}\n"
-    if lesson.description:
-        context_text += f"Description: {lesson.description}\n"
-    for note in lesson.notes.all():
-        context_text += f"Notes Title: {note.title}\n"
-    for mcq in lesson.mcqs.all():
-        context_text += f"MCQ Question: {mcq.question}\nAnswer Explanation: {mcq.explanation}\n"
+    # 1. Deduplication: Return existing generated quiz for this user if content hasn't changed
+    if not force and not content_changed:
+        existing_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
+        if existing_questions.exists():
+            return _serve_cached_ai_response(
+                request,
+                lesson,
+                feature=AiUsageLog.FEATURE_QUIZ,
+                endpoint='generate_quiz',
+                event_name=events.AI_QUIZ_GENERATED,
+                payload_key='questions',
+                serialized_items=GeneratedQuizQuestionSerializer(existing_questions, many=True).data,
+            )
 
-    video = getattr(lesson, 'video', None)
-    content_notes = (video.content_notes.strip() if video and video.content_notes else '')
-    if content_notes:
-        context_text += f"Video Content Notes:\n{content_notes}\n"
-
-    transcript = _get_lesson_transcript(lesson)
-    if transcript:
-        context_text += f"Video Transcript:\n{truncate_transcript(transcript)}\n"
-
-    has_real_content = bool(
-        (lesson.description and lesson.description.strip())
-        or lesson.notes.exists()
-        or lesson.mcqs.exists()
-        or content_notes
-        or transcript
-    )
+    # 2. Require real lesson content before calling AI
     if not has_real_content:
         return Response(
             {'error': "This lesson doesn't have enough content yet to generate a quiz."},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 
-    # 3. Call AI Gateway
+    # 3. Shared lesson cache check
+    if not force:
+        cache_entry = get_cached_lesson_payload(lesson, AiLessonCache.FEATURE_QUIZ, content_hash)
+        if cache_entry is not None:
+            cached_questions = cache_entry.payload.get('questions') or []
+            if cached_questions:
+                saved_questions = _save_user_quiz_questions(
+                    request.user, lesson, cached_questions, replace=True
+                )
+                return _serve_cached_ai_response(
+                    request,
+                    lesson,
+                    feature=AiUsageLog.FEATURE_QUIZ,
+                    endpoint='generate_quiz',
+                    event_name=events.AI_QUIZ_GENERATED,
+                    payload_key='questions',
+                    serialized_items=GeneratedQuizQuestionSerializer(saved_questions, many=True).data,
+                    cache_entry=cache_entry,
+                )
+
+    # 4. Enforce per-lesson cooldown, per-user daily quota, and cost caps
+    try:
+        usage_log = acquire_ai_slot(request.user, lesson, AiUsageLog.FEATURE_QUIZ)
+    except AiLimitExceeded as exc:
+        return _handle_rate_limit(
+            request, lesson, AiUsageLog.FEATURE_QUIZ, 'generate_quiz', exc
+        )
+
+    # 5. Call AI Gateway
     system_prompt = (
         "You are an expert AI teaching assistant. Your task is to generate exactly 10 quiz questions "
         "based on the provided lesson context. Prioritize the lecture transcript, notes, lesson content, and learning objectives.\n"
@@ -774,19 +1027,29 @@ def generate_quiz(request, lesson_id):
         "}"
     )
 
+    consume_last_completion_meta()
     try:
         reply = generate_completion([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Here is the lesson content:\n\n{context_text}"}
         ])
-    except AiGatewayError:
+    except AiGatewayError as exc:
+        finalize_ai_slot(usage_log, status_value=AiUsageLog.STATUS_ERROR, error_detail=str(exc))
+        track(
+            events.AI_GENERATION_FAILED,
+            user=request.user,
+            request=request,
+            properties={'lesson_id': lesson.id, 'endpoint': 'generate_quiz', 'error': str(exc)[:200]},
+        )
         logger.exception("Quiz generation failed for lesson %s", lesson_id)
         return Response(
             {'error': "Unable to generate quiz. Please try again."},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
-    # 4. Parse & Validate
+    meta = consume_last_completion_meta()
+
+    # 6. Parse & Validate
     cleaned_reply = reply.strip()
     if cleaned_reply.startswith("```json"):
         cleaned_reply = cleaned_reply[7:]
@@ -860,32 +1123,55 @@ def generate_quiz(request, lesson_id):
             raise ValueError("No valid questions could be extracted from AI response")
             
     except Exception:
+        finalize_ai_slot(
+            usage_log,
+            status_value=AiUsageLog.STATUS_ERROR,
+            meta=meta,
+            error_detail='Malformed AI response',
+        )
+        track(
+            events.AI_GENERATION_FAILED,
+            user=request.user,
+            request=request,
+            properties={'lesson_id': lesson.id, 'endpoint': 'generate_quiz', 'error': 'Malformed AI response'},
+        )
         logger.exception(
             "Malformed AI response for quiz on lesson %s. Raw reply: %r",
             lesson_id, reply,
         )
         return Response({'error': 'Unable to generate quiz. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # 5. Save and Return
-    created_questions = []
-    for idx, q_data in enumerate(valid_questions):
-        created_questions.append(GeneratedQuizQuestion(
-            user=request.user,
-            lesson=lesson,
-            question=q_data["question"],
-            question_type=q_data["question_type"],
-            options=q_data["options"],
-            correct_answer=q_data["correct_answer"],
-            explanation=q_data["explanation"],
-            order=idx
-        ))
-        
-    GeneratedQuizQuestion.objects.bulk_create(created_questions)
-    
-    saved_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
-    track(events.AI_QUIZ_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_questions)})
+    # 7. Save, Cache, Log & Return
+    saved_questions = _save_user_quiz_questions(
+        request.user, lesson, valid_questions, replace=(force or content_changed)
+    )
+    store_lesson_cache(
+        lesson=lesson,
+        feature=AiLessonCache.FEATURE_QUIZ,
+        content_hash=content_hash,
+        prompt_version=_QUIZ_PROMPT_VERSION,
+        payload={'questions': valid_questions},
+        provider=meta.provider if meta else '',
+        model=meta.model if meta else '',
+    )
+    finalize_ai_slot(usage_log, status_value=AiUsageLog.STATUS_SUCCESS, meta=meta)
+    track(
+        events.AI_QUIZ_GENERATED,
+        user=request.user,
+        request=request,
+        properties=_ai_event_properties(
+            lesson,
+            len(valid_questions),
+            endpoint='generate_quiz',
+            cache_hit=False,
+            meta=meta,
+        ),
+    )
     # The serializer automatically excludes correct_answer and explanation
-    return Response({'questions': GeneratedQuizQuestionSerializer(saved_questions, many=True).data})
+    return Response(
+        {'questions': GeneratedQuizQuestionSerializer(saved_questions, many=True).data, 'cached': False},
+        headers={'X-AI-Cache': 'MISS'},
+    )
 
 
 @api_view(['POST'])
@@ -900,7 +1186,7 @@ def evaluate_quiz(request, lesson_id):
     - Returns final score, percentage, correct answer index, and explanation per question.
     """
     try:
-        lesson = Lesson.objects.get(id=lesson_id)
+        lesson = Lesson.objects.get(id=lesson_id, is_published=True)
     except Lesson.DoesNotExist:
         return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
 
