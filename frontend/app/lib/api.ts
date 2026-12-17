@@ -1173,6 +1173,74 @@ export const api = {
       body: JSON.stringify({ duration_seconds: durationSeconds }),
     });
   },
+
+  async getNotifications(params?: {
+    limit?: number;
+    offset?: number;
+    unreadOnly?: boolean;
+  }): Promise<NotificationsResponse> {
+    const query = new URLSearchParams();
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    if (params?.unreadOnly) query.set("unread_only", "true");
+    const qs = query.toString();
+    return apiFetch<NotificationsResponse>(
+      `/api/notifications${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  async getUnreadNotificationCount(): Promise<{ unreadCount: number }> {
+    return apiFetch<{ unreadCount: number }>("/api/notifications/unread-count");
+  },
+
+  async markNotificationRead(
+    notificationId: number,
+  ): Promise<{ notification: NotificationItem; unreadCount: number }> {
+    return apiFetch<{ notification: NotificationItem; unreadCount: number }>(
+      `/api/notifications/${notificationId}/read`,
+      { method: "POST" },
+    );
+  },
+
+  async markAllNotificationsRead(): Promise<{
+    markedCount: number;
+    unreadCount: number;
+  }> {
+    return apiFetch<{ markedCount: number; unreadCount: number }>(
+      "/api/notifications/read-all",
+      { method: "POST" },
+    );
+  },
+
+  async getNotificationPreferences(): Promise<NotificationPreferencesResponse> {
+    return apiFetch<NotificationPreferencesResponse>(
+      "/api/notifications/preferences",
+    );
+  },
+
+  async updateNotificationPreferences(
+    preferences: NotificationPreferenceUpdate[],
+  ): Promise<NotificationPreferencesResponse> {
+    return apiFetch<NotificationPreferencesResponse>(
+      "/api/notifications/preferences",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ preferences }),
+      },
+    );
+  },
+
+  async unsubscribeNotification(
+    token: string,
+  ): Promise<NotificationUnsubscribeResponse> {
+    return apiFetch<NotificationUnsubscribeResponse>(
+      "/api/notifications/unsubscribe",
+      {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      },
+    );
+  },
 };
 
 
@@ -1693,4 +1761,55 @@ export interface CtfScoreboard {
 export interface CtfGlobalLeaderboard {
   rows: { rank: number; name: string; score: number; solved: number }[];
   me: { score: number; solved: number; by_category: Record<string, number> } | null;
+}
+
+export interface NotificationActor {
+  id: number;
+  name: string;
+  avatar: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  notificationType: string;
+  title: string;
+  body: string;
+  link: string;
+  metadata: Record<string, unknown>;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+  actor: NotificationActor | null;
+}
+
+export interface NotificationsResponse {
+  notifications: NotificationItem[];
+  unreadCount: number;
+  totalCount: number;
+  hasMore: boolean;
+}
+
+export interface NotificationPreference {
+  notificationType: string;
+  label: string;
+  description: string;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  whatsappEnabled: boolean;
+}
+
+export type NotificationPreferenceUpdate =
+  Pick<NotificationPreference, "notificationType"> &
+  Partial<Pick<NotificationPreference, "inAppEnabled" | "emailEnabled" | "pushEnabled" | "whatsappEnabled">>;
+
+export interface NotificationPreferencesResponse {
+  preferences: NotificationPreference[];
+}
+
+export interface NotificationUnsubscribeResponse {
+  success: boolean;
+  notificationType: string;
+  channel: string;
+  enabled: boolean;
 }

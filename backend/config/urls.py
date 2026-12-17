@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    path('api/notifications', include('notifications.urls')),
 ]
 
 if settings.DEBUG:

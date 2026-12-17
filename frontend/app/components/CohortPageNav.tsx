@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "~/lib/theme";
 import { UserMenu } from "~/components/auth";
+import { NotificationBell } from "~/components/notifications";
 import { GlobalSearch } from "./GlobalSearch";
 import { BrandLogo } from "~/components/ui/BrandLogo";
 
@@ -195,6 +196,8 @@ export function CohortPageNav({
           >
             {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+
+          <NotificationBell />
 
           <UserMenu />
         </div>
