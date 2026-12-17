@@ -215,6 +215,8 @@ class CurriculumModelsAndViewsTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
 
+        self.assertEqual(response.data["streakDay"], 1)
+
         review = FlashcardReview.objects.get(flashcard=card)
 
         self.assertEqual(review.repetitions, 1)

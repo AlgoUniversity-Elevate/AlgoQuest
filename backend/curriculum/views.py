@@ -3,12 +3,14 @@
 from django.db.models import Q
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from urllib3 import request
 from .models import FlashcardReview
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+from progress.streaks import record_streak_activity
 
 from analytics import events, track
 from cohorts.models import Cohort
@@ -1048,11 +1050,14 @@ def review_flashcard(request, flashcard_id):
 
     review.record_review(quality)
 
+    current_streak = record_streak_activity(request.user)
+
     return Response({
         'flashcard_id': flashcard.id,
         'repetitions': review.repetitions,
         'interval': review.interval,
         'ease': review.ease,
         'due': review.due,
-        'last_reviewed': review.last_reviewed
+        'last_reviewed': review.last_reviewed,
+        'streakDay': current_streak
     })
