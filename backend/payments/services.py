@@ -3,7 +3,7 @@
 """Business logic for Razorpay webhook verification, deduplication, and processing."""
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
 import logging
@@ -23,6 +23,10 @@ from .models import WebhookEvent
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
+
+
+class InvalidWebhookPayloadError(ValueError):
+    """Raised when a signed webhook payload contains invalid or missing required fields."""
 
 
 @dataclass(frozen=True)
@@ -66,13 +70,19 @@ def extract_event_id(headers, payload: dict, raw_body: bytes) -> str:
     return f"sha256:{hashlib.sha256(raw_body).hexdigest()}"
 
 
-def _paise_to_decimal(amount_paise) -> Decimal:
+def _parse_paise_amount(amount_paise, *, allow_zero: bool = False) -> Optional[Decimal]:
+    """Convert Razorpay paise integer/numeric value to rupees; raise on invalid values."""
     if amount_paise is None:
-        return Decimal('0.00')
+        return None
+    if isinstance(amount_paise, bool):
+        raise InvalidWebhookPayloadError('Payment amount cannot be a boolean')
     try:
-        return (Decimal(str(amount_paise)) / Decimal('100')).quantize(Decimal('0.01'))
-    except Exception:
-        return Decimal('0.00')
+        amount = (Decimal(str(amount_paise)) / Decimal('100')).quantize(Decimal('0.01'))
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise InvalidWebhookPayloadError(f'Invalid payment amount: {amount_paise!r}') from exc
+    if amount < 0 or (not allow_zero and amount == 0):
+        raise InvalidWebhookPayloadError(f'Payment amount must be positive: {amount_paise!r}')
+    return amount
 
 
 def _extract_notes(*entities) -> dict:
@@ -162,7 +172,8 @@ def _handle_payment_success(
             if order_entity.get('amount_paid') is not None
             else order_entity.get('amount')
         )
-    amount = _paise_to_decimal(amount_paise)
+    amount = _parse_paise_amount(amount_paise)
+
     notes = _extract_notes(order_entity, payment_entity)
     email = str(
         notes.get('email')
@@ -172,7 +183,17 @@ def _handle_payment_success(
     ).strip()
 
     enrollment, user, cohort = _find_enrollment_and_targets(order_id, payment_id, notes, email)
+
+    # Treat refunded as terminal so late or replayed capture events never reactivate it.
+    if enrollment is not None and enrollment.status == 'refunded':
+        return DispatchOutcome(
+            status=WebhookEvent.STATUS_IGNORED,
+            note='Enrollment already refunded; ignoring capture event',
+        )
+
     if enrollment is None and (user is None or cohort is None):
+        if amount is None:
+            raise InvalidWebhookPayloadError('Missing payment amount')
         logger.warning(
             'Razorpay %s webhook %s could not match enrollment, user, or cohort '
             '(order_id=%s, payment_id=%s)',
@@ -185,6 +206,9 @@ def _handle_payment_success(
             status=WebhookEvent.STATUS_IGNORED,
             note='No matching enrollment, user, or cohort found',
         )
+
+    if amount is None and (enrollment is None or enrollment.amount <= 0):
+        raise InvalidWebhookPayloadError('Missing or non-positive payment amount')
 
     if enrollment is None:
         enrollment = Enrollment.objects.create(
@@ -207,7 +231,7 @@ def _handle_payment_success(
             if enrollment.order_id != order_id:
                 enrollment.order_id = order_id
                 changed_fields.append('order_id')
-        if amount > 0 and (enrollment.amount == 0 or newly_activated):
+        if amount is not None and (enrollment.amount == 0 or newly_activated):
             if enrollment.amount != amount:
                 enrollment.amount = amount
                 changed_fields.append('amount')
@@ -284,12 +308,22 @@ def _handle_refund_processed(
     refund_entity: dict,
     payment_entity: dict,
 ) -> DispatchOutcome:
-    """Mark enrollment refunded and decrement enrolled_count at most once."""
+    """Track cumulative refunds and revoke enrollment only once fully refunded."""
     refund_id = str(refund_entity.get('id') or '').strip()
     payment_id = str(refund_entity.get('payment_id') or payment_entity.get('id') or '').strip()
     order_id = str(payment_entity.get('order_id') or refund_entity.get('order_id') or '').strip()
     notes = _extract_notes(payment_entity, refund_entity)
     email = str(notes.get('email') or payment_entity.get('email') or '').strip()
+
+    refund_amount = _parse_paise_amount(refund_entity.get('amount'))
+    payment_refunded_total = _parse_paise_amount(
+        payment_entity.get('amount_refunded'),
+        allow_zero=True,
+    )
+    payment_total = _parse_paise_amount(payment_entity.get('amount'))
+
+    if refund_amount is None and payment_refunded_total is None:
+        raise InvalidWebhookPayloadError('Missing refund amount')
 
     # Prefer matching by payment_id for refunds before falling back to order_id/notes.
     enrollment = None
@@ -312,25 +346,47 @@ def _handle_refund_processed(
             note='No matching enrollment found for refund',
         )
 
-    if enrollment.status != 'refunded':
-        was_enrolled = enrollment.status in ('active', 'completed')
-        enrollment.status = 'refunded'
-        enrollment.save(update_fields=['status'])
-        if was_enrolled:
-            Cohort.objects.filter(
-                pk=enrollment.cohort_id,
-                enrolled_count__gt=0,
-            ).update(enrolled_count=F('enrolled_count') - 1)
-        track(
-            events.PAYMENT_REFUNDED,
-            user=enrollment.user,
-            properties={
-                'cohort_id': enrollment.cohort_id,
-                'refund_id': refund_id,
-                'payment_id': payment_id or enrollment.payment_id,
-                'order_id': order_id or enrollment.order_id,
-            },
+    if enrollment.status == 'refunded':
+        return DispatchOutcome(status=WebhookEvent.STATUS_PROCESSED)
+
+    incremented = enrollment.refunded_amount + (refund_amount or Decimal('0.00'))
+    new_refunded = max(incremented, payment_refunded_total or Decimal('0.00'))
+    total_paid = enrollment.amount if enrollment.amount > 0 else (payment_total or Decimal('0.00'))
+    payment_marked_refunded = str(payment_entity.get('status') or '').strip() == 'refunded'
+
+    is_full_refund = (
+        (total_paid > 0 and new_refunded >= total_paid)
+        or (total_paid == 0 and payment_marked_refunded)
+    )
+
+    if not is_full_refund:
+        enrollment.refunded_amount = new_refunded
+        enrollment.save(update_fields=['refunded_amount'])
+        return DispatchOutcome(
+            status=WebhookEvent.STATUS_PROCESSED,
+            note='Partial refund recorded; enrollment remains active',
         )
+
+    was_enrolled = enrollment.status in ('active', 'completed')
+    enrollment.refunded_amount = new_refunded
+    enrollment.status = 'refunded'
+    enrollment.save(update_fields=['refunded_amount', 'status'])
+    if was_enrolled:
+        Cohort.objects.filter(
+            pk=enrollment.cohort_id,
+            enrolled_count__gt=0,
+        ).update(enrolled_count=F('enrolled_count') - 1)
+    track(
+        events.PAYMENT_REFUNDED,
+        user=enrollment.user,
+        properties={
+            'cohort_id': enrollment.cohort_id,
+            'refund_id': refund_id,
+            'payment_id': payment_id or enrollment.payment_id,
+            'order_id': order_id or enrollment.order_id,
+            'refunded_amount': float(new_refunded),
+        },
+    )
 
     return DispatchOutcome(status=WebhookEvent.STATUS_PROCESSED)
 
@@ -365,8 +421,8 @@ def dispatch_webhook_event(event: WebhookEvent) -> DispatchOutcome:
     )
 
 
-def _send_failure_alert(event: WebhookEvent, exc: Exception) -> None:
-    """Alert operators when a webhook event repeatedly fails processing."""
+def _send_failure_alert(event: WebhookEvent, exc: Exception) -> bool:
+    """Alert operators on repeated webhook failures; returns True if email delivered or unnecessary."""
     logger.error(
         'Razorpay webhook %s (%s) failed %s times; alerting admins. Last error: %s',
         event.event_id,
@@ -385,7 +441,7 @@ def _send_failure_alert(event: WebhookEvent, exc: Exception) -> None:
     )
     recipients = getattr(settings, 'PAYMENT_ADMIN_EMAILS', [])
     if not recipients:
-        return
+        return True
     try:
         send_mail(
             subject=f"[Payment Alert] Razorpay webhook {event.event_type} failed ({event.attempts}x)",
@@ -400,8 +456,10 @@ def _send_failure_alert(event: WebhookEvent, exc: Exception) -> None:
             recipient_list=recipients,
             fail_silently=False,
         )
+        return True
     except Exception:
         logger.exception('Failed to send payment webhook failure alert email for %s', event.event_id)
+        return False
 
 
 def _get_or_create_webhook_event(event_id: str, event_type: str, payload: dict) -> WebhookEvent:
@@ -442,8 +500,22 @@ def process_razorpay_webhook(event_id: str, event_type: str, payload: dict) -> W
         try:
             with transaction.atomic():
                 outcome = dispatch_webhook_event(locked_event)
+        except InvalidWebhookPayloadError as exc:
+            locked_event.status = WebhookEvent.STATUS_IGNORED
+            locked_event.processed_at = timezone.now()
+            locked_event.last_error = str(exc)
+            locked_event.save(
+                update_fields=['attempts', 'status', 'processed_at', 'last_error', 'updated_at']
+            )
+            return WebhookProcessResult(
+                http_status=400,
+                body={
+                    'error': str(exc),
+                    'eventId': locked_event.event_id,
+                },
+            )
         except Exception as exc:
-            # Savepoint rolled back all domain changes; persist retry/alert state in outer tx.
+            # Savepoint rolled back all domain changes; persist retry state in outer tx.
             logger.exception(
                 'Error processing Razorpay webhook %s (%s) on attempt %s',
                 locked_event.event_id,
@@ -454,10 +526,9 @@ def process_razorpay_webhook(event_id: str, event_type: str, payload: dict) -> W
             locked_event.last_error = f"{type(exc).__name__}: {exc}"
             threshold = getattr(settings, 'RAZORPAY_WEBHOOK_FAILURE_ALERT_THRESHOLD', 3)
             if locked_event.attempts >= threshold and not locked_event.alert_sent:
-                locked_event.alert_sent = True
                 alert_exc = exc
             locked_event.save(
-                update_fields=['attempts', 'status', 'last_error', 'alert_sent', 'updated_at']
+                update_fields=['attempts', 'status', 'last_error', 'updated_at']
             )
         else:
             locked_event.status = outcome.status
@@ -477,7 +548,10 @@ def process_razorpay_webhook(event_id: str, event_type: str, payload: dict) -> W
             )
 
     if alert_exc is not None and locked_event is not None:
-        _send_failure_alert(locked_event, alert_exc)
+        if _send_failure_alert(locked_event, alert_exc):
+            WebhookEvent.objects.filter(pk=locked_event.pk, alert_sent=False).update(
+                alert_sent=True
+            )
 
     return WebhookProcessResult(
         http_status=500,

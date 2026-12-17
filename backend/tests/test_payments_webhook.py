@@ -533,3 +533,209 @@ class RazorpayWebhookTests(APITestCase):
         stored = WebhookEvent.objects.get(event_id='evt_ignored_1')
         self.assertEqual(stored.status, WebhookEvent.STATUS_IGNORED)
         self.assertIsNotNone(stored.processed_at)
+
+    def test_rejects_payment_events_with_invalid_or_missing_amounts(self):
+        base_notes = {'email': self.user.email, 'cohortSlug': self.cohort.slug}
+
+        for idx, bad_amount in enumerate([None, 0, -500, 'not-a-number', True]):
+            entity = {
+                'id': f'pay_bad_amt_{idx}',
+                'order_id': f'order_bad_amt_{idx}',
+                'notes': base_notes,
+            }
+            if bad_amount is not None:
+                entity['amount'] = bad_amount
+
+            res = self._post_webhook(
+                {'event': 'payment.captured', 'payload': {'payment': {'entity': entity}}},
+                event_id=f'evt_bad_amt_{idx}',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertFalse(Enrollment.objects.filter(user=self.user, cohort=self.cohort).exists())
+            self.cohort.refresh_from_db()
+            self.assertEqual(self.cohort.enrolled_count, 0)
+
+        # Also reject missing amount when a pending enrollment has zero amount
+        pending = Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            order_id='order_zero_pending',
+            amount=Decimal('0.00'),
+            status='pending',
+        )
+        res_pending = self._post_webhook(
+            {
+                'event': 'payment.captured',
+                'payload': {
+                    'payment': {
+                        'entity': {
+                            'id': 'pay_zero_pending',
+                            'order_id': 'order_zero_pending',
+                        }
+                    }
+                },
+            },
+            event_id='evt_zero_pending',
+        )
+        self.assertEqual(res_pending.status_code, status.HTTP_400_BAD_REQUEST)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, 'pending')
+
+    def test_late_capture_does_not_reactivate_refunded_enrollment(self):
+        enrollment = Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            payment_id='pay_late_1',
+            order_id='order_late_1',
+            amount=Decimal('500.00'),
+            refunded_amount=Decimal('500.00'),
+            status='refunded',
+        )
+        res = self._post_webhook(
+            {
+                'event': 'payment.captured',
+                'payload': {
+                    'payment': {
+                        'entity': {
+                            'id': 'pay_late_1',
+                            'order_id': 'order_late_1',
+                            'amount': 50000,
+                        }
+                    }
+                },
+            },
+            event_id='evt_late_capture_1',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['status'], 'ignored')
+
+        enrollment.refresh_from_db()
+        self.cohort.refresh_from_db()
+        self.assertEqual(enrollment.status, 'refunded')
+        self.assertEqual(self.cohort.enrolled_count, 0)
+
+    def test_partial_refund_keeps_enrollment_active_until_fully_refunded(self):
+        enrollment = Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            payment_id='pay_part_1',
+            order_id='order_part_1',
+            amount=Decimal('500.00'),
+            status='active',
+        )
+        Cohort.objects.filter(pk=self.cohort.pk).update(enrolled_count=1)
+
+        # Partial refund #1 (200 of 500) -> stays active, count stays 1
+        res1 = self._post_webhook(
+            {
+                'event': 'refund.processed',
+                'payload': {
+                    'refund': {
+                        'entity': {
+                            'id': 'rfnd_part_1',
+                            'payment_id': 'pay_part_1',
+                            'amount': 20000,
+                            'status': 'processed',
+                        }
+                    },
+                    'payment': {
+                        'entity': {
+                            'id': 'pay_part_1',
+                            'order_id': 'order_part_1',
+                            'amount': 50000,
+                            'amount_refunded': 20000,
+                            'status': 'captured',
+                        }
+                    },
+                },
+            },
+            event_id='evt_part_ref_1',
+        )
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        enrollment.refresh_from_db()
+        self.cohort.refresh_from_db()
+        self.assertEqual(enrollment.status, 'active')
+        self.assertEqual(enrollment.refunded_amount, Decimal('200.00'))
+        self.assertEqual(self.cohort.enrolled_count, 1)
+
+        # Partial refund #2 (300 more -> cumulative 500) -> now fully refunded
+        res2 = self._post_webhook(
+            {
+                'event': 'refund.processed',
+                'payload': {
+                    'refund': {
+                        'entity': {
+                            'id': 'rfnd_part_2',
+                            'payment_id': 'pay_part_1',
+                            'amount': 30000,
+                            'status': 'processed',
+                        }
+                    },
+                    'payment': {
+                        'entity': {
+                            'id': 'pay_part_1',
+                            'order_id': 'order_part_1',
+                            'amount': 50000,
+                            'amount_refunded': 50000,
+                            'status': 'refunded',
+                        }
+                    },
+                },
+            },
+            event_id='evt_part_ref_2',
+        )
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        enrollment.refresh_from_db()
+        self.cohort.refresh_from_db()
+        self.assertEqual(enrollment.status, 'refunded')
+        self.assertEqual(enrollment.refunded_amount, Decimal('500.00'))
+        self.assertEqual(self.cohort.enrolled_count, 0)
+
+    def test_failure_alert_remains_retryable_when_email_delivery_fails(self):
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            order_id='order_smtp_1',
+            amount=Decimal('500.00'),
+            status='pending',
+        )
+        payload = {
+            'event': 'payment.captured',
+            'payload': {
+                'payment': {
+                    'entity': {
+                        'id': 'pay_smtp_1',
+                        'order_id': 'order_smtp_1',
+                        'amount': 50000,
+                    }
+                }
+            },
+        }
+        mail.outbox.clear()
+
+        with patch('payments.services.dispatch_webhook_event', side_effect=RuntimeError('DB timeout')):
+            # Attempts 1 & 2: below threshold
+            self._post_webhook(payload, event_id='evt_smtp_retry')
+            self._post_webhook(payload, event_id='evt_smtp_retry')
+
+            # Attempt 3: SMTP fails -> alert_sent must remain False
+            with patch('payments.services.send_mail', side_effect=RuntimeError('SMTP down')):
+                res3 = self._post_webhook(payload, event_id='evt_smtp_retry')
+                self.assertEqual(res3.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            stored = WebhookEvent.objects.get(event_id='evt_smtp_retry')
+            self.assertFalse(stored.alert_sent)
+            self.assertEqual(len(mail.outbox), 0)
+
+            # Attempt 4: SMTP recovers -> alert email succeeds and alert_sent becomes True
+            res4 = self._post_webhook(payload, event_id='evt_smtp_retry')
+            self.assertEqual(res4.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            stored.refresh_from_db()
+            self.assertTrue(stored.alert_sent)
+            self.assertEqual(len(mail.outbox), 1)
+
+            # Attempt 5: already sent -> no duplicate email
+            res5 = self._post_webhook(payload, event_id='evt_smtp_retry')
+            self.assertEqual(res5.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+            self.assertEqual(len(mail.outbox), 1)
