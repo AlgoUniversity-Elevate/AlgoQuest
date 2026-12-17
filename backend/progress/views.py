@@ -679,7 +679,7 @@ def _update_profile(request):
 # ---------------------------------------------------------------------------
 # COHORT LEADERBOARD
 # ---------------------------------------------------------------------------
-def _compute_leaderboard_for_cohort(cohort, current_user):
+def _compute_leaderboard_legacy(cohort, current_user):
     """
     Returns a sorted list of leaderboard entries for all ACTIVE enrollments
     in a given cohort.
@@ -725,6 +725,107 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         uid = row['user_id']
         mcq_map[uid] = mcq_map.get(uid, 0) + row['best_score']
         mcq_total_map[uid] = mcq_total_map.get(uid, 0) + row['best_total']
+    # 4. Streaks per user
+    streaks = (
+        UserStreak.objects
+        .filter(user_id__in=user_ids)
+        .values('user_id', 'current_streak', 'total_active_days', 'longest_streak')
+    )
+    streak_map = {
+        row['user_id']: {
+            'current': row['current_streak'],
+            'total': row['total_active_days'],
+            'longest': row['longest_streak'],
+        }
+        for row in streaks
+    }
+    # 5. (merged into step 3 — best_total per lesson is computed alongside best_score)
+    # 6. Compute scores and build entries
+    entries = []
+    for uid in user_ids:
+        user = users_by_id[uid]
+        lessons_done = lessons_map.get(uid, 0)
+        correct_mcq = mcq_map.get(uid, 0)
+        total_mcq_q = mcq_total_map.get(uid, 0)
+        streak_info = streak_map.get(uid, {'current': 0, 'total': 0, 'longest': 0})
+        current_streak = streak_info['current']
+        total_active_days = streak_info['total']
+        score = (
+            lessons_done * 10
+            + correct_mcq * 5
+            + current_streak * 3
+            + total_active_days * 1
+        )
+        mcq_accuracy = (
+            round(correct_mcq / total_mcq_q * 100, 1) if total_mcq_q > 0 else 0.0
+        )
+        entries.append({
+            'userId': uid,
+            'name': user.first_name or user.username,
+            'avatar': user.avatar or '',
+            'score': score,
+            'lessonsCompleted': lessons_done,
+            'currentStreak': current_streak,
+            'longestStreak': streak_info['longest'],
+            'totalActiveDays': total_active_days,
+            'mcqScore': correct_mcq,
+            'mcqAccuracy': mcq_accuracy,
+            'isCurrentUser': (current_user is not None and uid == current_user.id),
+        })
+    # Sort by score descending, then lessons desc as tiebreaker
+    entries.sort(key=lambda e: (-e['score'], -e['lessonsCompleted']))
+    # Assign ranks (handle ties: same score → same rank)
+    rank = 1
+    for i, entry in enumerate(entries):
+        if i > 0 and entry['score'] < entries[i - 1]['score']:
+            rank = i + 1
+        entry['rank'] = rank
+    total_members = len(entries)
+    # Compute current user's percentile
+    if current_user:
+        for entry in entries:
+            if entry['isCurrentUser']:
+                users_below = sum(
+                    1 for e in entries if e['score'] < entry['score']
+                )
+                entry['percentile'] = (
+                    round(users_below / total_members * 100, 1)
+                    if total_members > 1
+                    else 100.0
+                )
+            else:
+                entry['percentile'] = None
+    else:
+        for entry in entries:
+            entry['percentile'] = None
+    return entries, total_members
+def _compute_leaderboard_for_cohort(cohort, current_user):
+    """
+    Returns a sorted list of leaderboard entries for all ACTIVE enrollments
+    in a given cohort.
+    Score formula (intentionally simple, tunable):
+      - 10 pts  per completed lesson
+      - 5  pts  per correct MCQ answer (score field on MCQAttempt)
+      - 3  pts  per current streak day
+      - 1  pt   per total active day
+    """
+    # 1. Fetch all active-enrolled user IDs for this cohort
+    active_enrollments = (
+        Enrollment.objects
+        .filter(cohort=cohort, status='active')
+        .select_related('user')
+    )
+    user_ids = [e.user_id for e in active_enrollments]
+    users_by_id = {e.user_id: e.user for e in active_enrollments}
+    if not user_ids:
+        return [], 0
+    # 2-3. Precomputed lesson and MCQ totals
+    from .models import CohortUserStats
+    lessons_map, mcq_map, mcq_total_map = {}, {}, {}
+    for row in CohortUserStats.objects.filter(cohort=cohort, user_id__in=user_ids):
+        lessons_map[row.user_id] = row.lessons_done
+        mcq_map[row.user_id] = row.mcq_correct
+        mcq_total_map[row.user_id] = row.mcq_total
     # 4. Streaks per user
     streaks = (
         UserStreak.objects
