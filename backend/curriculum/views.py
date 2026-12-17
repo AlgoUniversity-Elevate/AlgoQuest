@@ -15,6 +15,7 @@ from progress.models import DailyActivity
 from ai_gateway.services import generate_completion
 from ai_gateway.exceptions import AiGatewayError
 from config.throttling import AiRateThrottle
+import hashlib
 import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
@@ -22,6 +23,16 @@ from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializ
 from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
 
 logger = logging.getLogger(__name__)
+def _generate_content_hash(content: dict) -> str:
+    """
+    Generate a SHA-256 hash for AI-generated content inputs.
+    """
+    serialized_content = json.dumps(
+        content,
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(serialized_content.encode('utf-8')).hexdigest()
 
 
 def _get_lesson_transcript(lesson) -> str:
@@ -548,11 +559,6 @@ def generate_flashcards(request, lesson_id):
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Check if flashcards already exist for this user
-    existing_flashcards = Flashcard.objects.filter(lesson=lesson, user=request.user).order_by('order')
-    if existing_flashcards.exists():
-        return Response({'flashcards': FlashcardSerializer(existing_flashcards, many=True).data})
-
     context_parts = [f"Title: {lesson.title}"]
     if lesson.description:
         context_parts.append(f"Description: {lesson.description}")
@@ -599,6 +605,23 @@ def generate_flashcards(request, lesson_id):
         "CRITICAL INSTRUCTION: You MUST use at least 3 to 4 bullet points (`-`) on the back of EVERY card. Do not return a single bullet point.\n"
         "Return strictly a JSON object with a single 'flashcards' array, where each item has a 'front' and a 'back' property."
     )
+        # 2. Generate a fingerprint for the lesson content and AI prompt
+    content_hash = _generate_content_hash({
+        'lesson_content': context_text,
+        'system_prompt': system_prompt,
+    })
+
+    # 3. Check whether matching flashcards are already cached
+    existing_flashcards = Flashcard.objects.filter(
+        lesson=lesson,
+        user=request.user,
+        content_hash=content_hash,
+    ).order_by('order')
+
+    if existing_flashcards.exists():
+        return Response({
+            'flashcards': FlashcardSerializer(existing_flashcards, many=True).data
+        })
 
     # 3. Call AI Gateway
     try:
@@ -673,7 +696,7 @@ def generate_flashcards(request, lesson_id):
         )
         return Response({'error': 'Malformed AI response'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # 5. Save and Return
+            # 5. Save and Return
     created_flashcards = []
     for idx, card in enumerate(valid_flashcards):
         created_flashcards.append(Flashcard(
@@ -681,12 +704,18 @@ def generate_flashcards(request, lesson_id):
             lesson=lesson,
             front=card['front'],
             back=card['back'],
-            order=idx
+            order=idx,
+            content_hash=content_hash,
         ))
-        
+
     Flashcard.objects.bulk_create(created_flashcards)
-    
-    saved_flashcards = Flashcard.objects.filter(lesson=lesson).order_by('order')
+
+    saved_flashcards = Flashcard.objects.filter(
+        lesson=lesson,
+        user=request.user,
+        content_hash=content_hash,
+    ).order_by('order')
+
     track(events.AI_FLASHCARDS_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_flashcards)})
     return Response({'flashcards': FlashcardSerializer(saved_flashcards, many=True).data})
 
@@ -718,10 +747,7 @@ def generate_quiz(request, lesson_id):
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Deduplication: Return existing generated quiz for this user and lesson if available
-    existing_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
-    if existing_questions.exists():
-        return Response({'questions': GeneratedQuizQuestionSerializer(existing_questions, many=True).data})
+    
 
     # 2. Gather context — everything available (notes, MCQs) is fed to the AI;
     # for a video-only lesson with none of that, description + transcript carry it.
@@ -773,6 +799,25 @@ def generate_quiz(request, lesson_id):
         "  ]\n"
         "}"
     )
+        # 4. Generate a fingerprint for lesson content and AI prompt
+    content_hash = _generate_content_hash({
+        'lesson_content': context_text,
+        'system_prompt': system_prompt,
+    })
+
+    # 5. Return cached quiz if the content hash matches
+    existing_questions = GeneratedQuizQuestion.objects.filter(
+        user=request.user,
+        lesson=lesson,
+        content_hash=content_hash,
+    ).order_by('order')
+
+    if existing_questions.exists():
+        return Response({
+            'questions': GeneratedQuizQuestionSerializer(
+                existing_questions, many=True
+            ).data
+        })
 
     try:
         reply = generate_completion([
@@ -866,8 +911,9 @@ def generate_quiz(request, lesson_id):
         )
         return Response({'error': 'Unable to generate quiz. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # 5. Save and Return
+        # 5. Save and Return
     created_questions = []
+
     for idx, q_data in enumerate(valid_questions):
         created_questions.append(GeneratedQuizQuestion(
             user=request.user,
@@ -877,15 +923,37 @@ def generate_quiz(request, lesson_id):
             options=q_data["options"],
             correct_answer=q_data["correct_answer"],
             explanation=q_data["explanation"],
-            order=idx
+            order=idx,
+            content_hash=content_hash,
         ))
-        
+
+    # Remove outdated quiz questions for this user and lesson
+    GeneratedQuizQuestion.objects.filter(
+        user=request.user,
+        lesson=lesson,
+    ).exclude(content_hash=content_hash).delete()
+
     GeneratedQuizQuestion.objects.bulk_create(created_questions)
-    
-    saved_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
-    track(events.AI_QUIZ_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_questions)})
+
+    saved_questions = GeneratedQuizQuestion.objects.filter(
+        user=request.user,
+        lesson=lesson,
+        content_hash=content_hash,
+    ).order_by('order')
+
+    track(
+        events.AI_QUIZ_GENERATED,
+        user=request.user,
+        request=request,
+        properties={'lesson_id': lesson.id, 'count': len(created_questions)}
+    )
+
     # The serializer automatically excludes correct_answer and explanation
-    return Response({'questions': GeneratedQuizQuestionSerializer(saved_questions, many=True).data})
+    return Response({
+        'questions': GeneratedQuizQuestionSerializer(
+            saved_questions, many=True
+        ).data
+    })
 
 
 @api_view(['POST'])
