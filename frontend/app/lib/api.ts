@@ -330,6 +330,18 @@ async function refreshAccessToken(): Promise<string> {
   return refreshPromise;
 }
 
+/** Pick a readable message from either {error: "..."} or DRF field errors like {password: ["..."]}. */
+function extractErrorMessage(data: unknown): string | undefined {
+  if (!data || typeof data !== "object") return undefined;
+  const body = data as Record<string, unknown>;
+  if (typeof body.error === "string") return body.error;
+  for (const value of Object.values(body)) {
+    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+    if (typeof value === "string") return value;
+  }
+  return undefined;
+}
+
 /**
  * Fetch wrapper with error handling, credentialed cookies (needed for the
  * device-bound refresh-token cookie), and a one-shot silent-refresh retry on 401.
@@ -378,8 +390,8 @@ async function apiFetch<T>(endpoint: string, options?: RequestInit, _retried = f
     if (response.status >= 500 || response.status === 429) {
       track(AnalyticsEvent.API_ERROR, { endpoint: endpoint.split("?")[0], status: response.status, method: options?.method ?? "GET" });
     }
-    const data = await response.json().catch(() => ({ error: "Request failed" }));
-    throw new ApiError(data.error || `HTTP ${response.status}`, response.status, data);
+       const data = await response.json().catch(() => ({ error: "Request failed" }));
+    throw new ApiError(extractErrorMessage(data) || `HTTP ${response.status}`, response.status, data);
   }
 
   if (response.status === 204 || response.headers.get("content-length") === "0") {
