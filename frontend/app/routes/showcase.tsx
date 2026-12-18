@@ -426,6 +426,7 @@ export default function ShowcasePage() {
           <div className="relative flex-1 min-w-48">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             <input
+              aria-label="Search projects"
               className="w-full bg-surface-2 border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-emerald-500 transition-colors"
               placeholder="Search projects, names, technologies..."
               value={search} onChange={(e) => setSearch(e.target.value)}
@@ -435,6 +436,7 @@ export default function ShowcasePage() {
             <div className="relative">
               <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
               <select
+                aria-label="Filter by cohort"
                 className="bg-surface-2 border border-border rounded-xl pl-10 pr-8 py-2.5 text-sm text-foreground focus:outline-none focus:border-emerald-500 appearance-none cursor-pointer"
                 value={filterCohort} onChange={(e) => setFilterCohort(e.target.value)}
               >
