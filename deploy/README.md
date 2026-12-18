@@ -301,6 +301,15 @@ npm run build
 pm2 restart algoquest-frontend
 ```
 
+### Gamification configuration
+
+Database migrations create the gamification schema but do not seed quest definitions or leaderboard seasons. Configure these records through Django admin after deploying migrations:
+
+- Under **Gamification → Quest definitions**, create the daily and/or weekly quests to offer. Choose a supported metric, target, XP reward, optional freeze-token reward, and activate each definition. Only active definitions are materialized for learners.
+- Under **Gamification → Leaderboard seasons**, create seasons with the intended start and end timestamps, then activate them. Seasonal XP is recorded only while a season is active and its time window is in effect.
+
+Without active quest definitions, quest lists and quest counts are empty. Without a configured season, seasonal leaderboards return empty results. No default content or season schedule is supplied; determine these values operationally rather than relying on deployment-time defaults.
+
 ---
 
 ## Troubleshooting

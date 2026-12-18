@@ -26,11 +26,24 @@ def build_scoreboard(event, until=None, timeline_top=10):
     timeline: {team_id: [{t, score}]} cumulative score points for top teams.
     """
     stats = challenge_stats(event, until=until)
-    solves = Solve.objects.filter(challenge__event=event).select_related('team').order_by('solved_at')
+    opted_out_team_ids = set(
+        event.participants.filter(user__leaderboard_opt_out=True).values_list('team_id', flat=True)
+    )
+    solves = (
+        Solve.objects.filter(
+            challenge__event=event,
+            user__leaderboard_opt_out=False,
+        )
+        .select_related('team')
+        .order_by('solved_at')
+    )
     if until is not None:
         solves = solves.filter(solved_at__lte=until)
 
-    hint_qs = HintUnlock.objects.filter(hint__challenge__event=event)
+    hint_qs = HintUnlock.objects.filter(
+        hint__challenge__event=event,
+        user__leaderboard_opt_out=False,
+    )
     if until is not None:
         hint_qs = hint_qs.filter(unlocked_at__lte=until)
     hint_costs = {r['team_id']: r['total'] for r in hint_qs.values('team_id').annotate(total=Sum('cost'))}
@@ -39,7 +52,15 @@ def build_scoreboard(event, until=None, timeline_top=10):
     events = defaultdict(list)
     for s in solves:
         row = teams.setdefault(s.team_id, {
-            'team_id': s.team_id, 'team': s.team.name, 'score': 0, 'solves': 0, 'last_solve_at': None,
+            'team_id': s.team_id,
+            'team': (
+                f'Team {s.team_id}'
+                if s.team_id in opted_out_team_ids
+                else s.team.name
+            ),
+            'score': 0,
+            'solves': 0,
+            'last_solve_at': None,
         })
         pts = stats.get(s.challenge_id, (0, 0))[0]
         row['score'] += pts

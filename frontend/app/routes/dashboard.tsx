@@ -23,8 +23,10 @@ import {
   type Enrollment,
   type Cohort,
   type BatchEnrollment,
+  type GamificationSummary,
   type ProfileData,
 } from "~/lib/api";
+import { LevelProgressCard, QuestsPanel } from "~/components/gamification";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { formatRelativeTime } from "~/lib/utils";
 import { Play, FileText, HelpCircle, Layers } from "lucide-react";
@@ -93,6 +95,8 @@ export default function Dashboard() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [batches, setBatches] = useState<BatchEnrollment[]>([]);
+  const [gamificationSummary, setGamificationSummary] =
+    useState<GamificationSummary | null>(null);
   const [progressMap, setProgressMap] = useState<Record<string, ProgressInfo>>(
     {},
   );
@@ -117,15 +121,18 @@ export default function Dashboard() {
           cohortsResponse,
           batchesResponse,
           profileData,
+          summaryData,
         ] = await Promise.all([
           api.getEnrollments(),
           api.getCohorts(),
           api.getMyBatches(),
           api.fetchProfile().catch(() => null),
+          api.getGamificationSummary().catch(() => null),
         ]);
         setEnrollments(enrollmentsResponse.enrollments);
         setCohorts(cohortsResponse.cohorts);
         setBatches(batchesResponse);
+        setGamificationSummary(summaryData);
         if (profileData) {
           // Index by BOTH cohortSlug and cohortId, since the two endpoints
           // (getEnrollments vs fetchProfile) may not key on the same field.
@@ -254,6 +261,25 @@ export default function Dashboard() {
                 </div>
               </CardContent>
             </Card>
+          </div>
+
+          {/* Gamification Progress & Quests */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+            <div className="lg:col-span-1">
+              {gamificationSummary && (
+                <LevelProgressCard
+                  gamification={gamificationSummary.gamification}
+                  currentStreak={gamificationSummary.streak.currentStreak}
+                />
+              )}
+            </div>
+            <div className="lg:col-span-2">
+              <QuestsPanel
+                onRewardClaimed={() => {
+                  api.getGamificationSummary().then(setGamificationSummary).catch(() => {});
+                }}
+              />
+            </div>
           </div>
 
           {/* Enrolled Courses */}

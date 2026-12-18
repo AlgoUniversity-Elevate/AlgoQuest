@@ -49,3 +49,10 @@ CTF_TEAM_JOINED = 'ctf_team_joined'
 CTF_FLAG_SUBMITTED = 'ctf_flag_submitted'
 CTF_CHALLENGE_SOLVED = 'ctf_challenge_solved'
 CTF_HINT_UNLOCKED = 'ctf_hint_unlocked'
+
+# Gamification
+XP_AWARDED = 'xp_awarded'
+LEVEL_UP = 'level_up'
+STREAK_FREEZE_USED = 'streak_freeze_used'
+QUEST_CLAIMED = 'quest_claimed'
+LEADERBOARD_OPT_OUT_TOGGLED = 'leaderboard_opt_out_toggled'

@@ -15,6 +15,13 @@ from progress.models import DailyActivity
 from ai_gateway.services import generate_completion
 from ai_gateway.exceptions import AiGatewayError
 from config.throttling import AiRateThrottle
+from gamification.constants import AI_QUIZ_PASS_THRESHOLD_PERCENT
+from gamification.models import QuestDefinition
+from gamification.services import (
+    award_ai_quiz_pass_xp,
+    award_video_note_xp,
+    record_quest_progress,
+)
 import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
@@ -231,15 +238,32 @@ def lesson_notes(request, cohort_slug, lesson_id):
         timestamp=timestamp,
     )
 
-    today = timezone.now().date()
+    today = timezone.localdate()
     daily, _ = DailyActivity.objects.get_or_create(
         user=request.user, date=today, defaults={'lessons_completed': 0}
     )
     daily.lessons_completed += 1
     daily.save()
 
+    xp_res = award_video_note_xp(request.user, note=note, cohort=cohort, activity_date=today)
+    record_quest_progress(
+        request.user,
+        QuestDefinition.METRIC_NOTES_CREATED,
+        f"note:{note.id}",
+        target_date=today,
+    )
+
     track(events.LESSON_NOTE_CREATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'cohort_slug': cohort.slug, 'video_timestamp': timestamp})
-    return Response({'note': VideoNoteSerializer(note).data}, status=status.HTTP_201_CREATED)
+    if xp_res['leveled_up']:
+        track(events.LEVEL_UP, user=request.user, request=request, properties={'level': xp_res['level'], 'total_xp': xp_res['total_xp']})
+    return Response({
+        'note': VideoNoteSerializer(note).data,
+        'xpAwarded': xp_res['xp_awarded'],
+        'totalXp': xp_res['total_xp'],
+        'level': xp_res['level'],
+        'leveledUp': xp_res['leveled_up'],
+        'dailyRewardsUsed': xp_res['daily_rewards_used'],
+    }, status=status.HTTP_201_CREATED)
 
 
 @api_view(['DELETE'])
@@ -921,17 +945,21 @@ def evaluate_quiz(request, lesson_id):
     
     score = 0
     results = []
-    
+    seen_q_ids = set()
+
     for ans in answers:
+        if not isinstance(ans, dict):
+            continue
         q_id = ans.get('question_id')
         selected = ans.get('selected_index')
-        
+
         q_obj = q_map.get(q_id)
-        if q_obj:
+        if q_obj and q_id not in seen_q_ids:
+            seen_q_ids.add(q_id)
             is_correct = (q_obj.correct_answer == selected)
             if is_correct:
                 score += 1
-                
+
             results.append({
                 "question_id": q_id,
                 "selected_index": selected,
@@ -941,7 +969,7 @@ def evaluate_quiz(request, lesson_id):
             })
 
     total_questions = len(questions)
-    
+
     # Save attempt
     attempt = GeneratedQuizAttempt.objects.create(
         user=request.user,
@@ -949,13 +977,50 @@ def evaluate_quiz(request, lesson_id):
         score=score,
         total_questions=total_questions
     )
-    
-    percentage = round((score / total_questions) * 100) if total_questions > 0 else 0
+
+    percentage = (score * 100) // total_questions if total_questions > 0 else 0
+    passed = (
+        total_questions > 0
+        and score * 100 >= total_questions * AI_QUIZ_PASS_THRESHOLD_PERCENT
+    )
+    xp_res = award_ai_quiz_pass_xp(
+        request.user,
+        lesson,
+        score=score,
+        total_questions=total_questions,
+        cohort=lesson.module.cohort,
+    )
+    if passed:
+        record_quest_progress(
+            request.user,
+            QuestDefinition.METRIC_AI_QUIZZES_PASSED,
+            f"ai_quiz:{lesson.id}",
+        )
+
     track(events.AI_QUIZ_EVALUATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'score': score, 'total': total_questions, 'percentage': percentage})
+    if xp_res['leveled_up']:
+        track(events.LEVEL_UP, user=request.user, request=request, properties={'level': xp_res['level'], 'total_xp': xp_res['total_xp']})
+
+    level_info = xp_res['level_info']
     return Response({
         "score": score,
         "total_questions": total_questions,
         "percentage": percentage,
+        "passed": passed,
+        "xpAwarded": xp_res['xp_awarded'],
+        "totalXp": xp_res['total_xp'],
+        "level": xp_res['level'],
+        "leveledUp": xp_res['leveled_up'],
+        "levelInfo": {
+            "level": level_info['level'],
+            "title": level_info['title'],
+            "totalXp": level_info['total_xp'],
+            "currentLevelXp": level_info['current_level_xp'],
+            "nextLevelXp": level_info['next_level_xp'],
+            "xpIntoLevel": level_info['xp_into_level'],
+            "xpToNextLevel": level_info['xp_to_next_level'],
+            "progressPercent": level_info['progress_percent'],
+        },
         "results": results
     })
 

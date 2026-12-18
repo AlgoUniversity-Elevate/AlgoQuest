@@ -45,6 +45,7 @@ import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
 import { StickyHeader } from "~/components/vsl";
 import { AnalyticsEvent, track } from "~/lib/analytics";
+import { LevelProgressCard, QuestsPanel } from "~/components/gamification";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
 // Convert badge name to the slug used in /badges/*.svg filenames.
@@ -721,12 +722,14 @@ function CourseProgressCard({ enrollment }: { enrollment: ProfileEnrollment }) {
 function Overview({
   profile,
   onEditProfile,
+  onRefreshProfile,
 }: {
   profile: ProfileData;
   onEditProfile: () => void;
+  onRefreshProfile: () => void;
 }) {
   const [range, setRange] = useState<"3m" | "6m" | "1y">("1y");
-  const { user, stats, enrollments, activityHeatmap, badges } = profile;
+  const { user, stats, gamification, recentXpEvents, enrollments, activityHeatmap, badges } = profile;
   const [showSubmitModal, setShowSubmitModal] = useState(false);
 
   const joinDate = new Date(user.dateJoined).toLocaleDateString("en-US", {
@@ -866,6 +869,37 @@ function Overview({
           />
         </div>
 
+        {/* XP, Level & Streak Freezes */}
+        {gamification && (
+          <LevelProgressCard
+            gamification={gamification}
+            currentStreak={stats.currentStreak}
+          />
+        )}
+
+        {/* Recent XP Activity */}
+        {recentXpEvents && recentXpEvents.length > 0 && (
+          <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+            <h3 className="text-sm font-semibold text-foreground">Recent XP</h3>
+            <div className="space-y-2">
+              {recentXpEvents.slice(0, 5).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-border/40 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate">{ev.sourceLabel}</p>
+                    <p className="text-[11px] text-muted">{relativeTime(ev.createdAt)}</p>
+                  </div>
+                  <span className="font-bold text-primary shrink-0 tabular-nums">
+                    +{ev.amount} XP
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Project Showcase widget */}
         <div className="rounded-2xl border border-border bg-surface-1 p-5">
           <div className="flex items-center justify-between mb-4">
@@ -952,6 +986,9 @@ function Overview({
           <ActivityHeatmap data={activityHeatmap} range={range} />
         </div>
 
+        {/* Daily & Weekly Quests */}
+        <QuestsPanel onRewardClaimed={onRefreshProfile} />
+
         {/* Badges & Achievements */}
         <div>
           <div className="flex items-center justify-between mb-4">
@@ -1003,6 +1040,7 @@ function Settings({
     linkedinUrl: profile.user.linkedinUrl,
     githubUrl: profile.user.githubUrl,
     websiteUrl: profile.user.websiteUrl,
+    leaderboardOptOut: !!profile.user.leaderboardOptOut,
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -1220,6 +1258,30 @@ function Settings({
             </div>
           </div>
 
+          {/* Leaderboard Privacy */}
+          <div className="rounded-xl border border-border bg-surface-2/50 p-4 flex items-start justify-between gap-4">
+            <div>
+              <label
+                htmlFor="leaderboard-opt-out-toggle"
+                className="block text-sm font-semibold text-foreground"
+              >
+                Hide me from public leaderboards
+              </label>
+              <p className="text-xs text-muted mt-0.5">
+                When enabled, your name, rank, and XP are excluded from cohort and global leaderboards.
+              </p>
+            </div>
+            <input
+              id="leaderboard-opt-out-toggle"
+              type="checkbox"
+              checked={form.leaderboardOptOut}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, leaderboardOptOut: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+            />
+          </div>
+
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
             <button
@@ -1284,8 +1346,7 @@ export default function Profile() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
+  const refreshProfile = useCallback(() => {
     api
       .fetchProfile()
       .then((data) => {
@@ -1296,7 +1357,12 @@ export default function Profile() {
         setError(err instanceof Error ? err.message : "Failed to load profile"),
       )
       .finally(() => setIsLoading(false));
-  }, [isAuthenticated, checkAndFireConfetti]);
+  }, [checkAndFireConfetti]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    refreshProfile();
+  }, [isAuthenticated, refreshProfile]);
 
   if (authLoading) {
     return (
@@ -1380,6 +1446,7 @@ export default function Profile() {
                 <Overview
                   profile={profile}
                   onEditProfile={() => setActiveTab("settings")}
+                  onRefreshProfile={refreshProfile}
                 />
               </motion.div>
             ) : (

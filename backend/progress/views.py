@@ -1,6 +1,6 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.db.models import (
     Count, Q, Sum, Max, FloatField, IntegerField, Value, Case, When
@@ -17,6 +17,20 @@ from batches.models import BatchEnrollment
 from cohorts.models import Cohort
 from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
+from gamification.constants import MAX_FREEZE_TOKENS
+from gamification.models import LeaderboardSeason, QuestDefinition, StreakFreezeLog, UserGamification, XPEvent
+from gamification.serializers import LeaderboardSeasonSerializer, XPEventSerializer
+from gamification.services import (
+    award_lesson_completion_xp,
+    build_relative_context,
+    compute_level,
+    compute_seasonal_cohort_leaderboard,
+    get_or_create_user_gamification,
+    public_display_name,
+    record_quest_progress,
+    record_streak_activity,
+    resolve_season,
+)
 
 from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
 
@@ -124,48 +138,90 @@ def mark_lesson_complete(request, lesson_id):
         defaults={'completed': False}
     )
 
-    today = timezone.now().date()
+    today = timezone.localdate()
     was_completed = progress.completed
 
     # 5. Update completion state
     progress.completed = completed
     if completed:
         progress.completed_at = timezone.now()
-        
+
         # Track daily activity only when marking as complete (not uncomplete)
         daily, _ = DailyActivity.objects.get_or_create(
             user=request.user, date=today, defaults={'lessons_completed': 0})
         daily.lessons_completed += 1
         daily.save()
-    
+
     else:
         progress.completed_at = None
 
     progress.save()
-    # 6. Update streak (only when marking as complete)
+    # 6. Update streak, XP, and quests (only when marking as complete)
     current_streak = 0
+    xp_awarded = 0
+    total_xp = None
+    level = None
+    leveled_up = False
+    level_info = None
+    freeze_used = False
+    milestone_xp_awarded = 0
+    freeze_tokens_granted = 0
+
     if completed:
-        streak, _ = UserStreak.objects.get_or_create(user=request.user)
-        if streak.last_active_date != today:
-            if streak.last_active_date == today - timedelta(days=1):
-                streak.current_streak += 1
-            else:
-                streak.current_streak = 1
-            streak.longest_streak = max(streak.longest_streak, streak.current_streak)
-            streak.last_active_date = today
-            streak.total_active_days += 1
-            streak.save()
-            current_streak = streak.current_streak
+        streak_res = record_streak_activity(request.user, activity_date=today)
+        current_streak = streak_res['current_streak']
+        freeze_used = streak_res['freeze_used']
+        milestone_xp_awarded = streak_res['milestone_xp_awarded']
+        freeze_tokens_granted = streak_res['freeze_tokens_granted']
+
+        xp_res = award_lesson_completion_xp(request.user, lesson, cohort=cohort)
+        xp_awarded = xp_res['xp_awarded']
+        total_xp = xp_res['total_xp']
+        level = xp_res['level']
+        leveled_up = xp_res['leveled_up']
+        level_info = xp_res['level_info']
+
+        record_quest_progress(
+            request.user,
+            QuestDefinition.METRIC_LESSONS_COMPLETED,
+            f"lesson:{lesson.id}",
+            target_date=today,
+        )
+
     track(
         events.LESSON_COMPLETED if completed else events.LESSON_UNCOMPLETED,
         user=request.user,
         request=request,
         properties={'lesson_id': lesson.id, 'cohort_slug': cohort.slug, 'module_id': lesson.module_id, 'was_completed': was_completed, 'streak_day': current_streak},
     )
-    return Response({
+    if freeze_used:
+        track(events.STREAK_FREEZE_USED, user=request.user, request=request, properties={'streak_day': current_streak})
+    if leveled_up:
+        track(events.LEVEL_UP, user=request.user, request=request, properties={'level': level, 'total_xp': total_xp})
+
+    payload = {
         'completed': progress.completed,
         'streakDay': current_streak,
-    })
+        'xpAwarded': xp_awarded,
+        'freezeUsed': freeze_used,
+        'milestoneXpAwarded': milestone_xp_awarded,
+        'freezeTokensGranted': freeze_tokens_granted,
+        'leveledUp': leveled_up,
+    }
+    if total_xp is not None and level_info is not None:
+        payload['totalXp'] = total_xp
+        payload['level'] = level
+        payload['levelInfo'] = {
+            'level': level_info['level'],
+            'title': level_info['title'],
+            'totalXp': level_info['total_xp'],
+            'currentLevelXp': level_info['current_level_xp'],
+            'nextLevelXp': level_info['next_level_xp'],
+            'xpIntoLevel': level_info['xp_into_level'],
+            'xpToNextLevel': level_info['xp_to_next_level'],
+            'progressPercent': level_info['progress_percent'],
+        }
+    return Response(payload)
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -455,25 +511,27 @@ def _get_profile(request):
             'modules': modules_data,
         })
 
-    # Activity heatmap — last 180 days
-    today = date.today()
+    # Activity heatmap — last 180 days (local date)
+    today = timezone.localdate()
     start_date = today - timedelta(days=179)
     daily_activities = DailyActivity.objects.filter(
         user=user, date__gte=start_date
     ).order_by('date')
     activity_map = {da.date: da.lessons_completed for da in daily_activities}
 
-    # Get MCQ attempts by date
+    # Get MCQ attempts by local date
     mcq_attempts_by_date = {}
-    for attempt in MCQAttempt.objects.filter(user=user, attempted_at__date__gte=start_date):
-        attempt_date = attempt.attempted_at.date()
-        mcq_attempts_by_date[attempt_date] = mcq_attempts_by_date.get(attempt_date, 0) + 1
+    for attempt in MCQAttempt.objects.filter(user=user, attempted_at__date__gte=start_date - timedelta(days=1)):
+        attempt_date = timezone.localtime(attempt.attempted_at).date()
+        if attempt_date >= start_date:
+            mcq_attempts_by_date[attempt_date] = mcq_attempts_by_date.get(attempt_date, 0) + 1
 
-    # Get video notes by date
+    # Get video notes by local date
     notes_by_date = {}
-    for note in VideoNote.objects.filter(user=user, created_at__date__gte=start_date):
-        note_date = note.created_at.date()
-        notes_by_date[note_date] = notes_by_date.get(note_date, 0) + 1
+    for note in VideoNote.objects.filter(user=user, created_at__date__gte=start_date - timedelta(days=1)):
+        note_date = timezone.localtime(note.created_at).date()
+        if note_date >= start_date:
+            notes_by_date[note_date] = notes_by_date.get(note_date, 0) + 1
 
     heatmap = []
     for i in range(180):
@@ -608,6 +666,16 @@ def _get_profile(request):
         },
     ]
 
+    gamification = get_or_create_user_gamification(user)
+    level_info = compute_level(gamification.total_xp)
+    recent_xp_events = list(
+        XPEvent.objects.filter(user=user).select_related('cohort')[:10]
+    )
+    freeze_logs = [
+        {'coveredDate': fl.covered_date.isoformat(), 'source': fl.source}
+        for fl in StreakFreezeLog.objects.filter(user=user)[:10]
+    ]
+
     return Response({
         'user': {
             'id': str(user.id),
@@ -620,6 +688,7 @@ def _get_profile(request):
             'githubUrl': getattr(user, 'github_url', '') or '',
             'location': getattr(user, 'location', '') or '',
             'websiteUrl': getattr(user, 'website_url', '') or '',
+            'leaderboardOptOut': bool(getattr(user, 'leaderboard_opt_out', False)),
             'dateJoined': user.date_joined.isoformat(),
         },
         'stats': {
@@ -632,6 +701,20 @@ def _get_profile(request):
             'mcqAccuracy': mcq_accuracy,
             'totalMcqAttempts': len(mcq_attempts),
         },
+        'gamification': {
+            'totalXp': gamification.total_xp,
+            'level': level_info['level'],
+            'levelTitle': level_info['title'],
+            'currentLevelXp': level_info['current_level_xp'],
+            'nextLevelXp': level_info['next_level_xp'],
+            'xpIntoLevel': level_info['xp_into_level'],
+            'xpToNextLevel': level_info['xp_to_next_level'],
+            'progressPercent': level_info['progress_percent'],
+            'freezeTokens': gamification.freeze_tokens,
+            'maxFreezeTokens': MAX_FREEZE_TOKENS,
+        },
+        'recentXpEvents': XPEventSerializer(recent_xp_events, many=True).data,
+        'freezeLogs': freeze_logs,
         'enrollments': enrollment_data,
         'activityHeatmap': heatmap,
         'recentActivity': recent_activity,
@@ -642,6 +725,12 @@ def _get_profile(request):
 def _update_profile(request):
     user = request.user
     data = request.data
+
+    if 'leaderboardOptOut' in data and not isinstance(data['leaderboardOptOut'], bool):
+        return Response(
+            {'error': 'leaderboardOptOut must be a boolean'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     if 'name' in data:
         user.first_name = data['name']
@@ -657,8 +746,19 @@ def _update_profile(request):
         user.location = data['location']
     if 'websiteUrl' in data:
         user.website_url = data['websiteUrl']
+    opt_out_changed = False
+    if 'leaderboardOptOut' in data:
+        opt_out_changed = (user.leaderboard_opt_out != data['leaderboardOptOut'])
+        user.leaderboard_opt_out = data['leaderboardOptOut']
 
     user.save()
+    if opt_out_changed:
+        track(
+            events.LEADERBOARD_OPT_OUT_TOGGLED,
+            user=user,
+            request=request,
+            properties={'opted_out': user.leaderboard_opt_out},
+        )
 
     return Response({
         'user': {
@@ -672,6 +772,7 @@ def _update_profile(request):
             'githubUrl': user.github_url or '',
             'location': user.location or '',
             'websiteUrl': user.website_url or '',
+            'leaderboardOptOut': bool(user.leaderboard_opt_out),
             'dateJoined': user.date_joined.isoformat(),
         }
     })
@@ -681,24 +782,24 @@ def _update_profile(request):
 # ---------------------------------------------------------------------------
 def _compute_leaderboard_for_cohort(cohort, current_user):
     """
-    Returns a sorted list of leaderboard entries for all ACTIVE enrollments
-    in a given cohort.
+    Returns (entries, total_members, lessons_map) for all ACTIVE, opted-in
+    enrollments in a given cohort.
     Score formula (intentionally simple, tunable):
       - 10 pts  per completed lesson
       - 5  pts  per correct MCQ answer (score field on MCQAttempt)
       - 3  pts  per current streak day
       - 1  pt   per total active day
     """
-    # 1. Fetch all active-enrolled user IDs for this cohort
-    active_enrollments = (
+    # 1. Fetch all active-enrolled, non-opted-out user IDs for this cohort
+    active_enrollments = list(
         Enrollment.objects
-        .filter(cohort=cohort, status='active')
+        .filter(cohort=cohort, status='active', user__leaderboard_opt_out=False)
         .select_related('user')
     )
     user_ids = [e.user_id for e in active_enrollments]
     users_by_id = {e.user_id: e.user for e in active_enrollments}
     if not user_ids:
-        return [], 0
+        return [], 0, {}
     # 2. Lesson completions per user (only lessons belonging to this cohort)
     lesson_counts = (
         LessonProgress.objects
@@ -725,7 +826,7 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         uid = row['user_id']
         mcq_map[uid] = mcq_map.get(uid, 0) + row['best_score']
         mcq_total_map[uid] = mcq_total_map.get(uid, 0) + row['best_total']
-    # 4. Streaks per user
+    # 4. Streaks & gamification profiles per user (bulk, no N+1)
     streaks = (
         UserStreak.objects
         .filter(user_id__in=user_ids)
@@ -739,8 +840,14 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         }
         for row in streaks
     }
-    # 5. (merged into step 3 — best_total per lesson is computed alongside best_score)
-    # 6. Compute scores and build entries
+    gam_map = {
+        row['user_id']: row
+        for row in UserGamification.objects.filter(user_id__in=user_ids).values(
+            'user_id', 'total_xp', 'level'
+        )
+    }
+    opted_out = bool(current_user and getattr(current_user, 'leaderboard_opt_out', False))
+    # 5. Compute scores and build entries
     entries = []
     for uid in user_ids:
         user = users_by_id[uid]
@@ -748,6 +855,7 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         correct_mcq = mcq_map.get(uid, 0)
         total_mcq_q = mcq_total_map.get(uid, 0)
         streak_info = streak_map.get(uid, {'current': 0, 'total': 0, 'longest': 0})
+        gam_info = gam_map.get(uid, {'total_xp': 0, 'level': 1})
         current_streak = streak_info['current']
         total_active_days = streak_info['total']
         score = (
@@ -761,19 +869,29 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         )
         entries.append({
             'userId': uid,
-            'name': user.first_name or user.username,
+            'name': public_display_name(user),
             'avatar': user.avatar or '',
             'score': score,
+            'totalXp': gam_info['total_xp'],
+            'level': gam_info['level'],
             'lessonsCompleted': lessons_done,
             'currentStreak': current_streak,
             'longestStreak': streak_info['longest'],
             'totalActiveDays': total_active_days,
             'mcqScore': correct_mcq,
             'mcqAccuracy': mcq_accuracy,
-            'isCurrentUser': (current_user is not None and uid == current_user.id),
+            'scoreBreakdown': {
+                'lessons': lessons_done * 10,
+                'mcq': correct_mcq * 5,
+                'streak': current_streak * 3,
+                'activeDays': total_active_days * 1,
+            },
+            'isCurrentUser': (
+                current_user is not None and not opted_out and uid == current_user.id
+            ),
         })
     # Sort by score descending, then lessons desc as tiebreaker
-    entries.sort(key=lambda e: (-e['score'], -e['lessonsCompleted']))
+    entries.sort(key=lambda e: (-e['score'], -e['lessonsCompleted'], e['userId']))
     # Assign ranks (handle ties: same score → same rank)
     rank = 1
     for i, entry in enumerate(entries):
@@ -782,7 +900,7 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         entry['rank'] = rank
     total_members = len(entries)
     # Compute current user's percentile
-    if current_user:
+    if current_user and not opted_out:
         for entry in entries:
             if entry['isCurrentUser']:
                 users_below = sum(
@@ -798,28 +916,19 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
     else:
         for entry in entries:
             entry['percentile'] = None
-    return entries, total_members
+    return entries, total_members, lessons_map
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def cohort_leaderboard(request, slug):
     """
     GET /api/cohorts/<slug>/leaderboard
-    Returns a ranked list of all actively-enrolled users in the cohort.
+    Returns a ranked list of all actively-enrolled, opted-in users in the cohort.
     Only accessible to enrolled users (or staff).
     Query params:
+      scope    ('all_time' | 'season', default 'all_time')
+      season   (optional season slug when scope='season')
       page     (int, default 1)  - page number (rows 4+ are paginated)
       per_page (int, default 20, max 100)
-    Response:
-    {
-      "cohort": { "id": 1, "name": "...", "slug": "..." },
-      "totalMembers": 42,
-      "currentUserEntry": { ...rank, score, percentile... } | null,
-      "podium": [ top-3 entries ],
-      "entries": [ paginated entries starting from rank 4 ],
-      "page": 1,
-      "totalPages": 3,
-      "hasNextPage": true
-    }
     """
     try:
         cohort = Cohort.objects.get(slug=slug, is_active=True)
@@ -834,6 +943,9 @@ def cohort_leaderboard(request, slug):
             {'error': 'You must be enrolled in this cohort to view its leaderboard.'},
             status=status.HTTP_403_FORBIDDEN,
         )
+    scope = request.query_params.get('scope', 'all_time')
+    if scope not in ('all_time', 'season'):
+        return Response({'error': 'Invalid scope. Must be all_time or season.'}, status=status.HTTP_400_BAD_REQUEST)
     # Pagination params
     try:
         page = max(1, int(request.query_params.get('page', 1)))
@@ -843,7 +955,21 @@ def cohort_leaderboard(request, slug):
         per_page = min(100, max(5, int(request.query_params.get('per_page', 20))))
     except (ValueError, TypeError):
         per_page = 20
-    all_entries, total_members = _compute_leaderboard_for_cohort(cohort, request.user)
+
+    opted_out = bool(getattr(request.user, 'leaderboard_opt_out', False))
+    seasons = list(LeaderboardSeason.objects.filter(is_active=True).order_by('-starts_at'))
+    active_season = resolve_season(request.query_params.get('season'))
+
+    if scope == 'season':
+        if active_season is None:
+            all_entries, total_members, lessons_map = [], 0, {}
+        else:
+            all_entries, total_members, lessons_map = compute_seasonal_cohort_leaderboard(
+                active_season, cohort, request.user
+            )
+    else:
+        all_entries, total_members, lessons_map = _compute_leaderboard_for_cohort(cohort, request.user)
+
     # Podium = top 3
     podium = all_entries[:3]
     # Table entries = rank 4 onwards, paginated
@@ -853,9 +979,11 @@ def cohort_leaderboard(request, slug):
     start = (page - 1) * per_page
     end = start + per_page
     paginated = table_entries[start:end]
-    # Current user's entry (could be in podium or table)
-    current_user_entry = next(
-        (e for e in all_entries if e['isCurrentUser']), None
+    # Current user's entry (None if opted out or not ranked)
+    current_user_entry = (
+        None
+        if opted_out
+        else next((e for e in all_entries if e['isCurrentUser']), None)
     )
     return Response({
         'cohort': {
@@ -864,6 +992,10 @@ def cohort_leaderboard(request, slug):
             'slug': cohort.slug,
             'icon': cohort.icon,
         },
+        'scope': scope,
+        'optedOut': opted_out,
+        'activeSeason': LeaderboardSeasonSerializer(active_season).data if active_season else None,
+        'seasons': LeaderboardSeasonSerializer(seasons, many=True).data,
         'totalMembers': total_members,
         'currentUserEntry': current_user_entry,
         'podium': podium,
@@ -871,6 +1003,13 @@ def cohort_leaderboard(request, slug):
         'page': page,
         'totalPages': total_pages,
         'hasNextPage': page < total_pages,
+        'relativeContext': build_relative_context(
+            all_entries,
+            request.user,
+            cohort=cohort,
+            lessons_map=lessons_map,
+            scope=scope,
+        ),
     })
 
 

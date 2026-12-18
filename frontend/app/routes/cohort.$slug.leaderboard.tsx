@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router";
 import { useAuth } from "~/lib/auth";
-import { api, type LeaderboardEntry, type LeaderboardResponse } from "~/lib/api";
+import { api, type LeaderboardEntry, type LeaderboardResponse, type RelativeRankingContext } from "~/lib/api";
 import {
   Trophy,
   Medal,
@@ -17,8 +17,12 @@ import {
   Crown,
   Zap,
   Target,
+  EyeOff,
+  Calendar,
+  TrendingUp,
 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import { useToast } from "~/lib/toast";
 
 export function meta() {
   return [{ title: "Leaderboard — AlgoUniversity" }];
@@ -166,7 +170,7 @@ function PodiumCard({
           {entry.name}
         </p>
         <p className={`text-xs font-bold ${c.ptsColor}`}>
-          {entry.score.toLocaleString()} pts
+          {entry.score.toLocaleString()} {typeof entry.seasonalXp === "number" ? "XP" : "pts"}
         </p>
       </div>
 
@@ -185,26 +189,38 @@ function PodiumCard({
 function PerformanceCard({
   entry,
   totalMembers,
+  scope = "all_time",
 }: {
   entry: LeaderboardEntry;
   totalMembers: number;
+  scope?: "all_time" | "season";
 }) {
   const topPercent =
     entry.percentile !== null ? (100 - entry.percentile).toFixed(0) : null;
+  const isSeason = scope === "season";
 
-  // Points breakdown (derived from score components)
-  const lessonPts = entry.lessonsCompleted * 10;
-  const mcqPts = entry.mcqScore * 5;
-  const streakPts = entry.totalActiveDays * 3;
+  const lessonPts = entry.scoreBreakdown?.lessons ?? entry.lessonsCompleted * 10;
+  const mcqPts = entry.scoreBreakdown?.mcq ?? entry.mcqScore * 5;
+  const streakPts = entry.scoreBreakdown
+    ? entry.scoreBreakdown.streak + entry.scoreBreakdown.activeDays
+    : entry.currentStreak * 3 + entry.totalActiveDays;
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-border bg-surface-1 p-6">
       {/* Decorative glow */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
-      <p className="text-xs font-bold text-muted uppercase tracking-widest mb-5">
-        Your Performance
-      </p>
+      <div className="flex items-center justify-between mb-5">
+        <p className="text-xs font-bold text-muted uppercase tracking-widest">
+          Your Performance
+        </p>
+        {typeof entry.level === "number" && (
+          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/15 text-primary">
+            <Zap className="w-3 h-3" />
+            Level {entry.level}
+          </span>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-0 divide-y md:divide-y-0 md:divide-x divide-border">
         {/* Rank */}
@@ -215,7 +231,9 @@ function PerformanceCard({
           {entry.score === 0 ? (
             <>
               <p className="text-4xl font-black text-muted/40 tabular-nums leading-none mb-1.5">—</p>
-              <p className="text-xs text-yellow-500 font-medium">Earn points to rank</p>
+              <p className="text-xs text-yellow-500 font-medium">
+                {isSeason ? "Earn XP to rank" : "Earn points to rank"}
+              </p>
             </>
           ) : (
             <p className="text-4xl font-black text-foreground tabular-nums leading-none mb-1.5">
@@ -224,53 +242,94 @@ function PerformanceCard({
           )}
         </div>
 
-        {/* Total Points */}
+        {/* Total Points / Seasonal XP */}
         <div className="pb-5 md:pb-0 md:px-6">
           <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">
-            Total Points
+            {isSeason ? "Seasonal XP" : "Total Points"}
           </p>
           <p className="text-4xl font-black text-primary tabular-nums leading-none mb-1.5">
             {entry.score.toLocaleString()}
           </p>
           {topPercent !== null && (
-            <p className="text-xs text-muted">Top {topPercent}% of cohort</p>
+            <p className="text-xs text-muted">
+              Top {topPercent}% of {totalMembers}
+            </p>
           )}
         </div>
 
-        {/* Points Breakdown — spans 2 cols on md */}
+        {/* Breakdown — spans 2 cols on md */}
         <div className="pt-5 md:pt-0 md:pl-6 col-span-2">
-          <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-3">
-            Points Breakdown
-          </p>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm text-muted">
-                <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-                Lessons
-              </span>
-              <span className="text-sm font-semibold text-foreground tabular-nums">
-                {lessonPts}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm text-muted">
-                <Target className="w-3.5 h-3.5 text-green-400" />
-                MCQ Accuracy
-              </span>
-              <span className="text-sm font-semibold text-foreground tabular-nums">
-                {mcqPts}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm text-muted">
-                <Flame className="w-3.5 h-3.5 text-orange-400" />
-                Streaks
-              </span>
-              <span className="text-sm font-semibold text-foreground tabular-nums">
-                {streakPts}
-              </span>
-            </div>
-          </div>
+          {isSeason ? (
+            <>
+              <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-3">
+                Gamification Snapshot
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Zap className="w-3.5 h-3.5 text-primary" />
+                    All-Time XP
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {(entry.totalXp ?? 0).toLocaleString()} XP
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+                    Lessons Completed
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {entry.lessonsCompleted}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Flame className="w-3.5 h-3.5 text-orange-400" />
+                    Current Streak
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {entry.currentStreak} days
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-3">
+                Points Breakdown
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+                    Lessons
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {lessonPts}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Target className="w-3.5 h-3.5 text-green-400" />
+                    MCQ Accuracy
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {mcqPts}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Flame className="w-3.5 h-3.5 text-orange-400" />
+                    Streaks &amp; Active Days
+                  </span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {streakPts}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -396,8 +455,28 @@ interface LeaderboardVisibility {
  *   >= 3 people with score >= 1
  * Only entries with score >= 3 are shown on the board.
  */
-function computeVisibility(data: LeaderboardResponse): LeaderboardVisibility {
+function computeVisibility(
+  data: LeaderboardResponse,
+  scope: "all_time" | "season"
+): LeaderboardVisibility {
   const all = getAllEntries(data);
+
+  if (scope === "season") {
+    const ranked = all.filter((e) => e.score > 0).sort((a, b) => a.rank - b.rank);
+    if (ranked.length === 0) {
+      return {
+        isQualified: false,
+        podiumEntries: [],
+        tableEntries: [],
+        currentUserInTop10: false,
+      };
+    }
+    const podiumEntries = ranked.slice(0, 3);
+    const tableEntries = ranked.slice(3, 10);
+    const myEntry = data.currentUserEntry;
+    const currentUserInTop10 = !!myEntry && ranked.slice(0, 10).some((e) => e.userId === myEntry.userId);
+    return { isQualified: true, podiumEntries, tableEntries, currentUserInTop10 };
+  }
 
   const qualifiedEntries = all.filter((e) => e.score >= 3).sort((a, b) => a.rank - b.rank);
   const almostEntries    = all.filter((e) => e.score >= 2);
@@ -443,8 +522,17 @@ function NoLeaderboardScreen() {
 
 
 // ─── My Ranking Card (user outside Top 10) ───────────────────────────────────
-function MyRankingCard({ entry }: { entry: LeaderboardEntry }) {
-  const isUnranked = entry.score < 3;
+function MyRankingCard({
+  entry,
+  scope,
+}: {
+  entry: LeaderboardEntry;
+  scope: "all_time" | "season";
+}) {
+  const minimumRankedScore = scope === "season" ? 1 : 3;
+  const isUnranked = entry.score < minimumRankedScore;
+  const scoreUnit = scope === "season" ? "XP" : "points";
+  const pointsNeeded = minimumRankedScore - entry.score;
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 flex items-center gap-4">
       <div className="relative shrink-0">
@@ -456,10 +544,10 @@ function MyRankingCard({ entry }: { entry: LeaderboardEntry }) {
 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">{entry.name}</p>
-        <p className="text-xs text-muted">{entry.score.toLocaleString()} points</p>
+        <p className="text-xs text-muted">{entry.score.toLocaleString()} {scoreUnit}</p>
         {isUnranked && (
           <p className="text-xs text-yellow-500 mt-0.5">
-            Earn {3 - entry.score} more pt{3 - entry.score !== 1 ? "s" : ""} to appear on the board
+            Earn {pointsNeeded} more {scope === "season" ? "XP" : `pt${pointsNeeded !== 1 ? "s" : ""}`} to appear on the board
           </p>
         )}
       </div>
@@ -476,12 +564,89 @@ function MyRankingCard({ entry }: { entry: LeaderboardEntry }) {
   );
 }
 
+// ─── Relative Progress Card ──────────────────────────────────────────────────
+function RelativeProgressCard({
+  context,
+  unitLabel,
+}: {
+  context: RelativeRankingContext;
+  unitLabel: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface-1 p-5 space-y-5">
+      <div className="flex items-center gap-2">
+        <TrendingUp className="w-4 h-4 text-primary" />
+        <h2 className="text-xs font-bold text-muted uppercase tracking-widest">
+          Relative Progress
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-xl bg-surface-2/60 border border-border/60 p-3.5">
+          <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+            Next Rank Gap
+          </p>
+          <p className="text-lg font-bold text-foreground tabular-nums">
+            {context.pointsToNextRank === 0
+              ? "Rank #1"
+              : `${context.pointsToNextRank.toLocaleString()} ${unitLabel}`}
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-surface-2/60 border border-border/60 p-3.5">
+          <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+            Top 10 Gap
+          </p>
+          <p className="text-lg font-bold text-foreground tabular-nums">
+            {context.pointsToTop10 === 0
+              ? "In Top 10"
+              : context.pointsToTop10 !== null
+                ? `${context.pointsToTop10.toLocaleString()} ${unitLabel}`
+                : "—"}
+          </p>
+        </div>
+
+        {context.cohortProgress && (
+          <div className="rounded-xl bg-surface-2/60 border border-border/60 p-3.5">
+            <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+              Course Completion vs Median
+            </p>
+            <p className="text-lg font-bold text-foreground tabular-nums">
+              {context.cohortProgress.userProgressPercent}%{" "}
+              <span className="text-xs font-normal text-muted">
+                (median {context.cohortProgress.cohortMedianProgressPercent}%)
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
+
+      {context.neighbors.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-2.5">
+            Around Your Rank
+          </p>
+          <div className="rounded-xl border border-border overflow-hidden divide-y divide-border/50">
+            {context.neighbors.map((entry) => (
+              <RankingRow key={entry.userId} entry={entry} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function CohortLeaderboard() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const toast = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [data, setData] = useState<LeaderboardResponse | null>(null);
+  const [scope, setScope] = useState<"all_time" | "season">("all_time");
+  const [selectedSeason, setSelectedSeason] = useState<string>("");
+  const [optingIn, setOptingIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -497,7 +662,10 @@ export default function CohortLeaderboard() {
     if (!slug) return;
     try {
       setIsLoading(true);
-      const res = await api.getLeaderboard(slug, 1, 50);
+      const res = await api.getLeaderboard(slug, 1, 50, {
+        scope,
+        season: scope === "season" && selectedSeason ? selectedSeason : undefined,
+      });
       setData(res);
       setError(null);
     } catch (err) {
@@ -505,7 +673,20 @@ export default function CohortLeaderboard() {
     } finally {
       setIsLoading(false);
     }
-  }, [slug]);
+  }, [slug, scope, selectedSeason]);
+
+  const handleOptBackIn = async () => {
+    setOptingIn(true);
+    try {
+      await api.updateProfile({ leaderboardOptOut: false });
+      toast.success("You are now visible on public leaderboards.");
+      await fetchLeaderboard();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update privacy setting");
+    } finally {
+      setOptingIn(false);
+    }
+  };
 
   useEffect(() => {
     if (isAuthenticated && slug) fetchLeaderboard();
@@ -558,7 +739,7 @@ export default function CohortLeaderboard() {
   }
 
   // ── Empty ──
-  if (!data || data.totalMembers === 0) {
+  if (!data || (data.totalMembers === 0 && !data.optedOut && scope === "all_time")) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
         <CohortPageNav slug={slug!} cohortName="" activeTab="leaderboard" />
@@ -578,7 +759,15 @@ export default function CohortLeaderboard() {
   }
 
   const { cohort, currentUserEntry } = data;
-  const visibility = computeVisibility(data);
+  const activeScope = data.scope ?? scope;
+  const visibility = computeVisibility(data, activeScope);
+  const unitLabel = activeScope === "season" ? "XP" : "pts";
+  const hasEligibleRelativeRanking =
+    visibility.isQualified &&
+    currentUserEntry !== null &&
+    (activeScope === "season"
+      ? currentUserEntry.score > 0
+      : currentUserEntry.score >= 3);
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -588,7 +777,7 @@ export default function CohortLeaderboard() {
       <main className="flex-1 max-w-[1000px] mx-auto w-full px-4 sm:px-6 md:px-8 py-6 md:py-8">
 
         {/* ── Page Header ── */}
-        <div className="text-center mb-10">
+        <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-yellow-500/10 border border-yellow-500/20 mb-4">
             <Trophy className="w-3.5 h-3.5 text-yellow-500" />
             <span className="text-xs font-bold text-yellow-500 uppercase tracking-widest">
@@ -600,39 +789,130 @@ export default function CohortLeaderboard() {
             {cohort.name}
           </h1>
           <p className="text-muted text-sm">
-            Top performers based on consistency and accuracy.
+            {activeScope === "season"
+              ? "Seasonal XP earned during the active competition window."
+              : "Top performers based on consistency and accuracy."}
           </p>
         </div>
 
-        {/* ── Scoring Bar ── */}
-        <div className="mb-10 bg-surface-2/30 border border-border rounded-xl p-4 flex flex-wrap justify-center gap-x-8 gap-y-2">
-          <span className="flex items-center gap-2 text-sm">
-            <BookOpen className="w-4 h-4 text-blue-500 shrink-0" />
-            <span className="text-muted">
-              Lesson Completed{" "}
-              <span className="font-bold text-foreground">×10pts</span>
-            </span>
-          </span>
-          <span className="flex items-center gap-2 text-sm">
-            <Target className="w-4 h-4 text-green-500 shrink-0" />
-            <span className="text-muted">
-              Correct MCQ{" "}
-              <span className="font-bold text-foreground">×5pts</span>
-            </span>
-          </span>
-          <span className="flex items-center gap-2 text-sm">
-            <Flame className="w-4 h-4 text-orange-500 shrink-0" />
-            <span className="text-muted">
-              Streak Day{" "}
-              <span className="font-bold text-foreground">×3pts</span>
-            </span>
-          </span>
+        {/* ── Scope & Season Switcher ── */}
+        <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
+          <div className="inline-flex gap-1 bg-surface-1 border border-border rounded-xl p-1">
+            <button
+              type="button"
+              onClick={() => setScope("all_time")}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                scope === "all_time"
+                  ? "bg-surface-3 text-foreground shadow-xs"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              All-Time Points
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope("season")}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                scope === "season"
+                  ? "bg-surface-3 text-foreground shadow-xs"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              Seasonal XP
+            </button>
+          </div>
+
+          {scope === "season" && (data.seasons?.length ?? 0) > 0 && (
+            <select
+              aria-label="Select leaderboard season"
+              value={selectedSeason || data.activeSeason?.slug || ""}
+              onChange={(e) => setSelectedSeason(e.target.value)}
+              className="text-xs px-3 py-2 rounded-xl bg-surface-1 border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              {data.seasons?.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
-        {/* ── Your Performance Card (always shown) ── */}
+        {/* ── Opt-out Privacy Banner ── */}
+        {data.optedOut && (
+          <div className="mb-8 rounded-xl border border-border bg-surface-1 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <EyeOff className="w-5 h-5 text-muted shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  You have opted out of public leaderboards
+                </p>
+                <p className="text-xs text-muted mt-0.5">
+                  Your name, rank, and scores are hidden from other learners. You can manage this anytime in{" "}
+                  <Link to="/profile" className="text-primary underline">
+                    Profile Settings
+                  </Link>
+                  .
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={optingIn}
+              onClick={handleOptBackIn}
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-semibold transition-colors disabled:opacity-60"
+            >
+              {optingIn ? "Updating..." : "Opt Back In"}
+            </button>
+          </div>
+        )}
+
+        {/* ── Scoring Bar ── */}
+        {activeScope === "all_time" && (
+          <div className="mb-10 bg-surface-2/30 border border-border rounded-xl p-4 flex flex-wrap justify-center gap-x-8 gap-y-2">
+            <span className="flex items-center gap-2 text-sm">
+              <BookOpen className="w-4 h-4 text-blue-500 shrink-0" />
+              <span className="text-muted">
+                Lesson Completed{" "}
+                <span className="font-bold text-foreground">×10pts</span>
+              </span>
+            </span>
+            <span className="flex items-center gap-2 text-sm">
+              <Target className="w-4 h-4 text-green-500 shrink-0" />
+              <span className="text-muted">
+                Correct MCQ{" "}
+                <span className="font-bold text-foreground">×5pts</span>
+              </span>
+            </span>
+            <span className="flex items-center gap-2 text-sm">
+              <Flame className="w-4 h-4 text-orange-500 shrink-0" />
+              <span className="text-muted">
+                Streak Day{" "}
+                <span className="font-bold text-foreground">×3pts</span>
+              </span>
+            </span>
+          </div>
+        )}
+
+        {/* ── Your Performance Card (when opted in) ── */}
         {currentUserEntry && (
-          <div className="mb-12">
-            <PerformanceCard entry={currentUserEntry} totalMembers={data.totalMembers} />
+          <div className="mb-8">
+            <PerformanceCard
+              entry={currentUserEntry}
+              totalMembers={data.totalMembers}
+              scope={activeScope}
+            />
+          </div>
+        )}
+
+        {/* ── Relative Progress Card ── */}
+        {hasEligibleRelativeRanking && data.relativeContext && (
+          <div className="mb-10">
+            <RelativeProgressCard
+              context={data.relativeContext}
+              unitLabel={unitLabel}
+            />
           </div>
         )}
 
@@ -681,7 +961,7 @@ export default function CohortLeaderboard() {
                       Streak
                     </span>
                     <span className="col-span-6 sm:col-span-2 text-right text-[10px] font-bold text-muted uppercase tracking-widest">
-                      Points
+                      {activeScope === "season" ? "Seasonal XP" : "Points"}
                     </span>
                   </div>
 
@@ -693,9 +973,11 @@ export default function CohortLeaderboard() {
                   </div>
                 </div>
 
-                <p className="text-xs text-muted text-center mt-3">
-                  Showing Top 10 — only learners with 3+ points are ranked
-                </p>
+                {activeScope === "all_time" && (
+                  <p className="text-xs text-muted text-center mt-3">
+                    Showing Top 10 — only learners with 3+ points are ranked
+                  </p>
+                )}
               </section>
             )}
 
@@ -705,7 +987,7 @@ export default function CohortLeaderboard() {
                 <h2 className="text-center text-xs font-bold text-muted uppercase tracking-[0.2em] mb-4">
                   Your Ranking
                 </h2>
-                <MyRankingCard entry={currentUserEntry} />
+                <MyRankingCard entry={currentUserEntry} scope={activeScope} />
               </section>
             )}
           </>

@@ -409,7 +409,7 @@ def scoreboard(request, slug):
 def global_leaderboard(request):
     """All-time rating: sum of base challenge points across a user's team solves."""
     rows = (
-        Solve.objects.filter(challenge__event__is_published=True)
+        Solve.objects.filter(challenge__event__is_published=True, user__leaderboard_opt_out=False)
         .values('user_id', 'user__first_name', 'user__email')
         .annotate(score=Sum('challenge__points'), solved=Count('id'))
         .order_by('-score', 'user_id')[:50]
@@ -418,6 +418,7 @@ def global_leaderboard(request):
         'rank': i, 'name': (r['user__first_name'] or r['user__email'].split('@')[0]),
         'score': r['score'], 'solved': r['solved'], 'user_id': r['user_id'],
     } for i, r in enumerate(rows, 1)]
+    opted_out = bool(request.user.is_authenticated and getattr(request.user, 'leaderboard_opt_out', False))
     me = None
     if request.user.is_authenticated:
         agg = Solve.objects.filter(user=request.user, challenge__event__is_published=True).aggregate(
@@ -427,7 +428,7 @@ def global_leaderboard(request):
         me = {'score': agg['score'] or 0, 'solved': agg['solved'] or 0, 'by_category': by_cat}
     for r in data:
         r.pop('user_id')
-    return Response({'rows': data, 'me': me})
+    return Response({'rows': data, 'me': me, 'opted_out': opted_out})
 
 
 # --------------------------------------------------------------------------- organizer

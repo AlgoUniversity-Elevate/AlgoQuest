@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # Gamification v2 routes
+    path('api/gamification', include('gamification.urls')),
 ]
 
 if settings.DEBUG:

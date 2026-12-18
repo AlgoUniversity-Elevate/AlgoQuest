@@ -24,7 +24,7 @@ class UserAdmin(ImportExportMixin, BaseUserAdmin):
     ordering = ['-date_joined']
 
     fieldsets = BaseUserAdmin.fieldsets + (
-        ('Additional Info', {'fields': ('phone', 'avatar')}),
+        ('Additional Info', {'fields': ('phone', 'avatar', 'leaderboard_opt_out')}),
     )
 
 
