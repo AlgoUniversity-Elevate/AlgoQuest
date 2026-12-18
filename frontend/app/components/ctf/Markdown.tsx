@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*)|(\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*)|(!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\))|(\[([^\]]+)\]\((https?:\/\/[^)\s]+)\))/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let i = 0;
@@ -16,8 +16,9 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
     else if (m[2]) out.push(<strong key={key}>{tok.slice(2, -2)}</strong>);
     else if (m[3]) out.push(<em key={key}>{tok.slice(1, -1)}</em>);
     else if (m[4]) {
-      const label = tok.slice(1, tok.indexOf("]"));
-      out.push(<a key={key} href={m[5]} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2">{label}</a>);
+      out.push(<img key={key} src={m[6]} alt={m[5]} loading="lazy" referrerPolicy="no-referrer" className="my-2 max-h-96 max-w-full rounded-lg object-contain" />);
+    } else if (m[7]) {
+      out.push(<a key={key} href={m[9]} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2">{m[8]}</a>);
     }
     last = m.index + tok.length;
   }
@@ -41,9 +42,22 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
         <pre key={k++} className="p-3 rounded-lg bg-surface-3 border border-border overflow-x-auto text-xs font-mono"><code>{code.join("\n")}</code></pre>,
       );
     } else if (/^\s*[-*]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ""));
-      blocks.push(<ul key={k++} className="list-disc pl-5 space-y-1">{items.map((it, j) => <li key={j}>{inline(it, `l${k}-${j}`)}</li>)}</ul>);
+      const items: { text: string; checked?: boolean }[] = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        const match = /^\s*[-*]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(lines[i++]);
+        if (match) items.push({ text: match[2], checked: match[1] ? match[1].toLowerCase() === "x" : undefined });
+      }
+      const taskList = items.some((item) => item.checked !== undefined);
+      blocks.push(
+        <ul key={k++} className={`${taskList ? "list-none pl-0" : "list-disc pl-5"} space-y-1`}>
+          {items.map((item, j) => (
+            <li key={j} className={taskList ? "flex items-start gap-2" : ""}>
+              {item.checked !== undefined && <input type="checkbox" checked={item.checked} readOnly disabled aria-label={item.text || "Checklist item"} className="mt-1 accent-primary" />}
+              <span>{inline(item.text, `l${k}-${j}`)}</span>
+            </li>
+          ))}
+        </ul>,
+      );
     } else if (/^#{1,3}\s+/.test(line)) {
       blocks.push(<h4 key={k++} className="font-semibold text-foreground">{inline(line.replace(/^#{1,3}\s+/, ""), `h${k}`)}</h4>);
       i++;

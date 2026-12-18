@@ -268,18 +268,38 @@ class CurriculumModelsAndViewsTests(APITestCase):
         # Create video note
         create_res = self.client.post(
             reverse("lesson-notes", args=[self.cohort.slug, self.lesson_preview.id]),
-            {"content": "Crucial point at 45 seconds", "timestamp": 45.0},
+            {
+                "content": "Crucial point at 45 seconds",
+                "timestamp": 45.0,
+                "tags": ["graphs", " review ", "GRAPHS"],
+            },
             format="json",
         )
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
         note_id = create_res.data["note"]["id"]
+        self.assertEqual(create_res.data["note"]["tags"], ["graphs", "review"])
 
-        # Fetch video notes
+        # Fetching notes after creation proves content and tags persist.
         fetch_res = self.client.get(
             reverse("lesson-notes", args=[self.cohort.slug, self.lesson_preview.id])
         )
         self.assertEqual(fetch_res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(fetch_res.data["notes"]), 1)
+        self.assertEqual(fetch_res.data["notes"][0]["tags"], ["graphs", "review"])
+
+        diary_res = self.client.get(reverse("notes-diary", args=[self.cohort.slug]))
+        self.assertEqual(diary_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(diary_res.data["notes"][0]["content"], "Crucial point at 45 seconds")
+        self.assertEqual(diary_res.data["notes"][0]["tags"], ["graphs", "review"])
+
+        update_res = self.client.patch(
+            reverse("delete-lesson-note", args=[self.cohort.slug, self.lesson_preview.id, note_id]),
+            {"content": "```py\nprint('saved')\n```", "tags": ["code", "revision"]},
+            format="json",
+        )
+        self.assertEqual(update_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_res.data["note"]["content"], "```py\nprint('saved')\n```")
+        self.assertEqual(update_res.data["note"]["tags"], ["code", "revision"])
 
         # Delete video note
         del_res = self.client.delete(
@@ -287,6 +307,23 @@ class CurriculumModelsAndViewsTests(APITestCase):
         )
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(VideoNote.objects.filter(id=note_id).exists())
+
+    def test_lesson_note_rejects_invalid_tags(self):
+        self.client.force_authenticate(user=self.user)
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            amount=1000,
+            status="active",
+        )
+        response = self.client.post(
+            reverse("lesson-notes", args=[self.cohort.slug, self.lesson_preview.id]),
+            {"content": "A note", "timestamp": 10, "tags": "not-a-list"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["error"], "tags must be a list")
+        self.assertFalse(VideoNote.objects.filter(user=self.user).exists())
 
     def test_lesson_discussion_post_and_reply(self):
         self.client.force_authenticate(user=self.user)
