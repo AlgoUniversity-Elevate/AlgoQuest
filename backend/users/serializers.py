@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from django.core.validators import RegexValidator
 
 User = get_user_model()
 
@@ -27,7 +28,16 @@ class SignupSerializer(serializers.Serializer):
     """Serializer for user signup."""
     name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
-    phone = serializers.CharField(max_length=15, required=False, allow_blank=True)
+    phone = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        validators=[
+            RegexValidator(
+                regex=r'^[0-9]{10}\Z',
+                message="Phone number must contain exactly 10 digits."
+            )
+        ]
+    )
     password = serializers.CharField(min_length=6, write_only=True)
 
     def validate_email(self, value):

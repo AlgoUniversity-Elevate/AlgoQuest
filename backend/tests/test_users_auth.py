@@ -130,6 +130,32 @@ class UserSerializersTests(APITestCase):
         user = serializer.save()
         self.assertEqual(user.email, "alex@example.com")
         self.assertEqual(user.first_name, "Alex Smith")
+        self.assertEqual(user.phone, "9876543210")
+
+    def test_signup_serializer_omitted_and_blank_phone_allowed(self):
+        for phone_payload in ({}, {"phone": ""}):
+            with self.subTest(phone_payload=phone_payload):
+                data = {
+                    "name": "No Phone User",
+                    "email": "nophone@example.com",
+                    "password": "SecretPassword123!",
+                    **phone_payload,
+                }
+                serializer = SignupSerializer(data=data)
+                self.assertTrue(serializer.is_valid(), serializer.errors)
+
+    def test_signup_serializer_invalid_phone_rejected(self):
+        for invalid_phone in ("123", "555-0100", "12345678901", "abcdefghij", "٠١٢٣٤٥٦٧٨٩"):
+            with self.subTest(phone=invalid_phone):
+                data = {
+                    "name": "Bad Phone User",
+                    "email": "badphone@example.com",
+                    "phone": invalid_phone,
+                    "password": "SecretPassword123!",
+                }
+                serializer = SignupSerializer(data=data)
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("phone", serializer.errors)
 
     def test_signup_serializer_duplicate_email(self):
         User.objects.create_user(username="dup@example.com", email="dup@example.com", password="pass")
