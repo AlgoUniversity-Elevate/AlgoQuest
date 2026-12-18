@@ -1,0 +1,65 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment to roll back
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      target_sha:
+        description: Release SHA to restore (leave blank for previous release)
+        required: false
+        type: string
+        default: ""
+      restore_db_backup:
+        description: Optional backup filename under shared/backups/ to restore
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Execute one-click rollback and verify /readyz
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          APP_DIR: ${{ vars.APP_DIR || '/home/appuser/AlgoQuest-LMS' }}
+          DOMAIN: ${{ vars.DOMAIN }}
+          TARGET_ENV: ${{ inputs.environment }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+          RESTORE_DB_BACKUP: ${{ inputs.restore_db_backup }}
+        run: |
+          chmod +x deploy/scripts/ci_ssh.sh
+          ./deploy/scripts/ci_ssh.sh "
+            set -euo pipefail
+            ARGS=(--rollback)
+            if [[ -n '${TARGET_SHA}' ]]; then
+              ARGS+=('${TARGET_SHA}')
+            fi
+            if [[ -n '${RESTORE_DB_BACKUP}' ]]; then
+              ARGS+=(--restore-db '${APP_DIR}/shared/backups/${RESTORE_DB_BACKUP}')
+            fi
+            APP_DIR='${APP_DIR}' \
+            ENVIRONMENT='${TARGET_ENV}' \
+            DOMAIN='${DOMAIN}' \
+            HEALTHCHECK_URL='https://${DOMAIN}/readyz' \
+            FRONTEND_HEALTHCHECK_URL='https://${DOMAIN}/' \
+              '${APP_DIR}/current/deploy/deploy.sh' \"\${ARGS[@]}\"
+          "

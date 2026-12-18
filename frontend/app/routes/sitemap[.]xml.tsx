@@ -1,10 +1,10 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { api } from "~/lib/api";
-
-const SITE_URL = import.meta.env.VITE_SITE_URL || "https://algoquest.ai";
+import { resolveSiteUrl } from "~/lib/utils";
 
 export async function loader() {
+  const siteUrl = resolveSiteUrl();
   // Fetch cohorts from API
   const { cohorts } = await api.getCohorts();
 
@@ -25,7 +25,7 @@ export async function loader() {
 ${allPages
   .map(
     (page) => `  <url>
-    <loc>${SITE_URL}${page.url}</loc>
+    <loc>${siteUrl}${page.url}</loc>
     <changefreq>${page.changefreq}</changefreq>
     <priority>${page.priority}</priority>
   </url>`

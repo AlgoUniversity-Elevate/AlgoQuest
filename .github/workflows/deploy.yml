@@ -1,0 +1,120 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  build-artifact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Test and build frontend (same-origin config)
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ""
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Package release artifact
+        run: |
+          mkdir -p dist
+          tar -czf "dist/algoquest-${GITHUB_SHA}.tar.gz" \
+            --exclude="backend/venv" \
+            --exclude="backend/db.sqlite3" \
+            --exclude="backend/.env" \
+            --exclude="backend/media" \
+            --exclude="backend/staticfiles" \
+            --exclude="backend/tests" \
+            --exclude="frontend/node_modules" \
+            --exclude="frontend/.env" \
+            --exclude="frontend/app/__tests__" \
+            backend \
+            frontend/build \
+            frontend/public \
+            frontend/package.json \
+            frontend/package-lock.json \
+            deploy
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: algoquest-${{ github.sha }}
+          path: dist/algoquest-${{ github.sha }}.tar.gz
+          retention-days: 30
+
+  deploy-staging:
+    needs: build-artifact
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: algoquest-${{ github.sha }}
+          path: dist
+
+      - name: Deploy artifact to staging and verify /readyz
+        env:
+          ENVIRONMENT: staging
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          LOCAL_ARTIFACT: dist/algoquest-${{ github.sha }}.tar.gz
+          APP_DIR: ${{ vars.APP_DIR || '/home/appuser/AlgoQuest-LMS' }}
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          chmod +x deploy/scripts/ci_ssh.sh deploy/scripts/ci_deploy.sh
+          ./deploy/scripts/ci_deploy.sh
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: algoquest-${{ github.sha }}
+          path: dist
+
+      - name: Deploy approved artifact to production and verify /readyz
+        env:
+          ENVIRONMENT: production
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          LOCAL_ARTIFACT: dist/algoquest-${{ github.sha }}.tar.gz
+          APP_DIR: ${{ vars.APP_DIR || '/home/appuser/AlgoQuest-LMS' }}
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          chmod +x deploy/scripts/ci_ssh.sh deploy/scripts/ci_deploy.sh
+          ./deploy/scripts/ci_deploy.sh
