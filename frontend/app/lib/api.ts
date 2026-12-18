@@ -330,14 +330,21 @@ async function refreshAccessToken(): Promise<string> {
   return refreshPromise;
 }
 
-/** Pick a readable message from either {error: "..."} or DRF field errors like {password: ["..."]}. */
+/** Pick a readable message from {error: "..."}, {error: {field: ["..."]}} or DRF field errors like {field: ["..."]}. */
 function extractErrorMessage(data: unknown): string | undefined {
-  if (!data || typeof data !== "object") return undefined;
-  const body = data as Record<string, unknown>;
-  if (typeof body.error === "string") return body.error;
-  for (const value of Object.values(body)) {
-    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
-    if (typeof value === "string") return value;
+  if (typeof data === "string") return data;
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const message = extractErrorMessage(item);
+      if (message) return message;
+    }
+    return undefined;
+  }
+  if (data && typeof data === "object") {
+    for (const value of Object.values(data as Record<string, unknown>)) {
+      const message = extractErrorMessage(value);
+      if (message) return message;
+    }
   }
   return undefined;
 }
