@@ -31,6 +31,8 @@ AUDIT_EVENT_TYPES = [
     ('transfer_rejected', 'Transfer Request Rejected'),
     ('refresh_token_reused', 'Refresh Token Reuse Detected (possible theft)'),
     ('refresh_success', 'Refresh Token Rotated Successfully'),
+    ('session_revoked', 'Session Revoked by User'),
+    ('sessions_revoked', 'All Sessions Revoked by User'),
 ]
 
 

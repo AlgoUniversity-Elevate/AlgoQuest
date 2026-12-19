@@ -27,6 +27,45 @@ User = get_user_model()
 TRANSFER_TICKET_SALT = 'device-transfer'
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_sessions(request):
+    """List the caller's currently active device sessions without exposing tokens."""
+    devices = Device.objects.filter(user=request.user, status='active').order_by('-last_seen_at')
+    return Response({'sessions': [{
+        'id': d.id,
+        'device': d.platform or 'Device',
+        'userAgent': d.user_agent,
+        'lastSeenAt': d.last_seen_at,
+        'createdAt': d.first_seen_at,
+        'active': True,
+    } for d in devices]})
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def revoke_session(request, device_id):
+    device = Device.objects.filter(user=request.user, id=device_id, status='active').first()
+    if device is None:
+        return Response({'error': 'Session not found.'}, status=status.HTTP_404_NOT_FOUND)
+    now = timezone.now()
+    DeviceRefreshToken.objects.filter(user=request.user, device=device, revoked_at__isnull=True).update(revoked_at=now)
+    device.status = 'deactivated'
+    device.save(update_fields=['status'])
+    _log_audit(request.user, 'session_revoked', device=device, request=request)
+    return Response({'success': True})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def revoke_all_sessions(request):
+    now = timezone.now()
+    DeviceRefreshToken.objects.filter(user=request.user, revoked_at__isnull=True).update(revoked_at=now)
+    Device.objects.filter(user=request.user, status='active').update(status='deactivated')
+    _log_audit(request.user, 'sessions_revoked', request=request)
+    return Response({'success': True})
+
+
 def _client_ip(request):
     """Same pattern as security.views._client_ip — first IP in X-Forwarded-For, else REMOTE_ADDR."""
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')

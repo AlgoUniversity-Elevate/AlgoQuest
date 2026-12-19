@@ -1005,6 +1005,42 @@ function Settings({
     websiteUrl: profile.user.websiteUrl,
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [sessions, setSessions] = useState<Array<{ id: number; device: string; userAgent: string; lastSeenAt: string }>>([]);
+  const [isRevoking, setIsRevoking] = useState(false);
+
+  const loadSessions = useCallback(async () => {
+    try {
+      const result = await api.fetchSessions();
+      setSessions(result.sessions);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't load sessions");
+    }
+  }, [toast]);
+
+  useEffect(() => { void loadSessions(); }, [loadSessions]);
+
+  const revokeSession = async (id: number) => {
+    setIsRevoking(true);
+    try {
+      await api.revokeSession(id);
+      setSessions((current) => current.filter((session) => session.id !== id));
+      toast.success("Session revoked");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't revoke session");
+    } finally { setIsRevoking(false); }
+  };
+
+  const revokeAllSessions = async () => {
+    if (!window.confirm("Log out all devices? You will need to sign in again.")) return;
+    setIsRevoking(true);
+    try {
+      await api.revokeAllSessions();
+      setSessions([]);
+      toast.success("All sessions revoked. Sign in again to continue.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't revoke sessions");
+    } finally { setIsRevoking(false); }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1033,6 +1069,28 @@ function Settings({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          <section className="rounded-xl border border-border bg-surface-2 p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-semibold text-foreground">Active sessions</h3>
+                <p className="text-xs text-muted mt-1">Review devices signed in to your account.</p>
+              </div>
+              <button type="button" onClick={revokeAllSessions} disabled={isRevoking || sessions.length === 0}
+                className="px-3 py-2 rounded-lg border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10 disabled:opacity-50">
+                Log out everywhere
+              </button>
+            </div>
+            {sessions.length === 0 ? <p className="text-sm text-muted">No active sessions.</p> : sessions.map((session) => (
+              <div key={session.id} className="flex items-center justify-between gap-4 border-t border-border pt-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{session.device}</p>
+                  <p className="text-xs text-muted">Last active {new Date(session.lastSeenAt).toLocaleString()}</p>
+                </div>
+                <button type="button" onClick={() => void revokeSession(session.id)} disabled={isRevoking}
+                  className="text-sm font-semibold text-red-500 hover:underline disabled:opacity-50">Revoke</button>
+              </div>
+            ))}
+          </section>
           {/* Avatar section */}
           <div className="flex items-center gap-5 pb-6 border-b border-border">
             {profile.user.avatar ? (

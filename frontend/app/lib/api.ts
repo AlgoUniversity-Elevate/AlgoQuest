@@ -489,6 +489,18 @@ export const api = {
     });
   },
 
+  async fetchSessions(): Promise<{ sessions: Array<{ id: number; device: string; userAgent: string; lastSeenAt: string; createdAt: string; active: boolean }> }> {
+    return apiFetch("/api/devices/sessions");
+  },
+
+  async revokeSession(id: number): Promise<{ success: boolean }> {
+    return apiFetch(`/api/devices/sessions/${id}`, { method: "DELETE" });
+  },
+
+  async revokeAllSessions(): Promise<{ success: boolean }> {
+    return apiFetch("/api/devices/sessions/revoke-all", { method: "POST" });
+  },
+
   /**
    * Get current authenticated user
    */
