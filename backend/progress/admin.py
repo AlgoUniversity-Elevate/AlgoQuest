@@ -28,8 +28,10 @@ class DailyActivityAdmin(admin.ModelAdmin):
     list_display = ['user', 'date', 'lessons_completed', 'minutes_spent']
     list_filter = ['date']
     search_fields = ['user__email']
-    @admin.register(BookmarkedLesson)
-    class BookmarkedLessonAdmin(admin.ModelAdmin):
-     list_display = ['user', 'lesson', 'created_at']
+
+
+@admin.register(BookmarkedLesson)
+class BookmarkedLessonAdmin(admin.ModelAdmin):
+    list_display = ['user', 'lesson', 'created_at']
     search_fields = ['user__email', 'lesson__title']
     raw_id_fields = ['user', 'lesson']
