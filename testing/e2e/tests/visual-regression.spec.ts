@@ -66,6 +66,14 @@ if (await themeButton.isVisible()) {
 });
 
 await page.waitForTimeout(1000);
+
+// Temporary visual regression verification
+if (viewport.name === "mobile" && theme === "light") {
+  await page.addStyleTag({
+    content: "body { filter: invert(1) !important; }",
+  });
+}
+
         await expect(page).toHaveScreenshot(
           `landing-${viewport.name}-${theme}.png`,
           {
