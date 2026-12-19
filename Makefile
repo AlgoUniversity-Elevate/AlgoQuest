@@ -111,3 +111,9 @@ clean: ## Clean up generated files
 superuser: ## Create Django superuser
 	@echo "$(BLUE)Creating superuser...$(NC)"
 	cd backend && . venv/bin/activate && python manage.py createsuperuser
+
+audit:
+	pip install pip-audit
+	cd backend && pip-audit -r requirements.txt
+	cd frontend && npm audit --omit=dev --audit-level=high
+	cd testing/e2e && npm audit --audit-level=high
