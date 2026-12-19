@@ -8,12 +8,13 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken as SimpleJWTAccessToken
 
 from analytics import events, track
+from config.throttling import AuthRateThrottle
 
 from .models import Device, DeviceAuditLog, DeviceTransferRequest
 from .models import RefreshToken as DeviceRefreshToken
@@ -228,6 +229,7 @@ def rotate_refresh_token(token_row, request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([AuthRateThrottle])
 def submit_transfer_request(request):
     """POST /api/devices/transfer-requests
     Body: { transfer_ticket, reason, device_uuid, fingerprint_hash }
