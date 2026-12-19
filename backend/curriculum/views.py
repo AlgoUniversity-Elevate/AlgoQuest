@@ -215,9 +215,15 @@ def lesson_notes(request, cohort_slug, lesson_id):
 
     if not content:
         return Response({'error': 'content is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if len(content) > 2000:
+        return Response(
+            {'error': 'content too long (max 2000 characters)'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
     if timestamp is None:
         return Response({'error': 'timestamp is required'}, status=status.HTTP_400_BAD_REQUEST)
-
     try:
         timestamp = float(timestamp)
     except (TypeError, ValueError):
