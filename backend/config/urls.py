@@ -7,6 +7,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.views.static import serve
+from config import views as config_views
 from progress import views as progress_views
 
 
@@ -19,6 +20,8 @@ def serve_media(request, path):
     return response
 
 urlpatterns = [
+    path('readyz', config_views.readyz, name='readyz'),
+    path('api/readyz', config_views.readyz, name='api-readyz'),
     path('admin/', admin.site.urls),
     path('api/auth/', include('users.urls')),
     path('api/cohorts', include('cohorts.urls')),

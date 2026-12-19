@@ -1,35 +1,28 @@
-# AlgoQuest - Nginx Configuration
-# Location: /etc/nginx/sites-available/algoquest
-#
-# DOMAIN CONFIGURATION - Change these values for your deployment:
-#   - For dev: dev.example.com
-#   - For prod: example.com www.example.com
-#
-# Quick switch command:
-#   sudo sed -i 's/YOUR_OLD_DOMAIN/YOUR_NEW_DOMAIN/g' /etc/nginx/sites-available/algoquest
-#   sudo nginx -t && sudo systemctl reload nginx
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
+# AlgoQuest - Nginx Configuration Template
+# Render with deploy/scripts/render_configs.sh (envsubst) — do not edit with sed.
 
 upstream django {
-    server 127.0.0.1:8000;
+    server ${BACKEND_HOST}:${BACKEND_PORT};
 }
 
 upstream frontend {
-    server 127.0.0.1:3000;
+    server ${FRONTEND_HOST}:${FRONTEND_PORT};
 }
 
 # Redirect HTTP to HTTPS
 server {
     listen 80;
     listen [::]:80;
-    server_name dev.example.com;
+    server_name ${DOMAIN};
 
-    # Allow Let's Encrypt/ACME challenges
     location /.well-known/acme-challenge/ {
         root /var/www/html;
     }
 
     location / {
-        return 301 https://$server_name$request_uri;
+        return 301 https://$host$request_uri;
     }
 }
 
@@ -37,13 +30,11 @@ server {
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name dev.example.com;
+    server_name ${DOMAIN};
 
-    # SSL Configuration
-    ssl_certificate /home/appuser/AlgoQuest-LMS/certs/fullchain.crt;
-    ssl_certificate_key /home/appuser/AlgoQuest-LMS/certs/private.key;
+    ssl_certificate ${APP_DIR}/certs/fullchain.crt;
+    ssl_certificate_key ${APP_DIR}/certs/private.key;
 
-    # SSL Settings (modern configuration)
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
@@ -51,16 +42,11 @@ server {
     ssl_session_cache shared:SSL:50m;
     ssl_session_tickets off;
 
-    # HSTS (optional, uncomment after confirming SSL works)
-    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-
-    # Security headers
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-XSS-Protection "1; mode=block" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-    # Gzip compression
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
@@ -68,18 +54,23 @@ server {
     gzip_comp_level 6;
     gzip_types text/plain text/css text/xml application/json application/javascript application/xml application/rss+xml application/atom+xml image/svg+xml;
 
-    # Max upload size (adjust as needed)
     client_max_body_size 10M;
 
-    # Logging
     access_log /var/log/nginx/algoquest.access.log;
     error_log /var/log/nginx/algoquest.error.log;
 
-    # ===================
-    # Django Backend Routes
-    # ===================
+    # Readiness check (proxied directly to Django for deployment smoke tests)
+    location = /readyz {
+        proxy_pass http://django;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
 
-    # API routes
+    # Django Backend Routes
     location /api/ {
         proxy_pass http://django;
         proxy_http_version 1.1;
@@ -93,7 +84,6 @@ server {
         proxy_read_timeout 180s;
     }
 
-    # Django admin
     location /admin/ {
         proxy_pass http://django;
         proxy_http_version 1.1;
@@ -104,43 +94,41 @@ server {
         proxy_set_header X-Forwarded-Host $host;
     }
 
-    # Django static files (collected via collectstatic)
     location /static/ {
-        alias /home/appuser/AlgoQuest-LMS/backend/staticfiles/;
+        alias ${APP_DIR}/current/backend/staticfiles/;
         expires 30d;
         add_header Cache-Control "public, immutable";
     }
 
-    # ===================
-    # React Router Frontend
-    # ===================
+    location /media/ {
+        alias ${APP_DIR}/shared/media/;
+        expires 7d;
+    }
 
-    # Frontend assets (built files with hashed names - long cache)
+    # React Router Frontend
     location /assets/ {
-        alias /home/appuser/AlgoQuest-LMS/frontend/build/client/assets/;
+        alias ${APP_DIR}/current/frontend/build/client/assets/;
         expires 1y;
         add_header Cache-Control "public, immutable";
     }
 
-    # Frontend public files (favicon, manifest, etc.)
     location /favicon.ico {
-        alias /home/appuser/AlgoQuest-LMS/frontend/public/favicon.ico;
+        alias ${APP_DIR}/current/frontend/public/favicon.ico;
         expires 7d;
     }
 
     location /site.webmanifest {
-        alias /home/appuser/AlgoQuest-LMS/frontend/public/site.webmanifest;
+        alias ${APP_DIR}/current/frontend/public/site.webmanifest;
         expires 7d;
     }
 
     location /robots.txt {
-        alias /home/appuser/AlgoQuest-LMS/frontend/public/robots.txt;
+        alias ${APP_DIR}/current/frontend/public/robots.txt;
         expires 7d;
     }
 
-    # Logo and other public assets
     location ~ ^/(AlgoU_yc_white\.png|apple-touch-icon\.png|android-chrome-.*\.png|favicon-.*\.png)$ {
-        root /home/appuser/AlgoQuest-LMS/frontend/public;
+        root ${APP_DIR}/current/frontend/public;
         expires 7d;
     }
 
@@ -162,10 +150,9 @@ server {
         proxy_set_header Host us.i.posthog.com;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        client_max_body_size 20M;  # session-replay payloads
+        client_max_body_size 20M;
     }
 
-    # All other routes go to React Router (SSR)
     location / {
         proxy_pass http://frontend;
         proxy_http_version 1.1;

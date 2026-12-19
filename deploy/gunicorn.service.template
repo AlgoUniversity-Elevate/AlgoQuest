@@ -1,0 +1,28 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
+# AlgoQuest - Gunicorn Systemd Service Template
+# Render with deploy/scripts/render_configs.sh (envsubst).
+
+[Unit]
+Description=AlgoQuest Django Backend (Gunicorn)
+After=network.target
+
+[Service]
+User=${APP_USER}
+Group=${APP_GROUP}
+WorkingDirectory=${APP_DIR}/current/backend
+Environment="APP_DIR=${APP_DIR}"
+Environment="LOG_DIR=${APP_DIR}/shared/logs"
+Environment="PATH=${APP_DIR}/shared/venv/bin:/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=${APP_DIR}/shared/.env.backend
+ExecStart=${APP_DIR}/shared/venv/bin/gunicorn \
+    --config ${APP_DIR}/current/deploy/gunicorn.conf.py \
+    config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=3
+StandardOutput=append:${APP_DIR}/shared/logs/gunicorn-stdout.log
+StandardError=append:${APP_DIR}/shared/logs/gunicorn-stderr.log
+
+[Install]
+WantedBy=multi-user.target
