@@ -44,12 +44,19 @@ class Lesson(models.Model):
         ('mcq', 'MCQ'),
         ('mixed', 'Mixed'),
     ]
+    PUBLISH_STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('scheduled', 'Scheduled'),
+        ('published', 'Published'),
+    ]
 
     module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name='lessons')
     title = models.CharField(max_length=300)
     description = models.TextField(blank=True)
     order = models.PositiveIntegerField(default=0)
     lesson_type = models.CharField(max_length=10, choices=LESSON_TYPE_CHOICES, default='video')
+    publish_status = models.CharField(max_length=12, choices=PUBLISH_STATUS_CHOICES, default='draft')
+    scheduled_publish_at = models.DateTimeField(null=True, blank=True)
     is_published = models.BooleanField(default=False)
     is_free_preview = models.BooleanField(default=False)
     estimated_duration_seconds = models.PositiveIntegerField(
@@ -80,6 +87,12 @@ class Lesson(models.Model):
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
+        if self.publish_status == 'published':
+            self.is_published = True
+        elif self.is_published and self.publish_status == 'draft' and self.scheduled_publish_at is None:
+            self.publish_status = 'published'
+        else:
+            self.is_published = False
         super().save(*args, **kwargs)
         if is_new:
             self.update_estimated_duration(save=True)
@@ -527,3 +540,136 @@ class GeneratedQuizAttempt(models.Model):
 
     def __str__(self):
         return f"Attempt by {self.user} on {self.lesson.title} - Score: {self.score}/{self.total_questions}"
+
+
+class ContentRevision(models.Model):
+    """Stores immutable snapshots of Lesson or Notes for diffing and one-click rollback."""
+    lesson = models.ForeignKey(
+        Lesson, on_delete=models.CASCADE, null=True, blank=True, related_name='revisions'
+    )
+    notes = models.ForeignKey(
+        Notes, on_delete=models.CASCADE, null=True, blank=True, related_name='revisions'
+    )
+    version_number = models.PositiveIntegerField(default=1)
+    snapshot = models.JSONField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-version_number', '-created_at']
+
+    def __str__(self):
+        target = self.lesson or self.notes
+        return f"v{self.version_number} — {target}"
+
+    @classmethod
+    def _next_version(cls, **filter_kwargs):
+        last = cls.objects.filter(**filter_kwargs).order_by('-version_number').first()
+        return (last.version_number + 1) if last else 1
+
+    @classmethod
+    def create_for_lesson(cls, lesson, user=None, note=''):
+        snapshot = {
+            'title': lesson.title,
+            'description': lesson.description,
+            'order': lesson.order,
+            'lesson_type': lesson.lesson_type,
+            'publish_status': lesson.publish_status,
+            'scheduled_publish_at': (
+                lesson.scheduled_publish_at.isoformat() if lesson.scheduled_publish_at else None
+            ),
+            'is_published': lesson.is_published,
+            'is_free_preview': lesson.is_free_preview,
+        }
+        return cls.objects.create(
+            lesson=lesson,
+            version_number=cls._next_version(lesson=lesson),
+            snapshot=snapshot,
+            created_by=user,
+            note=note,
+        )
+
+    @classmethod
+    def create_for_notes(cls, notes, user=None, note=''):
+        snapshot = {
+            'title': notes.title,
+            'file_url': notes.file_url,
+            'file_type': notes.file_type,
+            'file_size_bytes': notes.file_size_bytes,
+            'allow_download': notes.allow_download,
+            'order': notes.order,
+        }
+        return cls.objects.create(
+            notes=notes,
+            version_number=cls._next_version(notes=notes),
+            snapshot=snapshot,
+            created_by=user,
+            note=note,
+        )
+
+    def diff_from_previous(self):
+        """Return {field: (old_val, new_val)} compared to the preceding revision."""
+        filter_kw = {'lesson': self.lesson} if self.lesson_id else {'notes': self.notes}
+        prev = (
+            ContentRevision.objects.filter(**filter_kw, version_number__lt=self.version_number)
+            .order_by('-version_number')
+            .first()
+        )
+        if not prev:
+            return {}
+        changes = {}
+        for key, new_val in self.snapshot.items():
+            old_val = prev.snapshot.get(key)
+            if old_val != new_val:
+                changes[key] = (old_val, new_val)
+        return changes
+
+    def restore(self, user=None):
+        """Restore this revision's snapshot onto the target Lesson or Notes."""
+        if self.lesson_id:
+            lesson = self.lesson
+            for field in (
+                'title', 'description', 'order', 'lesson_type',
+                'publish_status', 'is_published', 'is_free_preview',
+            ):
+                if field in self.snapshot:
+                    setattr(lesson, field, self.snapshot[field])
+            sched = self.snapshot.get('scheduled_publish_at')
+            if sched:
+                from django.utils.dateparse import parse_datetime
+                lesson.scheduled_publish_at = parse_datetime(sched)
+            else:
+                lesson.scheduled_publish_at = None
+            lesson.save()
+            ContentRevision.create_for_lesson(
+                lesson, user=user, note=f"Restored from v{self.version_number}"
+            )
+            return lesson
+        if self.notes_id:
+            notes = self.notes
+            for field in ('title', 'file_url', 'file_type', 'file_size_bytes', 'allow_download', 'order'):
+                if field in self.snapshot:
+                    setattr(notes, field, self.snapshot[field])
+            notes.save()
+            ContentRevision.create_for_notes(
+                notes, user=user, note=f"Restored from v{self.version_number}"
+            )
+            return notes
+        return None
+
+
+def publish_due_scheduled_lessons():
+    """Publish all scheduled lessons whose scheduled_publish_at <= now."""
+    from django.utils import timezone
+    due = Lesson.objects.filter(
+        publish_status='scheduled',
+        scheduled_publish_at__lte=timezone.now(),
+    )
+    count = due.count()
+    for lesson in due:
+        lesson.publish_status = 'published'
+        lesson.save()
+    return count

@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
-from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed
+from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed, ContentRevision
 
 
 
@@ -229,16 +232,78 @@ class ModuleAdmin(admin.ModelAdmin):
         return super().formfield_for_manytomanyfield(db_field, request, **kwargs)
 
 
+class BaseRevisionInline(admin.TabularInline):
+    model = ContentRevision
+    extra = 0
+    can_delete = False
+    fields = ('version_number', 'created_at', 'created_by', 'note', 'diff_summary', 'restore_action')
+    readonly_fields = ('version_number', 'created_at', 'created_by', 'note', 'diff_summary', 'restore_action')
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def diff_summary(self, obj):
+        changes = obj.diff_from_previous()
+        if not changes:
+            return "Initial version" if obj.version_number == 1 else "No changes"
+        return ", ".join(f"{k}: {old!r} → {new!r}" for k, (old, new) in changes.items())
+    diff_summary.short_description = "Changes"
+
+    def restore_action(self, obj):
+        if obj.lesson_id:
+            url = reverse('admin:curriculum_lesson_restore', args=[obj.lesson_id, obj.pk])
+        elif obj.notes_id:
+            url = reverse('admin:curriculum_notes_restore', args=[obj.notes_id, obj.pk])
+        else:
+            return "-"
+        return format_html('<a class="button" href="{}">Restore</a>', url)
+    restore_action.short_description = "Rollback"
+
+
+class LessonRevisionInline(BaseRevisionInline):
+    fk_name = 'lesson'
+
+
+class NotesRevisionInline(BaseRevisionInline):
+    fk_name = 'notes'
+
+
 @admin.register(Lesson)
 class LessonAdmin(admin.ModelAdmin):
-    list_display = ('title', 'module', 'module_cohort', 'order', 'lesson_type', 'is_published', 'is_free_preview')
-    list_filter = ('module__cohort', 'lesson_type', 'is_published')
+    list_display = (
+        'title', 'module', 'module_cohort', 'order', 'lesson_type',
+        'publish_status', 'scheduled_publish_at', 'is_published', 'is_free_preview',
+    )
+    list_filter = ('module__cohort', 'lesson_type', 'publish_status', 'is_published')
     search_fields = ('title', 'module__title')
-    inlines = [VideoInline, NotesInline, MCQInline, HTMLEmbedInline]
+    inlines = [VideoInline, NotesInline, MCQInline, HTMLEmbedInline, LessonRevisionInline]
 
     def module_cohort(self, obj):
         return obj.module.cohort.name
     module_cohort.short_description = 'Cohort'
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        ContentRevision.create_for_lesson(
+            obj, user=request.user, note="Updated in admin" if change else "Created in admin"
+        )
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                '<int:object_id>/restore/<int:revision_id>/',
+                self.admin_site.admin_view(self.restore_revision_view),
+                name='curriculum_lesson_restore',
+            ),
+        ]
+        return custom + urls
+
+    def restore_revision_view(self, request, object_id, revision_id):
+        revision = get_object_or_404(ContentRevision, pk=revision_id, lesson_id=object_id)
+        revision.restore(user=request.user)
+        messages.success(request, f"Restored lesson to version {revision.version_number}.")
+        return redirect(reverse('admin:curriculum_lesson_change', args=[object_id]))
 
 
 @admin.register(Video)
@@ -256,6 +321,30 @@ class NotesAdmin(admin.ModelAdmin):
     list_display = ('title', 'lesson', 'file_type', 'order')
     list_filter = ('file_type',)
     search_fields = ('title', 'lesson__title')
+    inlines = [NotesRevisionInline]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        ContentRevision.create_for_notes(
+            obj, user=request.user, note="Updated in admin" if change else "Created in admin"
+        )
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                '<int:object_id>/restore/<int:revision_id>/',
+                self.admin_site.admin_view(self.restore_revision_view),
+                name='curriculum_notes_restore',
+            ),
+        ]
+        return custom + urls
+
+    def restore_revision_view(self, request, object_id, revision_id):
+        revision = get_object_or_404(ContentRevision, pk=revision_id, notes_id=object_id)
+        revision.restore(user=request.user)
+        messages.success(request, f"Restored notes to version {revision.version_number}.")
+        return redirect(reverse('admin:curriculum_notes_change', args=[object_id]))
 
 
 @admin.register(MCQ)
