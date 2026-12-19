@@ -24,6 +24,7 @@ class User(AbstractUser):
     github_url = models.URLField(blank=True)
     location = models.CharField(max_length=100, blank=True)
     website_url = models.URLField(blank=True)
+    leaderboard_opt_out = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         db_table = 'users'

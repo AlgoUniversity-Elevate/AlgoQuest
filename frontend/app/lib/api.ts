@@ -727,6 +727,7 @@ export const api = {
     githubUrl: string;
     location: string;
     websiteUrl: string;
+    leaderboardOptOut: boolean;
   }>): Promise<{ user: ProfileUser }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
@@ -738,31 +739,31 @@ export const api = {
   },
 
   async updateLessonCompletion(
-  lessonId: number,
-  completed: boolean
-) {
-  const token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("auth_token")
-      : null;
+    lessonId: number,
+    completed: boolean
+  ): Promise<LessonCompletionResult> {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("auth_token")
+        : null;
 
-  if (!token) {
-    throw new Error("Not authenticated");
-  }
-
-  return apiFetch(
-    `/api/progress/lesson/${lessonId}/complete`,
-    {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        completed,
-      }),
+    if (!token) {
+      throw new Error("Not authenticated");
     }
-  );
-},
+
+    return apiFetch<LessonCompletionResult>(
+      `/api/progress/lesson/${lessonId}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          completed,
+        }),
+      }
+    );
+  },
 
   async getCalendarEvents(cohortSlug: string): Promise<CalendarEventsResponse> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
@@ -974,14 +975,73 @@ export const api = {
   async getLeaderboard(
     cohortSlug: string,
     page = 1,
-    perPage = 20
+    perPage = 20,
+    options?: { scope?: "all_time" | "season"; season?: string }
   ): Promise<LeaderboardResponse> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: String(perPage),
+    });
+    if (options?.scope) params.set("scope", options.scope);
+    if (options?.season) params.set("season", options.season);
     return apiFetch<LeaderboardResponse>(
-      `/api/cohorts/${cohortSlug}/leaderboard?page=${page}&per_page=${perPage}`,
+      `/api/cohorts/${cohortSlug}/leaderboard?${params.toString()}`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
+  },
+
+  // ── Gamification v2 ───────────────────────────────────────────────────────
+
+  async getGamificationSummary(): Promise<GamificationSummary> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<GamificationSummary>("/api/gamification/summary", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getQuests(): Promise<QuestsResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<QuestsResponse>("/api/gamification/quests", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async claimQuest(userQuestId: number): Promise<ClaimQuestResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<ClaimQuestResponse>(`/api/gamification/quests/${userQuestId}/claim`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getXpHistory(page = 1, perPage = 20): Promise<XPHistoryResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<XPHistoryResponse>(`/api/gamification/xp-history?page=${page}&per_page=${perPage}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getGlobalLeaderboard(
+    season?: string,
+    page = 1,
+    perPage = 20
+  ): Promise<GlobalLeaderboardResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: String(perPage),
+    });
+    if (season) params.set("season", season);
+    return apiFetch<GlobalLeaderboardResponse>(`/api/gamification/leaderboard?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
   },
   // ── Video Notes ──────────────────────────────────────────────────────────
 
@@ -993,10 +1053,10 @@ export const api = {
     });
   },
 
-  async createLessonNote(cohortSlug: string, lessonId: number, content: string, timestamp: number): Promise<{ note: VideoNote }> {
+  async createLessonNote(cohortSlug: string, lessonId: number, content: string, timestamp: number): Promise<CreateNoteResponse> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    return apiFetch<{ note: VideoNote }>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}/notes`, {
+    return apiFetch<CreateNoteResponse>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}/notes`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ content, timestamp }),
@@ -1243,6 +1303,12 @@ export interface QuizEvaluationResult {
   score: number;
   total_questions: number;
   percentage: number;
+  passed?: boolean;
+  xpAwarded?: number;
+  totalXp?: number;
+  level?: number;
+  leveledUp?: boolean;
+  levelInfo?: GamificationLevelInfo;
   results: {
     question_id: number;
     selected_index: number;
@@ -1250,6 +1316,28 @@ export interface QuizEvaluationResult {
     is_correct: boolean;
     explanation: string;
   }[];
+}
+
+export interface LessonCompletionResult {
+  completed: boolean;
+  streakDay: number;
+  xpAwarded?: number;
+  totalXp?: number;
+  level?: number;
+  leveledUp?: boolean;
+  levelInfo?: GamificationLevelInfo;
+  freezeUsed?: boolean;
+  milestoneXpAwarded?: number;
+  freezeTokensGranted?: number;
+}
+
+export interface CreateNoteResponse {
+  note: VideoNote;
+  xpAwarded?: number;
+  totalXp?: number;
+  level?: number;
+  leveledUp?: boolean;
+  dailyRewardsUsed?: number;
 }
 
 export interface CurriculumLesson {
@@ -1375,6 +1463,7 @@ export interface ProfileUser {
   githubUrl: string;
   location: string;
   websiteUrl: string;
+  leaderboardOptOut?: boolean;
   dateJoined: string;
 }
 
@@ -1433,6 +1522,111 @@ export interface ActivityDayData {
   notesTaken?: number;
 }
 
+export interface GamificationLevelInfo {
+  level: number;
+  title: string;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  xpIntoLevel: number;
+  xpToNextLevel: number;
+  progressPercent: number;
+}
+
+export interface GamificationStats {
+  level: number;
+  levelTitle: string;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  xpIntoLevel: number;
+  xpToNextLevel: number;
+  progressPercent: number;
+  freezeTokens: number;
+  maxFreezeTokens: number;
+}
+
+export interface XPEventItem {
+  id: number;
+  sourceType: string;
+  sourceLabel: string;
+  amount: number;
+  cohortSlug: string | null;
+  cohortName: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StreakFreezeLogItem {
+  coveredDate: string;
+  source: string;
+}
+
+export interface QuestItem {
+  id: number;
+  questId: number;
+  slug: string;
+  title: string;
+  description: string;
+  period: "daily" | "weekly";
+  metric: string;
+  targetValue: number;
+  progressValue: number;
+  xpReward: number;
+  freezeTokenReward: number;
+  periodStart: string;
+  periodEnd: string;
+  isCompleted: boolean;
+  isClaimed: boolean;
+  canClaim: boolean;
+  completedAt: string | null;
+  claimedAt: string | null;
+}
+
+export interface QuestsResponse {
+  daily: QuestItem[];
+  weekly: QuestItem[];
+  dailyResetsAt: string;
+  weeklyResetsAt: string;
+}
+
+export interface ClaimQuestResponse {
+  claimed: boolean;
+  alreadyClaimed: boolean;
+  xpAwarded: number;
+  freezeTokensGranted: number;
+  totalXp: number;
+  level: number;
+  leveledUp: boolean;
+  levelInfo: GamificationLevelInfo;
+  quest: QuestItem;
+}
+
+export interface GamificationSummary {
+  gamification: GamificationStats;
+  streak: {
+    currentStreak: number;
+    longestStreak: number;
+    totalActiveDays: number;
+    lastActiveDate: string | null;
+  };
+  questsSummary: {
+    dailyCompleted: number;
+    dailyTotal: number;
+    weeklyCompleted: number;
+    weeklyTotal: number;
+    claimableCount: number;
+  };
+}
+
+export interface XPHistoryResponse {
+  events: XPEventItem[];
+  page: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  totalCount: number;
+}
+
 export interface ProfileData {
   user: ProfileUser;
   stats: {
@@ -1445,6 +1639,9 @@ export interface ProfileData {
     mcqAccuracy: number;
     totalMcqAttempts: number;
   };
+  gamification?: GamificationStats;
+  recentXpEvents?: XPEventItem[];
+  freezeLogs?: StreakFreezeLogItem[];
   enrollments: ProfileEnrollment[];
   activityHeatmap: { date: string; count: number; events: { type: 'lesson' | 'quiz' | 'note' | 'project'; label: string }[] }[];
   recentActivity: { lessonTitle: string; cohortName: string; completedAt: string }[];
@@ -1535,21 +1732,52 @@ export interface LessonPost {
 }
 
 // ── Leaderboard types ────────────────────────────────────────────────────────
+export interface LeaderboardSeason {
+  id: number;
+  slug: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+}
+
 export interface LeaderboardEntry {
   userId: number;
   name: string;
   avatar: string;
   rank: number;
   score: number;
+  totalXp?: number;
+  seasonalXp?: number;
+  level?: number;
   lessonsCompleted: number;
   currentStreak: number;
   longestStreak: number;
   totalActiveDays: number;
   mcqScore: number;
   mcqAccuracy: number;
+  scoreBreakdown?: {
+    lessons: number;
+    mcq: number;
+    streak: number;
+    activeDays: number;
+  };
   isCurrentUser: boolean;
   percentile: number | null;
 }
+
+export interface RelativeRankingContext {
+  neighbors: LeaderboardEntry[];
+  pointsToNextRank: number;
+  pointsToTop10: number | null;
+  cohortProgress: {
+    userProgressPercent: number;
+    cohortAverageProgressPercent: number;
+    cohortMedianProgressPercent: number;
+    totalLessons: number;
+  } | null;
+}
+
 export interface LeaderboardResponse {
   cohort: {
     id: number;
@@ -1557,6 +1785,10 @@ export interface LeaderboardResponse {
     slug: string;
     icon: string;
   };
+  scope?: "all_time" | "season";
+  optedOut?: boolean;
+  activeSeason?: LeaderboardSeason | null;
+  seasons?: LeaderboardSeason[];
   totalMembers: number;
   currentUserEntry: LeaderboardEntry | null;
   podium: LeaderboardEntry[];
@@ -1564,6 +1796,21 @@ export interface LeaderboardResponse {
   page: number;
   totalPages: number;
   hasNextPage: boolean;
+  relativeContext?: RelativeRankingContext | null;
+}
+
+export interface GlobalLeaderboardResponse {
+  activeSeason: LeaderboardSeason | null;
+  seasons: LeaderboardSeason[];
+  optedOut: boolean;
+  totalMembers: number;
+  currentUserEntry: LeaderboardEntry | null;
+  podium: LeaderboardEntry[];
+  entries: LeaderboardEntry[];
+  page: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  relativeContext: RelativeRankingContext | null;
 }
 
 // ── Search types ─────────────────────────────────────────────────────────────

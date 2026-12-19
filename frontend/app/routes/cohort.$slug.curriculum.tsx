@@ -4,6 +4,7 @@ import { formatDuration } from "~/lib/utils";
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router";
 import { useAuth } from "~/lib/auth";
+import { useToast } from "~/lib/toast";
 import {
   api,
   type CurriculumModule,
@@ -1427,6 +1428,7 @@ function AIQuizSection({
   quizAttempt?: GeneratedQuizAttempt | null;
 }) {
   // --- Component State ---
+  const toast = useToast();
   const [questions, setQuestions] = useState<GeneratedQuizQuestion[]>(generatedQuiz || []);
   const [attempt, setAttempt] = useState<GeneratedQuizAttempt | null>(quizAttempt || null);
   const [currentIndex, setCurrentIndex] = useState(0); // Current active question in stepped card view
@@ -1467,6 +1469,13 @@ function AIQuizSection({
       setResults(res);
       setAttempt({ id: 0, score: res.score, totalQuestions: res.total_questions, attemptedAt: new Date().toISOString() });
       setCurrentIndex(0);
+      if (res.xpAwarded && res.xpAwarded > 0) {
+        toast.success(
+          res.leveledUp
+            ? `+${res.xpAwarded} XP — AI Quiz passed! Level ${res.level} unlocked!`
+            : `+${res.xpAwarded} XP — AI Quiz passed!`
+        );
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -1885,6 +1894,7 @@ function LessonContent({
   onToggleBookmark?: (lessonId: number, e: React.MouseEvent) => void;
   focusMode?: boolean;
 }) {
+  const toast = useToast();
   const showVideo = !!lesson.video;
   const showNotes = !!(lesson.notes && lesson.notes.length > 0);
   const showMCQ = !!(lesson.mcqs && lesson.mcqs.length > 0);
@@ -1923,10 +1933,17 @@ function LessonContent({
     if (!noteContent.trim()) return;
     setNoteSaving(true);
     try {
-      const { note } = await api.createLessonNote(cohortSlug, lesson.id, noteContent.trim(), noteTimestamp);
+      const { note, xpAwarded, leveledUp, level } = await api.createLessonNote(cohortSlug, lesson.id, noteContent.trim(), noteTimestamp);
       setVideoNotes((prev) => [...prev, note].sort((a, b) => a.timestamp - b.timestamp));
       setAddingNote(false);
       setNoteContent("");
+      if (xpAwarded && xpAwarded > 0) {
+        toast.success(
+          leveledUp
+            ? `+${xpAwarded} XP — Note saved! Level ${level} unlocked!`
+            : `+${xpAwarded} XP — Note saved!`
+        );
+      }
     } finally {
       setNoteSaving(false);
     }
@@ -2265,6 +2282,7 @@ export default function CurriculumPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const toast = useToast();
 
   const [curriculum, setCurriculum] = useState<CurriculumResponse | null>(null);
   const [currentLesson, setCurrentLesson] = useState<CurriculumLesson | null>(
@@ -2481,7 +2499,25 @@ export default function CurriculumPage() {
       return prev;
     });
     try {
-      await api.updateLessonCompletion(lessonId, completed);
+      const res = await api.updateLessonCompletion(lessonId, completed);
+      if (completed && res) {
+        const parts: string[] = [];
+        if (res.xpAwarded && res.xpAwarded > 0) {
+          parts.push(`+${res.xpAwarded} XP`);
+        }
+        if (res.milestoneXpAwarded && res.milestoneXpAwarded > 0) {
+          parts.push(`+${res.milestoneXpAwarded} XP 7-day streak bonus!`);
+        }
+        if (res.freezeUsed) {
+          parts.push("Streak freeze used to protect your streak");
+        }
+        if (res.leveledUp && res.level) {
+          parts.push(`Level ${res.level} unlocked!`);
+        }
+        if (parts.length > 0) {
+          toast.success(parts.join(" · "));
+        }
+      }
     } catch (err) {
       console.error(err);
       // Rollback on error

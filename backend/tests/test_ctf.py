@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from ctf.models import CTFEvent, Challenge, Hint, Solve, Submission
+from ctf.models import CTFEvent, Challenge, Hint, Solve, Submission, Team, TeamMember
 from ctf.scoring import build_scoreboard
 
 User = get_user_model()
@@ -132,6 +132,19 @@ class CompetitionTests(APITestCase):
         self.client.force_authenticate(user)
         return self.client.post(f'{self.base}/register', {'action': 'create', 'name': name}, format='json')
 
+    def _create_score_team(self, name, *users):
+        team = Team.objects.create(
+            event=self.event,
+            name=name,
+            captain=users[0],
+            is_solo=len(users) == 1,
+        )
+        TeamMember.objects.bulk_create([
+            TeamMember(event=self.event, team=team, user=user)
+            for user in users
+        ])
+        return team
+
     def test_must_register_before_playing(self):
         self.client.force_authenticate(self.a)
         r = self.client.get(f'{self.base}/challenges')
@@ -246,6 +259,59 @@ class CompetitionTests(APITestCase):
         self.assertEqual(r.data['rows'][0]['score'], 100)
         self.assertNotIn('@', str(r.data))
         self.assertEqual(r.data['me']['solved'], 1)
+
+    def test_public_scoreboard_excludes_opted_out_solo_user(self):
+        opted_out = make_user(4, leaderboard_opt_out=True)
+        visible_team = self._create_score_team('Visible solo', self.a)
+        self._create_score_team('Private solo', opted_out)
+        Solve.objects.create(challenge=self.ch, team=visible_team, user=self.a)
+        Solve.objects.create(
+            challenge=make_challenge(self.event, title='Private solve'),
+            team=Team.objects.get(name='Private solo'),
+            user=opted_out,
+        )
+
+        response = self.client.get(f'{self.base}/scoreboard')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['rows']), 1)
+        self.assertEqual(response.data['rows'][0]['team'], 'Visible solo')
+        self.assertEqual(response.data['rows'][0]['score'], 100)
+        self.assertNotIn('P4', str(response.data))
+        self.assertNotIn('Private solo', str(response.data))
+
+    def test_public_scoreboard_anonymizes_mixed_team_and_excludes_private_solves(self):
+        opted_out = make_user(4, leaderboard_opt_out=True)
+        team = self._create_score_team('Secret P4 identity', self.a, opted_out)
+        private_challenge = make_challenge(self.event, title='Private solve')
+        Solve.objects.create(challenge=self.ch, team=team, user=self.a)
+        Solve.objects.create(challenge=private_challenge, team=team, user=opted_out)
+
+        response = self.client.get(f'{self.base}/scoreboard')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['rows']), 1)
+        row = response.data['rows'][0]
+        self.assertEqual(row['team'], f'Team {team.id}')
+        self.assertEqual(row['score'], 100)
+        self.assertEqual(row['solves'], 1)
+        self.assertNotIn('Secret P4 identity', str(response.data))
+        self.assertNotIn('P4', str(response.data))
+        self.assertNotIn('members', row)
+
+    def test_public_scoreboard_preserves_opted_in_team_score_and_name(self):
+        team = self._create_score_team('Public team', self.a, self.b)
+        second_challenge = make_challenge(self.event, title='Second solve')
+        Solve.objects.create(challenge=self.ch, team=team, user=self.a)
+        Solve.objects.create(challenge=second_challenge, team=team, user=self.b)
+
+        response = self.client.get(f'{self.base}/scoreboard')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['rows']), 1)
+        self.assertEqual(response.data['rows'][0]['team'], 'Public team')
+        self.assertEqual(response.data['rows'][0]['score'], 200)
+        self.assertEqual(response.data['rows'][0]['solves'], 2)
 
 
 class SeedCommandTests(APITestCase):

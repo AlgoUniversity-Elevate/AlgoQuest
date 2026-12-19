@@ -39,6 +39,7 @@ export default function CohortHub() {
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [currentUserEntry, setCurrentUserEntry] =
     useState<LeaderboardEntry | null>(null);
+  const [leaderboardOptedOut, setLeaderboardOptedOut] = useState(false);
   const [nextLessonId, setNextLessonId] = useState<number | null>(null);
   const [progress, setProgress] = useState<OverallProgress | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,8 +77,14 @@ export default function CohortHub() {
 
           api
             .getLeaderboard(slug)
-            .then((res) => setCurrentUserEntry(res.currentUserEntry))
-            .catch(() => setCurrentUserEntry(null));
+            .then((res) => {
+              setCurrentUserEntry(res.currentUserEntry);
+              setLeaderboardOptedOut(!!res.optedOut);
+            })
+            .catch(() => {
+              setCurrentUserEntry(null);
+              setLeaderboardOptedOut(false);
+            });
 
           api
             .getContinueLearning(slug)
@@ -401,17 +408,21 @@ export default function CohortHub() {
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted">Your Rank</span>
                       <span className="text-sm font-bold text-foreground">
-                        {currentUserEntry
-                          ? `#${currentUserEntry.rank}`
-                          : "Unranked"}
+                        {leaderboardOptedOut
+                          ? "Hidden (Opted out)"
+                          : currentUserEntry
+                            ? `#${currentUserEntry.rank}`
+                            : "Unranked"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted">Total Points</span>
                       <span className="text-sm font-bold text-foreground">
-                        {currentUserEntry
-                          ? `${currentUserEntry.score.toLocaleString()} pts`
-                          : "—"}
+                        {leaderboardOptedOut
+                          ? "Private"
+                          : currentUserEntry
+                            ? `${currentUserEntry.score.toLocaleString()} pts`
+                            : "—"}
                       </span>
                     </div>
                   </div>
