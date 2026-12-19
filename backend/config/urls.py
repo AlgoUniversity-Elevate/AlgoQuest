@@ -35,6 +35,8 @@ urlpatterns = [
     path('api/profile', progress_views.profile_view, name='profile'),
     # Knowledge Base routes
     path('api/knowledge-base', include('knowledge_base.urls')),
+    # Cohort Community routes
+    path('api/community/', include('community.urls')),
     # Security / content-protection event logging
     path('api/security', include('security.urls')),
     # Device binding (single-device login) routes

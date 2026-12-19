@@ -9,6 +9,25 @@
 
 import { AnalyticsEvent, apiHeaders, track } from "~/lib/analytics";
 
+export interface CommunityReply {
+  id: number;
+  body: string;
+  author: { id: number; name: string };
+  createdAt: string;
+}
+
+export interface CommunityThread {
+  id: number;
+  title: string;
+  body: string;
+  kind: "discussion" | "question" | "announcement";
+  isPinned: boolean;
+  acceptedReplyId: number | null;
+  author: { id: number; name: string };
+  createdAt: string;
+  replies: CommunityReply[];
+}
+
 // Configuration - Django backend URL
 // In production, this should be empty string (same domain) or the full URL
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -777,6 +796,53 @@ export const api = {
     if (!token) throw new Error("Not authenticated");
     return apiFetch<KnowledgeBaseResponse>(`/api/knowledge-base/${cohortSlug}`, {
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async getCommunityThreads(cohortSlug: string): Promise<{ threads: CommunityThread[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ threads: CommunityThread[] }>(`/api/community/${cohortSlug}/threads`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async createCommunityThread(cohortSlug: string, data: { title: string; body: string; kind: string }): Promise<{ thread: CommunityThread }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ thread: CommunityThread }>(`/api/community/${cohortSlug}/threads`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+  },
+
+  async createCommunityReply(cohortSlug: string, threadId: number, body: string): Promise<{ reply: CommunityReply }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ reply: CommunityReply }>(`/api/community/${cohortSlug}/threads/${threadId}/replies`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body }),
+    });
+  },
+
+  async pinCommunityThread(cohortSlug: string, threadId: number): Promise<{ thread: CommunityThread }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ thread: CommunityThread }>(`/api/community/${cohortSlug}/threads/${threadId}/pin`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async acceptCommunityReply(cohortSlug: string, threadId: number, replyId: number | null): Promise<{ thread: CommunityThread }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ thread: CommunityThread }>(`/api/community/${cohortSlug}/threads/${threadId}/accepted-reply`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ replyId }),
     });
   },
 
