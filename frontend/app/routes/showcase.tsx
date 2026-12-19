@@ -1,6 +1,5 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
-"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
