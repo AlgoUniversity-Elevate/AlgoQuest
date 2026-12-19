@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -116,7 +117,6 @@ describe("ThemeProvider / useTheme", () => {
         <ThemeConsumer />
       </ThemeProvider>
     );
-    // After the effect runs (synchronous in test environment):
     expect(screen.getByTestId("theme").textContent).toBe("crimson");
   });
 
@@ -128,6 +128,26 @@ describe("ThemeProvider / useTheme", () => {
       </ThemeProvider>
     );
     expect(screen.getByTestId("mode").textContent).toBe("light");
+  });
+
+  it("preserves stored theme and color mode inside StrictMode", () => {
+    localStorage.setItem("algoquest-theme", "crimson");
+    localStorage.setItem("algoquest-color-mode", "light");
+
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <ThemeConsumer />
+        </ThemeProvider>
+      </StrictMode>
+    );
+
+    expect(screen.getByTestId("theme").textContent).toBe("crimson");
+    expect(screen.getByTestId("mode").textContent).toBe("light");
+    expect(localStorage.getItem("algoquest-theme")).toBe("crimson");
+    expect(localStorage.getItem("algoquest-color-mode")).toBe("light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("crimson");
+    expect(document.documentElement.getAttribute("data-color-mode")).toBe("light");
   });
 
   it("throws when useTheme is used outside ThemeProvider", () => {

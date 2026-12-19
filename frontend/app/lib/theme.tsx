@@ -66,22 +66,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-color-mode", colorMode);
-    localStorage.setItem(COLOR_MODE_KEY, colorMode);
   }, [colorMode]);
 
   const setTheme = (newTheme: ThemePreset) => {
     track(AnalyticsEvent.THEME_CHANGED, { kind: "preset", value: newTheme });
+    localStorage.setItem(STORAGE_KEY, newTheme);
     setThemeState(newTheme);
   };
 
   const toggleColorMode = () => {
-    track(AnalyticsEvent.THEME_CHANGED, { kind: "color_mode", value: colorMode === "dark" ? "light" : "dark" });
-    setColorMode((prev) => (prev === "dark" ? "light" : "dark"));
+    const newMode = colorMode === "dark" ? "light" : "dark";
+    track(AnalyticsEvent.THEME_CHANGED, { kind: "color_mode", value: newMode });
+    localStorage.setItem(COLOR_MODE_KEY, newMode);
+    setColorMode(newMode);
   };
 
   return (
