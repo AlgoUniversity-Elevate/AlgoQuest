@@ -33,6 +33,7 @@ urlpatterns = [
     # Progress & Profile routes
     path('api/progress', include('progress.urls')),
     path('api/profile', progress_views.profile_view, name='profile'),
+    path('api/admin/students/<str:user_id>/360', progress_views.admin_student_360_view, name='admin-student-360'),
     # Knowledge Base routes
     path('api/knowledge-base', include('knowledge_base.urls')),
     # Security / content-protection event logging
