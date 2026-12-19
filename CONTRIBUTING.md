@@ -290,3 +290,12 @@ If the answer to these questions is yes, you are on the right track.
 ## Licensing of contributions
 
 By submitting a contribution you agree that it is licensed under the [Apache License 2.0](https://github.com/AlgoUniversity-Elevate/AlgoQuest/blob/main/LICENSE), as described in Section 5 of that license. The AlgoUniversity name and logos are not licensed for reuse (see [TRADEMARKS.md](https://github.com/AlgoUniversity-Elevate/AlgoQuest/blob/main/TRADEMARKS.md)).
+
+## Agent Skills & Non-Product Files (`.agents/skills`)
+
+Local AI agent skill bundles under `.agents/skills/` (previously 298 tracked files / 39,304 lines / ~2.0 MB) are **not tracked** in this repository and are ignored via `.gitignore` (under `.agents/`).
+
+- **Decision:** Ignore (keep locally only; do not commit).
+- **Why:** Reduces clone size and avoids noisy diffs from vendored third-party skill bundles that are not part of the AlgoQuest runtime or CI workflows.
+- **Note on archives:** No `.zip`/`.tar`/`.gz` archives were found under `.agents/skills/`.
+- **Local setup:** Contributors who use agent skills can keep them locally in `.agents/skills/` without affecting Git status.
