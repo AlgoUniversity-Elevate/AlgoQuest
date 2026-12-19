@@ -42,6 +42,8 @@ import {
   BookOpen,
 } from "lucide-react";
 
+import FlashcardReviewWidget from "~/components/FlashcardReviewWidget";
+
 export function meta() {
   return [
     { title: "Dashboard - AlgoUniversity" },
@@ -201,6 +203,8 @@ export default function Dashboard() {
               Track your progress and continue learning.
             </p>
           </div>
+
+          <FlashcardReviewWidget />
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

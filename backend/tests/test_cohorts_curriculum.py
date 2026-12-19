@@ -1,3 +1,6 @@
+from datetime import timedelta
+from django.utils import timezone
+from curriculum.models import FlashcardReview
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.urls import reverse
@@ -181,6 +184,121 @@ class CurriculumModelsAndViewsTests(APITestCase):
             order=1,
         )
         self.assertIn("Demo —", str(embed))
+
+    def create_review_card(self):
+        return Flashcard.objects.create(
+            user=self.user,
+            lesson=self.lesson_preview,
+            front="Binary search complexity?",
+            back="O(log n)",
+        )
+
+    def test_due_flashcards(self):
+        card = self.create_review_card()
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(reverse("due-flashcards"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["flashcards"][0]["id"], card.id)
+
+    def test_review_flashcard(self):
+        card = self.create_review_card()
+        self.client.force_authenticate(user=self.user)
+
+        url = reverse("review-flashcard", args=[card.id])
+
+        response = self.client.post(
+            url, {"quality": 4}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(response.data["streakDay"], 1)
+
+        review = FlashcardReview.objects.get(flashcard=card)
+
+        self.assertEqual(review.repetitions, 1)
+        self.assertEqual(review.interval, 1)
+        self.assertEqual(review.ease, 2.5)
+        self.assertEqual(
+            review.due,
+            timezone.localdate() + timedelta(days=1)
+        )
+
+    def test_invalid_flashcard_quality(self):
+        card = self.create_review_card()
+        self.client.force_authenticate(user=self.user)
+
+        url = reverse("review-flashcard", args=[card.id])
+
+        for quality in [-1, 6, "4", True, 2.5, None]:
+            response = self.client.post(
+                url, {"quality": quality}, format="json"
+            )
+
+            self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(
+            FlashcardReview.objects.filter(flashcard=card).exists()
+        )
+
+    def test_future_flashcard_excluded(self):
+        card = self.create_review_card()
+        self.client.force_authenticate(user=self.user)
+
+        FlashcardReview.objects.create(
+            flashcard=card,
+            due=timezone.localdate() + timedelta(days=5)
+        )
+
+        response = self.client.get(reverse("due-flashcards"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+
+    def test_duplicate_flashcard_review(self):
+        card = self.create_review_card()
+        self.client.force_authenticate(user=self.user)
+
+        url = reverse("review-flashcard", args=[card.id])
+
+        first = self.client.post(url, {"quality": 4}, format="json")
+        second = self.client.post(url, {"quality": 4}, format="json")
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 409)
+
+    def test_flashcard_authentication_required(self):
+        card = self.create_review_card()
+
+        response = self.client.get(reverse("due-flashcards"))
+        self.assertIn(response.status_code, [401, 403])
+
+        url = reverse("review-flashcard", args=[card.id])
+        response = self.client.post(url, {"quality": 4}, format="json")
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_flashcard_user_isolation(self):
+        card = self.create_review_card()
+
+        other_user = User.objects.create_user(
+            username="other@example.com",
+            email="other@example.com",
+            password="TestPassword123!"
+        )
+
+        self.client.force_authenticate(user=other_user)
+
+        response = self.client.get(reverse("due-flashcards"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+
+        url = reverse("review-flashcard", args=[card.id])
+        response = self.client.post(url, {"quality": 4}, format="json")
+
+        self.assertEqual(response.status_code, 404)
 
     def test_flashcard_model(self):
         fc = Flashcard.objects.create(

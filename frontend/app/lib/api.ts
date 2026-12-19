@@ -1128,6 +1128,44 @@ export const api = {
       // Fail silently for background sync
     }
   },
+  async getDueFlashcards(): Promise<{
+    count: number;
+    flashcards: Flashcard[];
+  }> {
+    return apiFetch<{
+      count: number;
+      flashcards: Flashcard[];
+    }>("/api/curriculum/flashcards/due");
+  },
+
+  async reviewFlashcard(
+    flashcardId: number,
+    quality: number
+  ): Promise<{
+    flashcard_id: number;
+    repetitions: number;
+    interval: number;
+    ease: number;
+    due: string;
+    last_reviewed: string;
+    streakDay: number;
+  }> {
+    return apiFetch<{
+      flashcard_id: number;
+      repetitions: number;
+      interval: number;
+      ease: number;
+      due: string;
+      last_reviewed: string;
+      streakDay: number;
+    }>(
+      `/api/curriculum/flashcards/${flashcardId}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ quality }),
+      }
+    );
+  },
   async generateFlashcards(lessonId: number): Promise<{ flashcards: Flashcard[] }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");

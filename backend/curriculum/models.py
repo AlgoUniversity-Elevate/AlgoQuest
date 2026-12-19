@@ -4,8 +4,10 @@ import mutagen
 import yt_dlp
 import datetime
 import logging
+from django.utils import timezone
 from django.conf import settings
 from django.db import models
+from .sm2 import next_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -433,9 +435,17 @@ class Flashcard(models.Model):
         on_delete=models.CASCADE,
         related_name='flashcards'
     )
-    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name='flashcards')
-    front = models.TextField(help_text="The question, concept, or term")
-    back = models.TextField(help_text="The answer or definition")
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+        related_name='flashcards'
+    )
+    front = models.TextField(
+        help_text="The question, concept, or term"
+    )
+    back = models.TextField(
+        help_text="The answer or definition"
+    )
     order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -444,6 +454,42 @@ class Flashcard(models.Model):
 
     def __str__(self):
         return f"Flashcard for {self.lesson.title}: {self.front[:50]}"
+
+
+class FlashcardReview(models.Model):
+    flashcard = models.OneToOneField(
+        'Flashcard',
+        on_delete=models.CASCADE,
+        related_name='review'
+    )
+    ease = models.FloatField(default=2.5)
+    interval = models.PositiveIntegerField(default=0)
+    repetitions = models.PositiveIntegerField(default=0)
+    due = models.DateField(
+        default=datetime.date.today,
+        db_index=True
+    )
+    last_reviewed = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+    def record_review(self, quality):
+        self.repetitions, self.interval, self.ease = next_schedule(
+            self.repetitions,
+            self.interval,
+            self.ease,
+            quality
+        )
+
+        self.last_reviewed = timezone.now()
+        self.due = timezone.localdate(self.last_reviewed) + datetime.timedelta(
+            days=self.interval
+        )
+
+        self.save()
+
+    def __str__(self):
+        return f"Review for flashcard {self.flashcard_id} - Due: {self.due}"
 
 
 # ==============================================================================
