@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Search, PlayCircle, BookOpen, FileQuestion, X, FileText, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router";
+import { formatTranscriptTime } from "~/components/curriculum/VideoTranscript";
 import { fetchSearchIndex, type SearchItem } from "~/lib/api";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 
@@ -16,6 +17,7 @@ export function GlobalSearch({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SearchItem[]>([]);
+  const [transcriptMatches, setTranscriptMatches] = useState<{ query: string; items: SearchItem[] } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,17 +39,22 @@ export function GlobalSearch({
   }, []);
 
   useEffect(() => {
-    if (isOpen && !hasFetched && !isLoading) {
-      setIsLoading(true);
-      fetchSearchIndex(cohortSlug)
-        .then((res) => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setIsLoading(true);
+    setHasFetched(false);
+    setTranscriptMatches(null);
+    fetchSearchIndex(cohortSlug)
+      .then((res) => {
+        if (!cancelled) {
           setItems(res.items || []);
           setHasFetched(true);
-        })
-        .catch(console.error)
-        .finally(() => setIsLoading(false));
-    }
-  }, [isOpen, cohortSlug, hasFetched, isLoading]);
+        }
+      })
+      .catch(() => { if (!cancelled) setItems([]); })
+      .finally(() => { if (!cancelled) setIsLoading(false); });
+    return () => { cancelled = true; };
+  }, [isOpen, cohortSlug]);
 
   useEffect(() => {
     if (isOpen) {
@@ -70,11 +77,24 @@ export function GlobalSearch({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isOpen]);
 
-  const filteredItems = items.filter(item => 
-    item.title.toLowerCase().includes(query.toLowerCase()) || 
-    item.moduleTitle.toLowerCase().includes(query.toLowerCase())
-  );
+  useEffect(() => {
+    const q = query.trim();
+    if (!isOpen || q.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      fetchSearchIndex(cohortSlug, q).then((response) => {
+        if (!cancelled) setTranscriptMatches({ query: q, items: response.items.filter((item) => item.timestamp !== undefined) });
+      }).catch(() => {});
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [query, isOpen, cohortSlug]);
 
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredItems = [
+    ...items.filter(item => item.title.toLowerCase().includes(normalizedQuery) ||
+      item.moduleTitle.toLowerCase().includes(normalizedQuery)),
+    ...(transcriptMatches?.query === query.trim() ? transcriptMatches.items : []),
+  ];
   useEffect(() => {
     const q = query.trim();
     if (!isOpen || q.length < 2 || !hasFetched) return;
@@ -96,7 +116,8 @@ export function GlobalSearch({
     setIsOpen(false);
     const targetSlug = item.cohortSlug || cohortSlug;
     if (targetSlug) {
-      navigate(`/cohort/${targetSlug}/curriculum?lessonId=${item.lessonId}`);
+      const timestamp = item.timestamp !== undefined ? `&t=${item.timestamp}` : "";
+      navigate(`/cohort/${targetSlug}/curriculum?lessonId=${item.lessonId}${timestamp}`);
     }
   };
 
@@ -167,7 +188,9 @@ export function GlobalSearch({
                         </div>
                         <div className="text-xs text-muted truncate">
                           {item.moduleTitle} • <span className="capitalize">{item.type}</span>
+                          {item.timestamp !== undefined && ` · ${formatTranscriptTime(item.timestamp)}`}
                         </div>
+                        {item.excerpt && <div className="text-xs text-muted truncate">{item.excerpt}</div>}
                       </div>
                     </button>
                   ))}

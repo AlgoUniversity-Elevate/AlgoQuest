@@ -570,6 +570,10 @@ export const api = {
   },
 
 
+  async getLessonTranscript(cohortSlug: string, lessonId: number): Promise<LessonTranscript> {
+    return apiFetch<LessonTranscript>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}/transcript`);
+  },
+
   async getLesson(cohortSlug: string, lessonId: number): Promise<{ lesson: CurriculumLesson }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     return apiFetch<{ lesson: CurriculumLesson }>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}`, {
@@ -1177,6 +1181,18 @@ export const api = {
 
 
 
+export interface TranscriptEntry {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface LessonTranscript {
+  entries: TranscriptEntry[];
+  status: "pending" | "processing" | "ready" | "unavailable" | "failed";
+  vtt: string;
+}
+
 export interface CurriculumVideo {
   id: number;
   title: string;
@@ -1575,14 +1591,17 @@ export interface SearchItem {
   moduleId: number;
   moduleTitle: string;
   cohortSlug?: string;
+  timestamp?: number;
+  excerpt?: string;
 }
 
 export interface SearchIndexResponse {
   items: SearchItem[];
 }
 
-export async function fetchSearchIndex(cohortSlug?: string): Promise<SearchIndexResponse> {
-  return apiFetch<SearchIndexResponse>(`/api/curriculum/${cohortSlug || 'all'}/search-index`);
+export async function fetchSearchIndex(cohortSlug?: string, query?: string): Promise<SearchIndexResponse> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  return apiFetch<SearchIndexResponse>(`/api/curriculum/${cohortSlug || 'all'}/search-index${params}`);
 }
 
 

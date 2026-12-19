@@ -14,6 +14,7 @@ An open-source, cohort-based learning platform (LMS). Browse programs, enroll, f
 - Course player with curriculum, notes, bookmarks and a knowledge base.
 - Dashboard and leaderboard.
 - AI flashcards and quiz generation (Groq, with NVIDIA NIM as fallback).
+- Interactive video transcripts and search (see [docs/video-transcripts.md](docs/video-transcripts.md))
 - Capture-the-flag arena (see [docs/ctf.md](docs/ctf.md))
 - Passwordless OTP login and single-device account binding
 - Product analytics with PostHog (see [docs/analytics/posthog.md](docs/analytics/posthog.md))

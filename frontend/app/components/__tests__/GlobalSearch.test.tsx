@@ -130,3 +130,21 @@ describe("GlobalSearch Component", () => {
     expect(screen.queryByPlaceholderText("Search lessons, notes, videos...")).not.toBeInTheDocument();
   });
 });
+
+it("opens a transcript match at its timestamp", async () => {
+  vi.mocked(fetchSearchIndex).mockImplementation(async (_slug, query) => ({
+    items: query ? [{
+      id: "transcript-7", type: "video", title: "Lecture", lessonId: 7,
+      moduleId: 1, moduleTitle: "Algorithms", cohortSlug: "course",
+      timestamp: 65.25, excerpt: "Binary search",
+    }] : [],
+  }));
+  const user = userEvent.setup();
+  render(<GlobalSearch />);
+  await user.click(screen.getByRole("button", { name: "Search (Cmd+K)" }));
+  await user.type(screen.getByPlaceholderText("Search lessons, notes, videos..."), "Binary");
+  const result = await screen.findByRole("button", { name: /Lecture.*1:05.*Binary search/ });
+  await user.click(result);
+  expect(mockNavigate).toHaveBeenCalledWith("/cohort/course/curriculum?lessonId=7&t=65.25");
+  vi.mocked(fetchSearchIndex).mockResolvedValue({ items: mockSearchItems as any });
+});

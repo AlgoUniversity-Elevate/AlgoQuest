@@ -19,7 +19,7 @@ import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
-from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
+from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript, parse_vtt
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +466,8 @@ def admin_curriculum_detail(request, cohort_slug):
 @permission_classes([AllowAny])
 def search_index(request, cohort_slug):
     items = []
+    transcript_items = []
+    query = request.query_params.get('q', '').strip()[:200]
     
     if cohort_slug == 'all':
         if not request.user.is_authenticated:
@@ -510,6 +512,24 @@ def search_index(request, cohort_slug):
                     'cohortSlug': cohort.slug,
                 })
                 
+                if query and len(query) >= 2 and hasattr(lesson, 'video'):
+                    video = lesson.video
+                    if query.casefold() in video.transcript.casefold():
+                        for cue in parse_vtt(video.transcript_vtt):
+                            if query.casefold() in cue['text'].casefold():
+                                transcript_items.append({
+                                    'id': f"transcript-{video.id}",
+                                    'type': 'video',
+                                    'title': video.title or lesson.title,
+                                    'lessonId': lesson.id,
+                                    'moduleId': module.id,
+                                    'moduleTitle': module.title,
+                                    'cohortSlug': cohort.slug,
+                                    'timestamp': cue['start'],
+                                    'excerpt': cue['text'],
+                                })
+                                break
+
                 if hasattr(lesson, 'video') and lesson.video.title and lesson.video.title != lesson.title:
                     items.append({
                         'id': f"video-{lesson.video.id}",
@@ -533,7 +553,7 @@ def search_index(request, cohort_slug):
                             'cohortSlug': cohort.slug,
                         })
 
-    return Response({'items': items})
+    return Response({'items': items + transcript_items})
 
 
 @api_view(['POST'])
@@ -997,3 +1017,28 @@ def sync_lesson_video_duration(request, cohort_slug, lesson_id):
         'estimatedDurationSeconds': lesson.estimated_duration_seconds
     })
 
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def lesson_transcript(request, cohort_slug, lesson_id):
+    try:
+        lesson = Lesson.objects.select_related('module__cohort', 'video').get(
+            pk=lesson_id, module__cohort__slug=cohort_slug,
+            module__cohort__is_active=True, module__is_published=True, is_published=True,
+        )
+    except Lesson.DoesNotExist:
+        return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
+    cohort = lesson.module.cohort
+    batches = list(lesson.module.batches.all())
+    if batches:
+        if _user_batch(request.user, cohort) not in batches:
+            return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
+    elif not _is_enrolled(request.user, cohort) and not lesson.is_free_preview:
+        return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
+    video = getattr(lesson, 'video', None)
+    if not video:
+        return Response({'entries': [], 'status': 'unavailable', 'vtt': ''})
+    entries = parse_vtt(video.transcript_vtt)
+    return Response({'entries': entries, 'status': video.transcript_status,
+                     'vtt': video.transcript_vtt if entries else ''})
