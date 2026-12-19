@@ -288,6 +288,51 @@ class CurriculumModelsAndViewsTests(APITestCase):
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(VideoNote.objects.filter(id=note_id).exists())
 
+    def test_lesson_note_content_length_limit(self):
+        self.client.force_authenticate(user=self.user)
+
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            amount=1000,
+            status="active",
+        )
+
+        url = reverse(
+            "lesson-notes",
+            args=[self.cohort.slug, self.lesson_preview.id]
+        )
+
+        # Exactly 2000 characters should be accepted.
+        valid_res = self.client.post(
+            url,
+            {"content": "a" * 2000, "timestamp": 45.0},
+            format="json",
+        )
+
+        self.assertEqual(valid_res.status_code, status.HTTP_201_CREATED)
+
+        # 2001 characters should be rejected.
+        invalid_res = self.client.post(
+            url,
+            {"content": "a" * 2001, "timestamp": 45.0},
+            format="json",
+        )
+
+        self.assertEqual(
+            invalid_res.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        # The rejected note should not be saved.
+        self.assertEqual(
+            VideoNote.objects.filter(
+                user=self.user,
+                lesson=self.lesson_preview
+            ).count(),
+            1
+        )
+
     def test_lesson_discussion_post_and_reply(self):
         self.client.force_authenticate(user=self.user)
         Enrollment.objects.create(
