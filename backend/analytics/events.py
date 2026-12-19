@@ -22,6 +22,12 @@ DEVICE_TRANSFER_REQUESTED = 'device_transfer_requested'
 # Enrollment
 ENROLLMENT_CREATED = 'enrollment_created'
 
+# Payments
+PAYMENT_CAPTURED = 'payment_captured'
+PAYMENT_FAILED = 'payment_failed'
+PAYMENT_REFUNDED = 'payment_refunded'
+PAYMENT_WEBHOOK_FAILED = 'payment_webhook_failed'
+
 # Learning
 LESSON_COMPLETED = 'lesson_completed'
 LESSON_UNCOMPLETED = 'lesson_uncompleted'
