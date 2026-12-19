@@ -1,6 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Search, PlayCircle, BookOpen, FileQuestion, X, FileText, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { fetchSearchIndex, type SearchItem } from "~/lib/api";
@@ -112,11 +113,18 @@ export function GlobalSearch({
         <Search className="w-4 h-4" />
       </button>
 
-      {isOpen && (
+      {isOpen && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[10vh] px-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            aria-hidden="true"
+            onClick={() => setIsOpen(false)}
+          />
           <div 
             ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Global search"
             className="relative bg-surface-1 border border-border w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
           >
             <div className="flex items-center px-4 py-3 border-b border-border gap-3">
@@ -175,7 +183,8 @@ export function GlobalSearch({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
