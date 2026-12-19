@@ -4,10 +4,37 @@ from django.db import migrations
 
 
 def sync_video_durations(apps, schema_editor):
-    from curriculum.models import Video
-    videos = Video.objects.filter(duration_seconds=0)
-    for video in videos:
-        video.save()
+    # Use the historical model so later Video fields are not queried before
+    # their migrations have run on a fresh database.
+    import logging
+    import mutagen
+    import yt_dlp
+
+    Video = apps.get_model('curriculum', 'Video')
+    Lesson = apps.get_model('curriculum', 'Lesson')
+    for video in Video.objects.using(schema_editor.connection.alias).filter(duration_seconds=0):
+        try:
+            duration = 0
+            if video.video_file:
+                with video.video_file.open('rb') as stream:
+                    audio = mutagen.File(stream, easy=True)
+                    if audio and audio.info:
+                        duration = int(audio.info.length)
+            elif video.video_url and ('youtube.com' in video.video_url or 'youtu.be' in video.video_url):
+                with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as downloader:
+                    info = downloader.extract_info(video.video_url, download=False)
+                duration = int((info or {}).get('duration') or 0)
+            if duration:
+                Video.objects.using(schema_editor.connection.alias).filter(pk=video.pk).update(duration_seconds=duration)
+            lesson = Lesson.objects.using(schema_editor.connection.alias).get(pk=video.lesson_id)
+            total = duration + lesson.mcqs.count() * 120
+            if lesson.lesson_type == 'notes' and not total:
+                total = 300
+            Lesson.objects.using(schema_editor.connection.alias).filter(pk=lesson.pk).update(
+                estimated_duration_seconds=total
+            )
+        except Exception:
+            logging.getLogger(__name__).warning('Could not sync duration for video %s', video.pk)
 
 class Migration(migrations.Migration):
 

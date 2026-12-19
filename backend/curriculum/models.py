@@ -5,6 +5,9 @@ import yt_dlp
 import datetime
 import logging
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.utils import timezone
 from django.db import models
 
 logger = logging.getLogger(__name__)
@@ -170,11 +173,65 @@ class Video(models.Model):
         ),
     )
     transcript_fetched_at = models.DateTimeField(null=True, blank=True)
+    transcript_file = models.FileField(
+        upload_to='transcripts/', blank=True, validators=[FileExtensionValidator(['vtt'])],
+        help_text='Optional WebVTT (.vtt) captions for this video.',
+    )
+    transcript_vtt = models.TextField(blank=True, default='', editable=False)
+    transcript_status = models.CharField(
+        max_length=16, default='pending', editable=False,
+        choices=[(value, value.title()) for value in
+                 ('pending', 'processing', 'ready', 'unavailable', 'failed')],
+    )
+    transcript_started_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
 
     def save(self, *args, **kwargs):
+        from .transcripts import parse_vtt
+
+        fields = kwargs.get('update_fields')
+        source_fields = {'video_url', 'video_file', 'transcript_file'}
+        if fields is None or source_fields.intersection(fields):
+            previous = None
+            if self.pk:
+                previous = type(self).objects.filter(pk=self.pk).values(
+                    'video_url', 'video_file', 'transcript_file'
+                ).first()
+            upload = self.transcript_file and not self.transcript_file._committed
+            changed = previous and any(
+                str(getattr(self, key) or '') != (previous[key] or '') for key in source_fields
+            )
+            if upload:
+                stream = self.transcript_file
+                stream.seek(0)
+                try:
+                    raw = stream.read().decode('utf-8-sig')
+                except UnicodeDecodeError as exc:
+                    raise ValidationError('WebVTT must be UTF-8 encoded.') from exc
+                finally:
+                    stream.seek(0)
+                cues = parse_vtt(raw)
+                if not cues:
+                    raise ValidationError('Provide a WebVTT file with valid timestamped cues.')
+                self.transcript_vtt = raw
+                self.transcript = ' '.join(cue['text'] for cue in cues)
+                self.transcript_status = 'ready'
+                self.transcript_fetched_at = timezone.now()
+                self.transcript_started_at = None
+            elif changed:
+                if previous and (self.video_url != previous['video_url'] or
+                                 str(self.video_file or '') != (previous['video_file'] or '')):
+                    self.transcript_file = ''
+                self.transcript_vtt = self.transcript = ''
+                self.transcript_status = 'pending'
+                self.transcript_fetched_at = self.transcript_started_at = None
+            if (upload or changed) and fields is not None:
+                kwargs['update_fields'] = set(fields) | {
+                    'transcript_vtt', 'transcript', 'transcript_status',
+                    'transcript_fetched_at', 'transcript_started_at', 'transcript_file',
+                }
         # Extract duration before saving if it is 0
         if not self.duration_seconds or self.duration_seconds == 0:
             try:

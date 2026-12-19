@@ -140,6 +140,18 @@ class VideoAdminForm(forms.ModelForm):
             raise forms.ValidationError(
                 'Provide either a video file upload or a video URL — at least one is required.'
             )
+        transcript = cleaned.get('transcript_file')
+        if transcript and 'transcript_file' in self.changed_data:
+            from .transcripts import parse_vtt
+            try:
+                raw = transcript.read().decode('utf-8-sig')
+            except UnicodeDecodeError:
+                self.add_error('transcript_file', 'WebVTT must be UTF-8 encoded.')
+            else:
+                if not parse_vtt(raw):
+                    self.add_error('transcript_file', 'Provide a WebVTT file with valid timestamped cues.')
+            finally:
+                transcript.seek(0)
         return cleaned
 
 
@@ -154,7 +166,8 @@ class LessonInline(admin.TabularInline):
 class VideoInline(admin.StackedInline):
     model = Video
     form = VideoAdminForm
-    fields = ('title', 'instructor', 'instructor_name_override', 'video_url', 'video_file', 'content_notes', 'thumbnail_url', 'duration_seconds', 'provider', 'provider_video_id')
+    readonly_fields = ('transcript_status',)
+    fields = ('title', 'instructor', 'instructor_name_override', 'video_url', 'video_file', 'transcript_file', 'transcript_status', 'content_notes', 'thumbnail_url', 'duration_seconds', 'provider', 'provider_video_id')
     extra = 0
     max_num = 1
 
@@ -247,7 +260,7 @@ class VideoAdmin(admin.ModelAdmin):
     list_display = ('title', 'lesson', 'instructor', 'instructor_name_override', 'provider', 'duration_seconds', 'created_at')
     list_filter = ('provider', 'instructor')
     search_fields = ('title', 'lesson__title', 'instructor__name', 'instructor_name_override')
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'transcript_status')
 
 
 @admin.register(Notes)

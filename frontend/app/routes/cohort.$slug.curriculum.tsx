@@ -7,6 +7,7 @@ import { useAuth } from "~/lib/auth";
 import {
   api,
   type CurriculumModule,
+  type LessonTranscript,
   type CurriculumLesson,
   type CurriculumMCQ,
   type CurriculumResponse,
@@ -22,6 +23,7 @@ import {
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
+import { VideoTranscript } from "~/components/curriculum/VideoTranscript";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
@@ -279,12 +281,21 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   cohortSlug?: string;
   lessonId?: number;
   currentDuration?: number;
-}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration }, ref) {
+  vtt?: string;
+}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration, vtt }, ref) {
   const { user } = useAuth();
   const youtubeVideoId = extractYouTubeId(videoUrl);
   const ytContainerRef  = useRef<HTMLDivElement>(null);
   const ytPlayerRef     = useRef<any>(null);
   const nativeVideoRef  = useRef<HTMLVideoElement>(null);
+  const pendingSeek = useRef<number | null>(null);
+  const [trackUrl, setTrackUrl] = useState<string>();
+  useEffect(() => {
+    if (!vtt || youtubeVideoId) { setTrackUrl(undefined); return; }
+    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+    setTrackUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [vtt, youtubeVideoId]);
   // Ref for the outermost wrapper — used by our custom fullscreen button
   const videoWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -310,8 +321,18 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
       return nativeVideoRef.current?.currentTime ?? 0;
     },
     seekTo: (seconds: number) => {
-      if (youtubeVideoId) ytPlayerRef.current?.seekTo?.(seconds, true);
-      else if (nativeVideoRef.current) nativeVideoRef.current.currentTime = seconds;
+      if (youtubeVideoId) {
+        if (ytPlayerRef.current?.seekTo && ytReady) {
+          ytPlayerRef.current.seekTo(seconds, true);
+          ytPlayerRef.current.playVideo?.();
+        } else {
+          pendingSeek.current = seconds;
+          setStarted(true);
+        }
+      } else if (nativeVideoRef.current) {
+        if (nativeVideoRef.current.readyState > 0) nativeVideoRef.current.currentTime = seconds;
+        else pendingSeek.current = seconds;
+      }
     },
   }));
 
@@ -355,6 +376,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         events: {
           onReady: (event: any) => {
             setYtReady(true);
+            if (pendingSeek.current !== null) {
+              event.target.seekTo(pendingSeek.current, true);
+              event.target.playVideo?.();
+              pendingSeek.current = null;
+            }
             const duration = event.target?.getDuration?.() ?? 0;
             if (duration > 0 && cohortSlug && lessonId && Math.abs(duration - (currentDuration ?? 0)) > 5) {
               api.syncVideoDuration(cohortSlug, lessonId, Math.round(duration)).catch(() => {});
@@ -538,7 +564,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         disablePictureInPicture
         className="w-full h-full"
         onContextMenu={blockContextMenu}
-      />
+        onLoadedMetadata={() => {
+          if (pendingSeek.current !== null && nativeVideoRef.current) {
+            nativeVideoRef.current.currentTime = pendingSeek.current;
+            pendingSeek.current = null;
+          }
+        }}
+      >
+        {trackUrl && <track kind="captions" src={trackUrl} srcLang="en" label="Transcript" />}
+      </video>
       {/* Canvas watermark — survives CSS hiding & DOM removal */}
       <WatermarkOverlay
         userName={user?.name ?? ""}
@@ -1877,8 +1911,10 @@ function LessonContent({
   isBookmarked,
   onToggleBookmark,
   focusMode = false,
+  initialTimestamp,
 }: {
   lesson: CurriculumLesson;
+  initialTimestamp?: number;
   cohortSlug: string;
   onLessonComplete?: () => void;
   isBookmarked?: boolean;
@@ -1891,6 +1927,32 @@ function LessonContent({
   const showEmbeds = !!(lesson.embeds && lesson.embeds.length > 0);
 
   const playerRef = useRef<VideoPlayerRef>(null);
+  const [transcript, setTranscript] = useState<LessonTranscript | null>(null);
+  const getPlaybackTime = useCallback(() => playerRef.current?.getCurrentTime() ?? 0, []);
+  const seekTranscript = useCallback((seconds: number) => playerRef.current?.seekTo(seconds), []);
+  useEffect(() => {
+    if (!showVideo) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const load = () => {
+      api.getLessonTranscript(cohortSlug, lesson.id)
+        .then((result) => {
+          if (cancelled) return;
+          setTranscript(result);
+          if (result.status === "pending" || result.status === "processing") {
+            timer = window.setTimeout(load, 30000);
+          }
+        })
+        .catch(() => { if (!cancelled) setTranscript({ entries: [], status: "unavailable", vtt: "" }); });
+    };
+    load();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [cohortSlug, lesson.id, showVideo]);
+  useEffect(() => {
+    if (initialTimestamp !== undefined && Number.isFinite(initialTimestamp) && initialTimestamp >= 0) {
+      playerRef.current?.seekTo(initialTimestamp);
+    }
+  }, [initialTimestamp]);
   const [videoNotes, setVideoNotes] = useState<VideoNote[]>([]);
   const [addingNote, setAddingNote] = useState(false);
   const [noteTimestamp, setNoteTimestamp] = useState(0);
@@ -1994,7 +2056,7 @@ function LessonContent({
 
       {showVideo && lesson.video && (
         <div className="space-y-3">
-          {/* Video at full width */}
+          <div className={transcript?.entries.length && !focusMode ? "grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]" : "space-y-3"}>
           <VideoPlayer
             ref={playerRef}
             videoUrl={lesson.video.videoUrl}
@@ -2002,7 +2064,11 @@ function LessonContent({
             cohortSlug={cohortSlug}
             lessonId={lesson.id}
             currentDuration={lesson.estimatedDurationSeconds}
+            vtt={transcript?.vtt}
           />
+          {!focusMode && transcript && <VideoTranscript entries={transcript.entries}
+            status={transcript.status} getCurrentTime={getPlaybackTime} onSeek={seekTranscript} />}
+          </div>
 
           {/* Meta row, inline note form, and notes panel — fade out together as one group */}
           <AnimatePresence initial={false}>
@@ -2332,7 +2398,7 @@ export default function CurriculumPage() {
     setFocusMode(true);
   };
 
-  const lessonIdParam = searchParams.get("lesson");
+  const lessonIdParam = searchParams.get("lesson") ?? searchParams.get("lessonId");
 
   // Redirect unauthenticated users to signin, preserving destination
   useEffect(() => {
@@ -2408,7 +2474,12 @@ export default function CurriculumPage() {
         if (requestId !== lessonRequestRef.current) return;
         setCurrentLesson(data.lesson);
         track(AnalyticsEvent.LESSON_VIEWED, { lesson_id: lessonId, cohort_slug: cohortSlug, lesson_title: data.lesson.title, lesson_type: data.lesson.lessonType, is_free_preview: data.lesson.isFreePreview });
-        setSearchParams({ lesson: String(lessonId) }, { replace: true });
+        setSearchParams((previous) => {
+          const sameLesson = (previous.get("lesson") ?? previous.get("lessonId")) === String(lessonId);
+          const next = new URLSearchParams({ lesson: String(lessonId) });
+          if (sameLesson && previous.has("t")) next.set("t", previous.get("t")!);
+          return next;
+        }, { replace: true });
       } catch {
         if (requestId !== lessonRequestRef.current) return;
         // Fall back to the lesson metadata we already have
@@ -2427,6 +2498,16 @@ export default function CurriculumPage() {
     },
     [curriculum, setSearchParams],
   );
+  const lastRouteLesson = useRef(lessonIdParam);
+  useEffect(() => {
+    if (!curriculum || lastRouteLesson.current === lessonIdParam) return;
+    lastRouteLesson.current = lessonIdParam;
+    const requested = Number(lessonIdParam);
+    if (slug && requested && requested !== currentLesson?.id) {
+      loadLesson(slug, requested);
+      setActiveView("lesson");
+    }
+  }, [lessonIdParam, slug, curriculum, currentLesson?.id, loadLesson]);
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [currentLesson?.id]);
@@ -2738,6 +2819,7 @@ export default function CurriculumPage() {
                     isBookmarked={bookmarkedLessonIds.has(currentLesson.id)}
                     onToggleBookmark={handleToggleBookmark}
                     focusMode={focusMode}
+                    initialTimestamp={searchParams.has("t") ? Number(searchParams.get("t")) : undefined}
                   />
                 </div>
               ) : lessonLoading ? (
