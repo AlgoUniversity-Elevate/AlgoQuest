@@ -1,4 +1,4 @@
-permissionsname: Generate Linux Baselines
+name: Generate Linux Baselines
 
 on:
   push:
