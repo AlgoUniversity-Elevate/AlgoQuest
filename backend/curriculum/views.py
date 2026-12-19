@@ -19,7 +19,13 @@ import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
-from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
+from .transcripts import (
+    TranscriptFetchError,
+    fetch_youtube_transcript_segments,
+    is_youtube_url,
+    segments_to_text,
+    truncate_transcript,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,20 +43,22 @@ def _get_lesson_transcript(lesson) -> str:
         return ''
 
     try:
-        transcript = fetch_youtube_transcript(video.video_url) or ''
+        segments = fetch_youtube_transcript_segments(video.video_url) or []
     except TranscriptFetchError as exc:
 
         logger.warning("Transcript fetch failed for lesson %s, will retry later: %s", lesson.id, exc)
         return ''
 
+    transcript = segments_to_text(segments)
     logger.info(
-        "Fetched and cached YouTube transcript for lesson %s (%d chars).",
-        lesson.id, len(transcript),
+        "Fetched and cached YouTube transcript for lesson %s (%d chars, %d segments).",
+        lesson.id, len(transcript), len(segments),
     )
 
     video.transcript = transcript
+    video.transcript_segments = segments
     video.transcript_fetched_at = timezone.now()
-    video.save(update_fields=['transcript', 'transcript_fetched_at'])
+    video.save(update_fields=['transcript', 'transcript_segments', 'transcript_fetched_at'])
     return transcript
 
 

@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'devices',
     'showcase',
     'ai_gateway',
+    'rag',
     'analytics',
     'ctf',
 ]
@@ -301,6 +302,24 @@ GROQ_KEY_COOLDOWN_SECONDS = int(os.getenv('GROQ_KEY_COOLDOWN_SECONDS', '60'))
 GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE = int(
     os.getenv('GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE', '3600')
 )
+
+# RAG & Embeddings configuration (Issue #316)
+# Defaults to NVIDIA NIM's OpenAI-compatible /embeddings endpoint using
+# NVIDIA_NIM_API_KEYS, or a dedicated RAG_EMBEDDING_API_KEYS if provided.
+# Set RAG_EMBEDDING_BACKEND=local for deterministic offline hashing vectors
+# (used automatically during pytest runs when no external calls should be made).
+RAG_EMBEDDING_BACKEND = os.getenv(
+    'RAG_EMBEDDING_BACKEND',
+    'local' if _TESTING else 'auto',
+)
+RAG_EMBEDDING_API_KEYS = [
+    key.strip() for key in os.getenv('RAG_EMBEDDING_API_KEYS', '').split(',') if key.strip()
+] or NVIDIA_NIM_API_KEYS
+RAG_EMBEDDING_BASE_URL = os.getenv('RAG_EMBEDDING_BASE_URL', NVIDIA_NIM_BASE_URL)
+RAG_EMBEDDING_MODEL = os.getenv('RAG_EMBEDDING_MODEL', 'nvidia/nv-embedqa-e5-v5')
+RAG_EMBEDDING_DIMENSION = int(os.getenv('RAG_EMBEDDING_DIMENSION', '1024'))
+RAG_MIN_SIMILARITY_THRESHOLD = float(os.getenv('RAG_MIN_SIMILARITY_THRESHOLD', '0.28'))
+RAG_TOP_K = int(os.getenv('RAG_TOP_K', '6'))
 
 POSTHOG_API_KEY = os.getenv('POSTHOG_API_KEY', '')
 POSTHOG_HOST = os.getenv('POSTHOG_HOST', 'https://us.i.posthog.com')
