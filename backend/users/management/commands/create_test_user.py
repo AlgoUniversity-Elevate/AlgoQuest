@@ -126,7 +126,8 @@ class Command(BaseCommand):
         )
 
         Video.objects.filter(pk=video.pk).update(
-             created_at=TEST_FIXED_DATE
+            created_at=TEST_FIXED_DATE,
+            duration_seconds=60,
         )
 
         # Create MCQ lesson
@@ -149,6 +150,11 @@ class Command(BaseCommand):
                 "order": 1,
             },
         )
+
+        video_lesson.refresh_from_db()
+        mcq_lesson.refresh_from_db()
+        video_lesson.update_estimated_duration()
+        mcq_lesson.update_estimated_duration()
 
         self.stdout.write(self.style.SUCCESS(
             f"  Seeded: module + video lesson + MCQ lesson in '{cohort.name}'"
