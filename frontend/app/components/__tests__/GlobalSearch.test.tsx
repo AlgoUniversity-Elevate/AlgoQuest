@@ -129,4 +129,39 @@ describe("GlobalSearch Component", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/cohort/dev-season/curriculum?lessonId=lesson-2");
     expect(screen.queryByPlaceholderText("Search lessons, notes, videos...")).not.toBeInTheDocument();
   });
+
+  it("closes modal when clicking outside the dialog", async () => {
+    const user = userEvent.setup();
+    render(<GlobalSearch />);
+
+    await user.click(screen.getByRole("button", { name: "Search (Cmd+K)" }));
+    expect(screen.getByRole("dialog", { name: "Global search" })).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Global search" })).not.toBeInTheDocument();
+  });
+
+  it("closes modal when clicking the backdrop overlay", async () => {
+    const user = userEvent.setup();
+    render(<GlobalSearch />);
+
+    await user.click(screen.getByRole("button", { name: "Search (Cmd+K)" }));
+    const dialog = screen.getByRole("dialog", { name: "Global search" });
+    const backdrop = dialog.previousElementSibling as HTMLElement;
+
+    await user.click(backdrop);
+    expect(screen.queryByRole("dialog", { name: "Global search" })).not.toBeInTheDocument();
+  });
+
+  it("keeps modal open when clicking inside the dialog", async () => {
+    const user = userEvent.setup();
+    render(<GlobalSearch />);
+
+    await user.click(screen.getByRole("button", { name: "Search (Cmd+K)" }));
+    const input = screen.getByPlaceholderText("Search lessons, notes, videos...");
+
+    fireEvent.mouseDown(input);
+    await user.click(input);
+    expect(screen.getByRole("dialog", { name: "Global search" })).toBeInTheDocument();
+  });
 });
