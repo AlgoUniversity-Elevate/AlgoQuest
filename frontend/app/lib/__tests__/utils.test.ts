@@ -98,4 +98,16 @@ describe("formatDuration()", () => {
   it("handles 90 minutes", () => {
     expect(formatDuration(5400)).toBe("1h 30m");
   });
+
+  it("returns '0s' for NaN", () => {
+    expect(formatDuration(NaN)).toBe("0s");
+  });
+
+  it("returns '0s' for Infinity", () => {
+    expect(formatDuration(Infinity)).toBe("0s");
+  });
+
+  it("returns '0s' for negative durations", () => {
+    expect(formatDuration(-5)).toBe("0s");
+  });
 });

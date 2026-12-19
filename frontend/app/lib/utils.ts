@@ -30,6 +30,7 @@ export function formatRelativeTime(date: number | string | Date): string {
 }
 
 export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0s';
   if (seconds < 60) return `${seconds}s`;
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
