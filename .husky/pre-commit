@@ -1,1 +1,8 @@
 npx lint-staged
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --verbose --exit-code 1 .
+else
+  echo "Warning: gitleaks is not installed; skipping local secret scan." >&2
+  echo "Install gitleaks (e.g. 'brew install gitleaks') to catch secrets before pushing." >&2
+fi

@@ -1,6 +1,6 @@
 # AlgoQuest - Development Commands
 
-.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis db-create db-migrate db-seed lint test clean
+.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis db-create db-migrate db-seed lint secret-scan test clean
 
 # Colors for output
 BLUE := \033[0;34m
@@ -85,6 +85,10 @@ lint-fix: ## Run linters with auto-fix
 typecheck: ## Run type checking
 	@echo "$(BLUE)Running type checks...$(NC)"
 	cd frontend && npm run typecheck
+
+secret-scan: ## Scan git history for leaked secrets with gitleaks
+	@echo "$(BLUE)Scanning repository for secrets...$(NC)"
+	gitleaks git --redact --verbose --exit-code 1 .
 
 # Testing
 test: ## Run all tests

@@ -30,7 +30,7 @@ Internet ──────────►│  Nginx (443/80)                   
 
 - Azure VM (Ubuntu 22.04 LTS recommended)
 - Domain pointed to VM's public IP
-- SSL certificates from ZeroSSL
+- TLS certificates managed by Certbot (Let's Encrypt) or stored under `/etc/ssl/algoquest/`
 - Azure PostgreSQL database
 - Azure Redis Cache
 
@@ -125,21 +125,23 @@ git clone https://github.com/V4T54L/AlgoQuest-LMS.git .
 
 ### 4. Setup SSL Certificates
 
-Download certificates from ZeroSSL and place them:
+Use Certbot (Let's Encrypt) so certificates live under `/etc/letsencrypt/live/<domain>/` and auto-renew:
 
 ```bash
-mkdir -p /home/appuser/AlgoQuest-LMS/certs
-# Upload your certificates:
-# - certificate.crt (or fullchain.crt)
-# - private.key
-# - ca_bundle.crt (intermediate certificate)
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot certonly --nginx -d dev.example.com
+```
 
-# Combine certificate with CA bundle
-cat certs/certificate.crt certs/ca_bundle.crt > certs/fullchain.crt
+If using manual certificates (e.g. ZeroSSL), store them under `/etc/ssl/algoquest/` (never inside the application repo directory):
 
-# Set permissions
-chmod 600 certs/private.key
-chmod 644 certs/fullchain.crt
+```bash
+sudo mkdir -p /etc/ssl/algoquest
+sudo chmod 700 /etc/ssl/algoquest
+# Copy certificate.crt, ca_bundle.crt, and privkey.pem into /etc/ssl/algoquest/
+sudo sh -c 'cat /etc/ssl/algoquest/certificate.crt /etc/ssl/algoquest/ca_bundle.crt > /etc/ssl/algoquest/fullchain.pem'
+sudo chown root:root /etc/ssl/algoquest/*
+sudo chmod 600 /etc/ssl/algoquest/privkey.pem
+sudo chmod 644 /etc/ssl/algoquest/fullchain.pem
 ```
 
 ### 5. Create Environment Files
@@ -259,13 +261,12 @@ sudo ufw enable
 │   ├── .env -> ../.env.frontend
 │   └── ...
 ├── deploy/                # Deployment configs (this folder)
-├── certs/                 # SSL certificates (gitignored)
-│   ├── fullchain.crt
-│   └── private.key
 ├── logs/                  # Application logs
 ├── .env.backend           # Backend environment variables
 └── .env.frontend          # Frontend environment variables
 ```
+
+TLS certificates are stored outside the application directory under `/etc/letsencrypt/live/<domain>/` (Certbot) or `/etc/ssl/algoquest/` (manual).
 
 ---
 
@@ -351,19 +352,16 @@ sudo tail -f /var/log/nginx/error.log
 
 ## SSL Certificate Renewal
 
-ZeroSSL certificates expire every 90 days. To renew:
+Certbot renews Let's Encrypt certificates automatically via systemd timer. Verify renewal with:
 
-1. Download new certificates from ZeroSSL
-2. Upload to server:
 ```bash
-scp certificate.crt ca_bundle.crt private.key user@vm:/home/appuser/AlgoQuest-LMS/certs/
+sudo certbot renew --dry-run
 ```
-3. Combine and reload:
+
+If using manual certificates in `/etc/ssl/algoquest/`, replace `fullchain.pem` and `privkey.pem` (keeping `root:root` and `600` on `privkey.pem`), then reload Nginx:
+
 ```bash
-ssh user@vm
-cd /home/appuser/AlgoQuest-LMS/certs
-cat certificate.crt ca_bundle.crt > fullchain.crt
-sudo systemctl reload nginx
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 ---
@@ -389,7 +387,7 @@ psql $DATABASE_URL < backup_YYYYMMDD.sql
 To switch from `dev.example.com` to `example.com` (or any other domain):
 
 ### 1. Update SSL Certificates
-Upload new certificates for the target domain to `/home/appuser/AlgoQuest-LMS/certs/`.
+Issue a certificate for the new domain with `sudo certbot certonly --nginx -d example.com` (or update the files in `/etc/ssl/algoquest/`).
 
 ### 2. Update Nginx Config
 ```bash
