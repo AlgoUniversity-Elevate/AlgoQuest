@@ -67,8 +67,7 @@ The Django Admin panel provides import/export (`CSV`, `Excel`, `JSON` via `djang
   - Manage `CompanyLogo`, `Instructor`, `Testimonial`, `Bonus`, `FAQ`, `PainPoint`, `Transformation`, `Achievement`, `WhyDifferentCard`, `MentorInsight`, and landing-page config.
   - Note: Seed data is **fake sample content**. Replace it before deploying to production.
 
-<!-- Add screenshot at docs/assets/admin-cohorts.png and uncomment:
-![Django Admin Cohorts list](assets/admin-cohorts.png) -->
+![Django Admin Cohorts list](assets/admin-cohorts.png)
 
 ---
 
@@ -112,8 +111,7 @@ student1@example.com,AI Cohort Batch 1,admin@example.com,Paid via bank transfer
 student2@example.com,AI Cohort Batch 1,admin@example.com,Scholarship
 ```
 
-<!-- Add screenshot at docs/assets/admin-batches.png and uncomment:
-![Batch Bulk Enrollment page](assets/admin-batches.png) -->
+![Batch Bulk Enrollment page](assets/admin-batches.png)
 
 ### Workflow B: Batch Admin Action (Single Batch)
 
@@ -121,7 +119,7 @@ Use when adding existing students to **one** specific batch quickly:
 
 1. Go to **Batches → Batches**.
 2. Tick the checkbox for **exactly one** batch.
-3. From the **Action** dropdown, choose **Import students from CSV** and click **Go**.
+3. From the **Action** dropdown, choose **Import students from CSV** and click **Run**.
 4. Upload a UTF-8 `.csv` with an `email` column (and optional `notes`).
 5. Click **Import Students**. `assigned_by` is automatically set to your logged-in admin user.
 6. Review the banner summary (`enrolled`, `skipped (not found)`, `skipped (already enrolled)`).
@@ -132,7 +130,7 @@ Use when granting **cohort-level** access without assigning a batch:
 
 1. Go to **Cohorts → Cohorts**.
 2. Tick the checkbox for **exactly one** cohort.
-3. From the **Action** dropdown, choose **Import students from CSV** and click **Go**.
+3. From the **Action** dropdown, choose **Import students from CSV** and click **Run**.
 4. Upload a UTF-8 `.csv` with an `email` column:
 
 ```csv
@@ -144,8 +142,7 @@ student2@example.com
 5. Click **Import Students**. New enrollments are created with `amount=0` and `status='active'`.
 6. Review the summary message showing how many users were enrolled vs. skipped (`not found` / `already enrolled`).
 
-<!-- Add screenshot at docs/assets/admin-cohort-csv-import.png and uncomment:
-![Cohort CSV import page](assets/admin-cohort-csv-import.png) -->
+![Cohort CSV import page](assets/admin-cohort-csv-import.png)
 
 ---
 
