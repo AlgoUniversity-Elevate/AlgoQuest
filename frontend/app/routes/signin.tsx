@@ -13,12 +13,26 @@ export function meta() {
   ];
 }
 
+export function getSafeRedirect(redirect: string | null): string {
+  if (
+    !redirect ||
+    !redirect.startsWith("/") ||
+    redirect.startsWith("//") ||
+    redirect.includes("://") ||
+    redirect.includes("\\")
+  ) {
+    return "/dashboard";
+  }
+
+  return redirect;
+}
+
 export default function SignIn() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isAuthenticated, isLoading } = useAuth();
 
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const redirectTo = getSafeRedirect(searchParams.get("redirect"));
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
