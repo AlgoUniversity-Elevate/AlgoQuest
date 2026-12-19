@@ -1,5 +1,5 @@
 import os
-
+from datetime import datetime, timezone
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
@@ -10,7 +10,7 @@ TEST_EMAIL = os.getenv("TEST_USER_EMAIL", "testuser@example.com")
 TEST_PASSWORD = os.getenv("TEST_USER_PASSWORD", "TestPass123!")
 TEST_NAME = "E2E Test User"
 TEST_COHORT_SLUG = "system-design"
-
+TEST_FIXED_DATE = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
 
 class Command(BaseCommand):
     help = "Seed test user + cohort data for e2e tests (idempotent — safe to run multiple times)"
@@ -42,6 +42,7 @@ class Command(BaseCommand):
         user.set_password(TEST_PASSWORD)
         user.is_active = True
         user.is_staff = True
+        user.date_joined = TEST_FIXED_DATE
         user.save()
         verb = "Created" if created else "Updated"
         self.stdout.write(self.style.SUCCESS(f"{verb} test user: {TEST_EMAIL}"))
@@ -85,9 +86,13 @@ class Command(BaseCommand):
         user = User.objects.get(email=TEST_EMAIL)
 
         # Enroll test user
-        Enrollment.objects.get_or_create(
-            user=user, cohort=cohort,
-            defaults={"amount": 0, "status": "active"},
+        enrollment, _ = Enrollment.objects.get_or_create(
+             user=user, cohort=cohort,
+             defaults={"amount": 0, "status": "active"},
+        )
+
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+             enrolled_at=TEST_FIXED_DATE
         )
         self.stdout.write(f"  Enrolled {TEST_EMAIL} in '{cohort.name}'")
 
@@ -111,13 +116,18 @@ class Command(BaseCommand):
             video_lesson.is_published = True
             video_lesson.save()
 
-        Video.objects.get_or_create(
-            lesson=video_lesson,
-            defaults={
-                "title": "[E2E] Test Video",
-                "video_url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
-                "provider": "other",
+        video, _ = Video.objects.get_or_create(
+             lesson=video_lesson,
+             defaults={
+                  "title": "[E2E] Test Video",
+                  "video_url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                  "provider": "other",
             },
+        )
+
+        Video.objects.filter(pk=video.pk).update(
+            created_at=TEST_FIXED_DATE,
+            duration_seconds=60,
         )
 
         # Create MCQ lesson
@@ -140,6 +150,11 @@ class Command(BaseCommand):
                 "order": 1,
             },
         )
+
+        video_lesson.refresh_from_db()
+        mcq_lesson.refresh_from_db()
+        video_lesson.update_estimated_duration()
+        mcq_lesson.update_estimated_duration()
 
         self.stdout.write(self.style.SUCCESS(
             f"  Seeded: module + video lesson + MCQ lesson in '{cohort.name}'"
