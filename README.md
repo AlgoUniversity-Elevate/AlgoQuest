@@ -154,6 +154,8 @@ AlgoQuest/
 
 ## Environment Variables
 
+See the full [Environment Variables Reference](docs/environment-variables.md) for every backend, deployment, and frontend variable.
+
 ### Backend (.env)
 
 ```bash
@@ -174,6 +176,8 @@ VITE_API_BASE_URL=http://localhost:8000
 
 ## Admin Features
 
+See the [Operations & Admin Handbook](docs/operations-handbook.md) for database seeding, content management, all three bulk-enrollment CSV workflows, and the support FAQ.
+
 The Django admin panel includes:
 
 - **Import/Export**: CSV, Excel, JSON export for all models
@@ -182,6 +186,8 @@ The Django admin panel includes:
 - **Landing Page Config**: Hero, countdown, stats, and more
 
 ## API Endpoints
+
+See the [Public API & Developer Reference](docs/api.md) for authentication headers, rate limits, and all route groups.
 
 ### Authentication
 
