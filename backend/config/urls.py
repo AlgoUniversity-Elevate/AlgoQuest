@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # RAG Lesson Assistant
+    path('api/rag', include('rag.urls')),
 ]
 
 if settings.DEBUG:

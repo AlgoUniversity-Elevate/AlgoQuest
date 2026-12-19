@@ -169,6 +169,14 @@ class Video(models.Model):
             "Leave blank; this is populated automatically."
         ),
     )
+    transcript_segments = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Timestamped transcript segments ([{'start': float, 'end': float, 'text': str}]) "
+            "used by the RAG lesson assistant to build exact video timestamp links."
+        ),
+    )
     transcript_fetched_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
