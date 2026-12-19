@@ -241,6 +241,13 @@ test.describe("Lesson visual regression", () => {
           waitUntil: "domcontentloaded",
         });
 
+        await expect(
+          page.getByRole("heading", {
+          name: "My Courses",
+          exact: true,
+          })
+        ).toBeVisible({ timeout: 60000 });
+
         const token = await page.evaluate(() =>
           localStorage.getItem("auth_token")
         );
