@@ -28,7 +28,13 @@ export function RoadmapTimeline({
   // Scrolls the current module into view once, on first render only.
   useEffect(() => {
     if (hasAutoScrolledRef.current || !currentNodeRef.current) return;
-    currentNodeRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    currentNodeRef.current.scrollIntoView({
+      block: "center",
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
     hasAutoScrolledRef.current = true;
   }, [currentModuleId]);
 

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 "use client";
 
-import { useEffect, useCallback, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { useDialogFocus } from "~/hooks/useDialogFocus";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -13,10 +14,13 @@ export interface ModalProps {
   children: ReactNode;
   title?: string;
   description?: string;
+  ariaLabel?: string;
   size?: "sm" | "md" | "lg";
   showCloseButton?: boolean;
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
+  flush?: boolean;
+  className?: string;
 }
 
 export function Modal({
@@ -25,31 +29,24 @@ export function Modal({
   children,
   title,
   description,
+  ariaLabel,
   size = "md",
   showCloseButton = true,
   closeOnOverlayClick = true,
   closeOnEscape = true,
+  flush = false,
+  className,
 }: ModalProps) {
-  const handleEscape = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape" && closeOnEscape) {
-        onClose();
-      }
-    },
-    [onClose, closeOnEscape]
-  );
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
 
-  useEffect(() => {
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, handleEscape]);
+  useDialogFocus({
+    isOpen,
+    containerRef: dialogRef,
+    onClose,
+    closeOnEscape,
+  });
 
   const sizes = {
     sm: "max-w-sm",
@@ -68,45 +65,66 @@ export function Modal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            aria-hidden="true"
             onClick={closeOnOverlayClick ? onClose : undefined}
           />
 
           {/* Modal */}
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            aria-describedby={description ? descriptionId : undefined}
+            aria-label={!title ? (ariaLabel || "Dialog") : undefined}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.2 }}
             className={cn(
-              "relative w-full bg-surface-1 rounded-2xl shadow-2xl border border-border",
-              sizes[size]
+              "relative w-full bg-surface-1 rounded-2xl shadow-2xl border border-border max-h-[90vh] overflow-y-auto focus:outline-none",
+              sizes[size],
+              className
             )}
           >
             {/* Header */}
-            {(title || showCloseButton) && (
+            {(title || (!flush && showCloseButton)) && (
               <div className="flex items-start justify-between p-6 pb-0">
                 <div>
                   {title && (
-                    <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+                    <h2 id={titleId} className="text-xl font-semibold text-foreground">{title}</h2>
                   )}
                   {description && (
-                    <p className="mt-1 text-sm text-muted">{description}</p>
+                    <p id={descriptionId} className="mt-1 text-sm text-muted">{description}</p>
                   )}
                 </div>
                 {showCloseButton && (
                   <button
+                    type="button"
                     onClick={onClose}
-                    className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
+                    className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label="Close modal"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="w-5 h-5" aria-hidden="true" />
                   </button>
                 )}
               </div>
             )}
 
+            {flush && !title && showCloseButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="absolute top-3 right-3 z-20 p-2 rounded-full bg-black/70 text-white hover:bg-black/90 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
+
             {/* Content */}
-            <div className="p-6">{children}</div>
+            <div className={flush ? undefined : "p-6"}>{children}</div>
           </motion.div>
         </div>
       )}

@@ -3,8 +3,8 @@
 "use client";
 
 import { useState } from "react";
-import { Trophy, MapPin, Crown, Award, Star, Play, X } from "lucide-react";
-import { Container, Section } from "~/components/ui";
+import { Trophy, MapPin, Crown, Award, Star, Play } from "lucide-react";
+import { Container, Modal, Section } from "~/components/ui";
 import { ScrollReveal } from "~/components/animations";
 import type { Achievement } from "~/lib/api";
 
@@ -72,46 +72,38 @@ function AchievementCard({ achievement }: { achievement: Achievement }) {
           {/* Video Thumbnail */}
           {achievement.videoThumbnail && (
             <div className="lg:col-span-2">
-              <div
-                className="relative rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(139,92,246,0.3)] cursor-pointer group"
+              <button
+                type="button"
+                className="relative w-full rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(139,92,246,0.3)] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 onClick={() => setShowVideoModal(true)}
+                aria-label={`Play video: ${achievement.title}`}
               >
                 <img
                   src={achievement.videoThumbnail}
                   alt={achievement.title}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
-                  <button
-                    className="w-16 h-16 lg:w-20 lg:h-20 rounded-full bg-gradient-to-r from-primary to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(139,92,246,0.6)]"
-                    aria-label="Play video"
-                  >
+                <span className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors" aria-hidden="true">
+                  <span className="w-16 h-16 lg:w-20 lg:h-20 rounded-full bg-gradient-to-r from-primary to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(139,92,246,0.6)]">
                     <Play className="w-8 h-8 lg:w-10 lg:h-10 text-white fill-white ml-1" />
-                  </button>
-                </div>
-              </div>
+                  </span>
+                </span>
+              </button>
             </div>
           )}
         </div>
       </div>
 
       {/* Video Modal */}
-      {showVideoModal && achievement.videoUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setShowVideoModal(false)}
+      {achievement.videoUrl && (
+        <Modal
+          isOpen={showVideoModal}
+          onClose={() => setShowVideoModal(false)}
+          ariaLabel={achievement.title}
+          flush
+          className="max-w-5xl bg-black border-white/10"
         >
-          <div
-            className="relative w-full max-w-5xl aspect-video"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowVideoModal(false)}
-              className="absolute -top-12 right-0 text-white hover:text-primary transition-colors"
-              aria-label="Close video"
-            >
-              <X className="w-8 h-8" />
-            </button>
+          <div className="aspect-video w-full">
             <iframe
               width="100%"
               height="100%"
@@ -123,7 +115,7 @@ function AchievementCard({ achievement }: { achievement: Achievement }) {
               className="w-full h-full rounded-xl"
             />
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

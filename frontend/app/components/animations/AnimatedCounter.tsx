@@ -48,6 +48,19 @@ export function AnimatedCounter({
     }
   }, [isInView, value, duration, reducedMotion, decimals]);
 
+  if (reducedMotion) {
+    return (
+      <span ref={ref} className={className}>
+        {prefix}
+        {value.toLocaleString(undefined, {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        })}
+        {suffix}
+      </span>
+    );
+  }
+
   return (
     <motion.span
       ref={ref}

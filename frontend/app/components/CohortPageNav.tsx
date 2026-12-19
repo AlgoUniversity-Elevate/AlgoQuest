@@ -60,6 +60,7 @@ export const COHORT_TAB_CLASS = {
 function ResourcesDropdown({ slug, activeTab }: { slug: string; activeTab?: CohortNavTab }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const isActive = RESOURCE_ITEMS.some((item) => item.tab === activeTab);
 
   useEffect(() => {
@@ -67,7 +68,12 @@ function ResourcesDropdown({ slug, activeTab }: { slug: string; activeTab?: Coho
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsOpen(false);
     }
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setIsOpen(false);
+      if (e.key === "Escape") {
+        setIsOpen((prev) => {
+          if (prev) triggerRef.current?.focus();
+          return false;
+        });
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
@@ -80,15 +86,16 @@ function ResourcesDropdown({ slug, activeTab }: { slug: string; activeTab?: Coho
   return (
     <div className="relative shrink-0" ref={menuRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-haspopup="true"
         aria-expanded={isOpen}
         className={`${COHORT_TAB_CLASS.base} ${isActive ? COHORT_TAB_CLASS.active : COHORT_TAB_CLASS.inactive}`}
       >
-        <Folder className="w-4 h-4 shrink-0" />
+        <Folder className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">Resources</span>
-        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
       <AnimatePresence>
@@ -107,11 +114,11 @@ function ResourcesDropdown({ slug, activeTab }: { slug: string; activeTab?: Coho
                   to={to(slug)}
                   onClick={() => setIsOpen(false)}
                   aria-current={activeTab === tab ? "page" : undefined}
-                  className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
+                  className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 ${
                     activeTab === tab ? "text-foreground bg-surface-2" : "text-foreground hover:bg-surface-2"
                   }`}
                 >
-                  <Icon className="w-4 h-4 text-muted" />
+                  <Icon className="w-4 h-4 text-muted" aria-hidden="true" />
                   {label}
                 </Link>
               ))}
@@ -173,7 +180,7 @@ export function CohortPageNav({
       >
         {menuToggle}
 
-        <Link to="/" className="shrink-0">
+        <Link to="/" aria-label="AlgoUniversity home" className={`shrink-0 rounded ${focusRing}`}>
           <BrandLogo size="nav" />
         </Link>
 
@@ -189,6 +196,7 @@ export function CohortPageNav({
           <GlobalSearch cohortSlug={slug} />
 
           <button
+            type="button"
             onClick={toggleColorMode}
             aria-label="Toggle color mode"
             className={`w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors ${focusRing}`}

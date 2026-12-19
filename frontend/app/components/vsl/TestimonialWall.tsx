@@ -4,9 +4,9 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Star, Play, Quote, X, ExternalLink } from "lucide-react";
+import { Star, Play, Quote, ExternalLink } from "lucide-react";
 import { cn } from "~/lib/utils";
-import { Button } from "~/components/ui";
+import { Button, Modal } from "~/components/ui";
 
 export interface Testimonial {
   id: number;
@@ -248,37 +248,22 @@ function TestimonialModal({
   testimonial: Testimonial | null;
   onClose: () => void;
 }) {
-  if (!testimonial) return null;
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          className="relative bg-card border border-border rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Close button */}
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 z-10 w-10 h-10 bg-surface-2 rounded-full flex items-center justify-center text-muted hover:text-foreground transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
+    <Modal
+      isOpen={!!testimonial}
+      onClose={onClose}
+      ariaLabel={testimonial ? `Testimonial from ${testimonial.name}` : "Testimonial"}
+      flush
+      className="max-w-2xl bg-card"
+    >
+      {testimonial && (
+        <>
           {/* Video */}
           {testimonial.videoUrl && (
             <div className="aspect-video bg-surface-2">
               <iframe
                 src={testimonial.videoUrl}
+                title={`Testimonial video from ${testimonial.name}`}
                 className="w-full h-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -300,7 +285,7 @@ function TestimonialModal({
                       {testimonial.salaryBefore}
                     </p>
                   </div>
-                  <div className="text-3xl text-primary">→</div>
+                  <div className="text-3xl text-primary" aria-hidden="true">→</div>
                   <div className="text-center">
                     <p className="text-sm text-muted mb-1">After</p>
                     <p className="text-2xl font-bold text-success">
@@ -313,7 +298,7 @@ function TestimonialModal({
 
             {/* Content */}
             <div className="mb-6">
-              <Quote className="w-10 h-10 text-primary/30 mb-4" />
+              <Quote className="w-10 h-10 text-primary/30 mb-4" aria-hidden="true" />
               <p className="text-foreground leading-relaxed">{testimonial.content}</p>
             </div>
 
@@ -341,16 +326,17 @@ function TestimonialModal({
                     href={testimonial.linkedinUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 bg-surface-2 rounded-full flex items-center justify-center text-muted hover:text-foreground transition-colors"
+                    aria-label={`View ${testimonial.name}'s LinkedIn profile`}
+                    className="w-10 h-10 bg-surface-2 rounded-full flex items-center justify-center text-muted hover:text-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <ExternalLink className="w-4 h-4" />
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
                   </a>
                 )}
               </div>
             </div>
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </>
+      )}
+    </Modal>
   );
 }

@@ -41,7 +41,7 @@ export function Footer({ variant = "default" }: FooterProps) {
             
             {/* AlgoUniversity logo image only */}
             <div>
-              <Link to="/" className="inline-block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+              <Link to="/" aria-label="AlgoUniversity home" className="inline-block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
                 <BrandLogo size="footer" />
               </Link>
             </div>

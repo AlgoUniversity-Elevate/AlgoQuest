@@ -195,8 +195,10 @@ export function VideoHero({
           {/* 16:9 container */}
           <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-black/50">
             {!showVideo ? (
-              <div
-                className="absolute inset-0 flex items-center justify-center cursor-pointer group"
+              <button
+                type="button"
+                aria-label="Play video"
+                className="absolute inset-0 w-full h-full flex items-center justify-center cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 onClick={() => {
                   track(AnalyticsEvent.VIDEO_HERO_PLAYED, {});
                   setShowVideo(true);
@@ -222,10 +224,10 @@ export function VideoHero({
                 </motion.div>
 
                 {/* Pulse ring */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
                   <div className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-full bg-primary/30 animate-ping" />
                 </div>
-              </div>
+              </button>
             ) : (
               <iframe
                 src={`${videoUrl}?autoplay=1&rel=0`}

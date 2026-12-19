@@ -37,7 +37,7 @@ function LessonRow({
     <button
       type="button"
       onClick={onSelect}
-      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors group text-left"
+      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-surface-2 transition-colors group text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <Icon className={`w-4 h-4 shrink-0 ${iconClass}`} />
       <span
@@ -95,9 +95,16 @@ export function ModuleDetailsPanel({
             <span className="text-xs text-muted">Module Progress</span>
             <span className="text-xs font-bold text-primary">{moduleProgress.percent}%</span>
           </div>
-          <div className="w-full bg-surface-2 rounded-full h-1.5">
+          <div
+            role="progressbar"
+            aria-valuenow={moduleProgress.percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${module.title} progress`}
+            className="w-full bg-surface-2 rounded-full h-1.5"
+          >
             <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
+              className="h-full bg-primary rounded-full transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${Math.min(moduleProgress.percent, 100)}%` }}
             />
           </div>
@@ -127,7 +134,7 @@ export function ModuleDetailsPanel({
           onClick={() =>
             isCourseComplete ? onBackToLesson() : onSelectLesson(nextLesson!.id)
           }
-          className="inline-flex items-center gap-2 w-full justify-center bg-primary hover:bg-primary/90 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors"
+          className="inline-flex items-center gap-2 w-full justify-center bg-primary hover:bg-primary/90 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {isCourseComplete ? "Review Course" : "Continue Learning"}
           <ArrowRight className="w-4 h-4" />

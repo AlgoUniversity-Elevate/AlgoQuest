@@ -82,6 +82,7 @@ export default function Home() {
       {/* 1. Navbar / Header */}
       <Navbar />
 
+      <main id="main-content">
       {/* 3. Hero */}
       <EditorialHero stats={content?.stats} />
 
@@ -154,6 +155,7 @@ export default function Home() {
           </Container>
         </Section>
       )}
+      </main>
 
       {/* 12. Footer */}
       <Footer contact={content?.contact} />
@@ -184,7 +186,7 @@ function EnrolledCohortCard({ cohort }: { cohort: Cohort }) {
               </div>
             </div>
           </div>
-          <span className="flex items-center gap-1 text-xs font-medium text-green-400 bg-green-500/10 border border-green-500/20 px-2.5 py-1 rounded-full flex-shrink-0">
+          <span className="flex items-center gap-1 text-xs font-medium text-success bg-success/10 border border-success/20 px-2.5 py-1 rounded-full flex-shrink-0">
             <CheckCircle2 className="w-3 h-3" />
             Enrolled
           </span>

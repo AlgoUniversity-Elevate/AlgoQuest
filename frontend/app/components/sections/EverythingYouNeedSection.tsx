@@ -7,7 +7,6 @@ import type { MouseEvent } from "react";
 import {
   Check,
   Play,
-  X,
   Sparkles,
   Users,
   Code2,
@@ -17,7 +16,7 @@ import {
   Target,
   MessageSquare,
 } from "lucide-react";
-import { Section, Container } from "~/components/ui";
+import { Section, Container, Modal } from "~/components/ui";
 import { ScrollReveal } from "~/components/animations";
 import type { ProgramOverviewConfig } from "~/lib/api";
 
@@ -154,24 +153,23 @@ export function EverythingYouNeedSection({
         {/* Video Section */}
         {programOverview?.videoUrl && (
           <div className="max-w-5xl mx-auto mt-16 lg:mt-24">
-            <div
-              className="relative rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(239,68,68,0.3)] cursor-pointer group"
+            <button
+              type="button"
+              className="relative w-full rounded-2xl overflow-hidden bg-black/50 aspect-video shadow-[0_0_30px_rgba(239,68,68,0.3)] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={() => setShowVideoModal(true)}
+              aria-label={`Play video: ${programOverview.title || "Program Overview"}`}
             >
               <img
                 src={getYouTubeThumbnail(programOverview.videoUrl)}
                 alt={programOverview.title || "Program Overview"}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
-                <button
-                  className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-gradient-to-r from-primary to-red-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(239,68,68,0.6)]"
-                  aria-label="Play video"
-                >
+              <span className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors" aria-hidden="true">
+                <span className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-gradient-to-r from-primary to-red-500 flex items-center justify-center group-hover:scale-110 transition-transform duration-300 shadow-[0_0_30px_rgba(239,68,68,0.6)]">
                   <Play className="w-10 h-10 lg:w-12 lg:h-12 text-white fill-white ml-1" />
-                </button>
-              </div>
-            </div>
+                </span>
+              </span>
+            </button>
 
             {(programOverview.title || programOverview.subtitle) && (
               <div className="mt-4 text-center">
@@ -192,22 +190,15 @@ export function EverythingYouNeedSection({
       </Container>
 
       {/* Video Modal */}
-      {showVideoModal && programOverview?.videoUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setShowVideoModal(false)}
+      {programOverview?.videoUrl && (
+        <Modal
+          isOpen={showVideoModal}
+          onClose={() => setShowVideoModal(false)}
+          ariaLabel={programOverview.title || "Program Overview"}
+          flush
+          className="max-w-5xl bg-black border-white/10"
         >
-          <div
-            className="relative w-full max-w-5xl aspect-video"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowVideoModal(false)}
-              className="absolute -top-12 right-0 text-white hover:text-primary transition-colors"
-              aria-label="Close video"
-            >
-              <X className="w-8 h-8" />
-            </button>
+          <div className="aspect-video w-full">
             <iframe
               width="100%"
               height="100%"
@@ -219,7 +210,7 @@ export function EverythingYouNeedSection({
               className="w-full h-full rounded-xl"
             />
           </div>
-        </div>
+        </Modal>
       )}
     </Section>
   );

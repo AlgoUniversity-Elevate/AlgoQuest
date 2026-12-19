@@ -9,14 +9,14 @@
   --color-background: #000000;
   --color-foreground: #ffffff;
   --color-muted: #a1a1aa;
-  --color-muted-foreground: #71717a;
+  --color-muted-foreground: #9ca3af;
   --color-border: #27272a;
   --color-card: #09090b;
   --color-card-foreground: #fafafa;
 
-  /* Default primary (red-500) */
-  --color-primary: #ef4444;
-  --color-primary-hover: #dc2626;
+  /* Default primary (WCAG AA compliant with white foreground) */
+  --color-primary: #dc2626;
+  --color-primary-hover: #b91c1c;
   --color-primary-light: #fee2e2;
   --color-primary-foreground: #ffffff;
 
@@ -34,14 +34,14 @@
 
 /* Theme presets */
 [data-theme="rose"] {
-  --color-primary: #f43f5e;
-  --color-primary-hover: #e11d48;
+  --color-primary: #e11d48;
+  --color-primary-hover: #be123c;
   --color-primary-light: #ffe4e6;
 }
 
 [data-theme="red-500"] {
-  --color-primary: #ef4444;
-  --color-primary-hover: #dc2626;
+  --color-primary: #dc2626;
+  --color-primary-hover: #b91c1c;
   --color-primary-light: #fee2e2;
 }
 
@@ -62,13 +62,19 @@
   --color-background: #000000;
   --color-foreground: #ffffff;
   --color-muted: #a1a1aa;
-  --color-muted-foreground: #71717a;
+  --color-muted-foreground: #9ca3af;
   --color-border: #27272a;
   --color-card: #09090b;
   --color-card-foreground: #fafafa;
   --color-surface-1: #0a0a0a;
   --color-surface-2: #141414;
   --color-surface-3: #1f1f1f;
+  --color-primary: #dc2626;
+  --color-primary-hover: #b91c1c;
+  --color-accent: #fbbf24;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
   color-scheme: dark;
 }
 
@@ -78,13 +84,37 @@ html[data-color-mode="light"] {
   --color-background: #ffffff;
   --color-foreground: #09090b;
   --color-muted: #52525b;
-  --color-muted-foreground: #71717a;
+  --color-muted-foreground: #52525b;
   --color-border: #e4e4e7;
   --color-card: #ffffff;
   --color-card-foreground: #09090b;
   --color-surface-1: #fafafa;
   --color-surface-2: #f4f4f5;
   --color-surface-3: #e4e4e7;
+  --color-primary: #b91c1c;
+  --color-primary-hover: #991b1b;
+  --color-accent: #b45309;
+  --color-success: #15803d;
+  --color-warning: #92400e;
+  --color-error: #b91c1c;
+}
+
+html[data-color-mode="light"][data-theme="rose"] {
+  --color-primary: #be123c;
+  --color-primary-hover: #9f1239;
+}
+
+/* Dark surfaces need a lighter primary text shade so text-primary meets 4.5:1 while bg-primary stays >= 4.5:1 with white */
+:where(html:not([data-color-mode="light"])) .text-primary,
+:where(html:not([data-color-mode="light"])) .editorial-eyebrow,
+:where(.force-dark) .text-primary,
+:where(.force-dark) .editorial-eyebrow {
+  color: #f87171;
+}
+
+:where(html:not([data-color-mode="light"])[data-theme="rose"]) .text-primary,
+:where(html:not([data-color-mode="light"])[data-theme="rose"]) .editorial-eyebrow {
+  color: #fb7185;
 }
 
 /* No CSS filter needed — handled via dark wrapper container in components */
@@ -350,6 +380,13 @@ html[data-color-mode="light"] .brand-logo--on-light { display: inline-block; }
   -webkit-text-fill-color: transparent;
   color: transparent;
 }
+html[data-color-mode="light"] .hero-accent-text {
+  background: linear-gradient(100deg, var(--color-primary) 0%, #be123c 55%, var(--color-accent) 100%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
 .hero-glow-card {
   position: relative;
   box-shadow:
@@ -383,7 +420,32 @@ html[data-color-mode="light"] .brand-logo--on-light { display: inline-block; }
 .hero-cta-primary .hero-cta-arrow { transition: transform 0.2s ease; }
 .hero-cta-primary:hover .hero-cta-arrow { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) {
-  .hero-float, .hero-float-delay, .hero-ping { animation: none; }
+  .hero-float,
+  .hero-float-delay,
+  .hero-ping,
+  .gradient-bg-animated,
+  .timeline-dot-active,
+  .animate-ping,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none;
+  }
+  .hero-progress-bar {
+    animation: none;
+    width: 68%;
+  }
+  .carousel-slide,
+  .accordion-content,
+  .transition-base,
+  .transition-smooth,
+  .hero-cta-primary,
+  .hero-cta-primary .hero-cta-arrow,
+  .bento-spotlight {
+    transition: none;
+  }
+  .hero-cta-primary:hover {
+    transform: none;
+  }
 }
 
 /* ─── Bento tiles: cursor spotlight ──────────────────────────────────────── */

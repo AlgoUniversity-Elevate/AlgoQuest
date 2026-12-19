@@ -101,11 +101,8 @@ describe("AuthModal", () => {
         <AuthModal isOpen onClose={vi.fn()} />
       </Wrapper>
     );
-    const buttons = screen.getAllByRole("button");
-    const signInTab = buttons.find((b) => b.textContent?.trim() === "Sign In");
-    const signUpTab = buttons.find((b) => b.textContent?.trim() === "Sign Up");
-    expect(signInTab).toBeInTheDocument();
-    expect(signUpTab).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Sign In" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Sign Up" })).toHaveAttribute("aria-selected", "false");
   });
 
   it("defaults to login mode showing LoginForm fields", () => {
@@ -138,11 +135,8 @@ describe("AuthModal", () => {
     expect(screen.getByPlaceholderText("you@example.com")).toBeInTheDocument();
 
     // Click Sign Up tab button
-    const signUpTabButton = screen
-      .getAllByRole("button")
-      .find((btn) => btn.textContent?.trim() === "Sign Up");
-    expect(signUpTabButton).toBeTruthy();
-    await user.click(signUpTabButton!);
+    const signUpTabButton = screen.getByRole("tab", { name: "Sign Up" });
+    await user.click(signUpTabButton);
 
     expect(screen.getByPlaceholderText("John Doe")).toBeInTheDocument();
   });
@@ -156,11 +150,8 @@ describe("AuthModal", () => {
     );
     expect(screen.getByPlaceholderText("John Doe")).toBeInTheDocument();
 
-    const signInTabButton = screen
-      .getAllByRole("button")
-      .find((btn) => btn.textContent?.trim() === "Sign In");
-    expect(signInTabButton).toBeTruthy();
-    await user.click(signInTabButton!);
+    const signInTabButton = screen.getByRole("tab", { name: "Sign In" });
+    await user.click(signInTabButton);
 
     expect(screen.getByPlaceholderText("you@example.com")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("John Doe")).not.toBeInTheDocument();

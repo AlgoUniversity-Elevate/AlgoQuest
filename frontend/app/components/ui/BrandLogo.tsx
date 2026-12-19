@@ -33,7 +33,6 @@ export interface BrandLogoProps {
 export function BrandLogo({ size = "nav", surface = "auto", className }: BrandLogoProps) {
   const base = cn("w-auto max-w-full object-contain select-none", SIZES[size], className);
   const common = {
-    alt: "AlgoUniversity",
     width: LOGO_WIDTH,
     height: LOGO_HEIGHT,
     draggable: false,
@@ -41,18 +40,18 @@ export function BrandLogo({ size = "nav", surface = "auto", className }: BrandLo
   };
 
   if (surface === "dark") {
-    return <img src="/brand-logo-dark.png" {...common} className={base} />;
+    return <img src="/brand-logo-dark.png" alt="AlgoUniversity" {...common} className={base} />;
   }
 
   return (
     <>
-      <img src="/brand-logo-dark.png" {...common} className={cn(base, "brand-logo--on-dark")} />
+      <img src="/brand-logo-dark.png" alt="AlgoUniversity" {...common} className={cn(base, "brand-logo--on-dark")} />
       {/* Lazy + display:none in dark mode means this only downloads in light mode */}
       <img
         src="/brand-logo-light.png"
-        {...common}
         alt=""
         aria-hidden="true"
+        {...common}
         loading="lazy"
         className={cn(base, "brand-logo--on-light")}
       />

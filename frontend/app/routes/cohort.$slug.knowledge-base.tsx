@@ -415,7 +415,10 @@ export default function KnowledgeBasePage() {
       <div className="flex flex-1 overflow-hidden relative">
         {/* ── Mobile sidebar overlay ── */}
         {sidebarOpen && (
-          <div
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Close sidebar"
             className="fixed inset-0 z-20 bg-black/40 lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />

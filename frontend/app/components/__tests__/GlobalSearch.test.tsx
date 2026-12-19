@@ -129,4 +129,27 @@ describe("GlobalSearch Component", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/cohort/dev-season/curriculum?lessonId=lesson-2");
     expect(screen.queryByPlaceholderText("Search lessons, notes, videos...")).not.toBeInTheDocument();
   });
+
+  it("exposes dialog semantics, supports arrow key navigation, and restores focus on close", async () => {
+    const user = userEvent.setup();
+    render(<GlobalSearch cohortSlug="dev-season" />);
+
+    const trigger = screen.getByRole("button", { name: "Search (Cmd+K)" });
+    await user.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Search course content" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+
+    const input = screen.getByPlaceholderText("Search lessons, notes, videos...");
+    expect(input).toHaveFocus();
+
+    await user.type(input, "React");
+    await user.keyboard("{ArrowDown}");
+    const firstResult = screen.getByRole("button", { name: /Introduction to React Hooks/i });
+    expect(firstResult).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
 });

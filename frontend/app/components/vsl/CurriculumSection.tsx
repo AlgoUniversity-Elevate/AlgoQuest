@@ -140,13 +140,17 @@ function ModuleCard({
 
       <div
         className={cn(
-          "bg-card border rounded-2xl overflow-hidden transition-all cursor-pointer",
+          "bg-card border rounded-2xl overflow-hidden transition-all",
           isExpanded ? "border-primary shadow-lg shadow-primary/10" : "border-border hover:border-primary/50"
         )}
-        onClick={onToggle}
       >
         {/* Header */}
-        <div className="p-4 md:p-6 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isExpanded}
+          className="w-full p-4 md:p-6 flex items-center justify-between text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset rounded-2xl"
+        >
           <div className="flex items-center gap-4">
             <Badge variant="default" size="sm" className="font-mono">
               {module.week}
@@ -155,7 +159,7 @@ function ModuleCard({
               <h3 className="font-semibold text-foreground">{module.title}</h3>
               {module.duration && (
                 <p className="text-sm text-muted flex items-center gap-1 mt-1">
-                  <Clock className="w-3 h-3" />
+                  <Clock className="w-3 h-3" aria-hidden="true" />
                   {module.duration}
                 </p>
               )}
@@ -165,9 +169,9 @@ function ModuleCard({
             animate={{ rotate: isExpanded ? 180 : 0 }}
             transition={{ duration: 0.2 }}
           >
-            <ChevronDown className="w-5 h-5 text-muted" />
+            <ChevronDown className="w-5 h-5 text-muted" aria-hidden="true" />
           </motion.div>
-        </div>
+        </button>
 
         {/* Expanded content */}
         <AnimatePresence>

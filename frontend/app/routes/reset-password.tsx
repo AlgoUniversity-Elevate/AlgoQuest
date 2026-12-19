@@ -105,8 +105,9 @@ export default function ResetPassword() {
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-300">New password</label>
+              <label htmlFor="reset-password" className="block text-sm font-medium text-gray-300">New password</label>
               <input
+                id="reset-password"
                 type="password"
                 required
                 value={password}
@@ -120,8 +121,9 @@ export default function ResetPassword() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-300">Confirm password</label>
+              <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-gray-300">Confirm password</label>
               <input
+                id="reset-confirm-password"
                 type="password"
                 required
                 value={confirmPassword}
