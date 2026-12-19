@@ -2086,7 +2086,7 @@ function LessonContent({
                     </div>
                     <ul className="divide-y divide-border">
                       {videoNotes.map((note) => (
-                        <li key={note.id} className="px-4 py-3 group hover:bg-surface-2 transition-colors">
+                        <li key={note.id} className="px-4 py-3 hover:bg-surface-2 transition-colors">
                           <div className="flex items-start gap-2">
                             <button
                               onClick={() => handleSeekToNote(note.timestamp)}
@@ -2097,8 +2097,10 @@ function LessonContent({
                             </button>
                             <p className="flex-1 text-sm text-foreground leading-snug break-words">{note.content}</p>
                             <button
+                              type="button"
+                              aria-label="Delete note"
                               onClick={() => handleDeleteNote(note.id)}
-                              className="shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
+                              className="shrink-0 opacity-100 text-muted hover:text-red-500 transition-all"
                               title="Delete note"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
