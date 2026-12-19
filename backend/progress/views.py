@@ -9,7 +9,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 
 from analytics import events, track
@@ -17,6 +17,10 @@ from batches.models import BatchEnrollment
 from cohorts.models import Cohort
 from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
+from django.contrib.auth import get_user_model
+from devices.models import Device, DeviceTransferRequest, DeviceAuditLog
+from security.models import SecurityEvent
+User = get_user_model()
 
 from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
 
@@ -350,6 +354,156 @@ def profile_view(request):
     if request.method == 'GET':
         return _get_profile(request)
     return _update_profile(request)
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def admin_student_360_view(request, user_id):
+    """Return a complete support overview for one student."""
+
+    try:
+        student = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'Student not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Enrollment and payment information
+    enrollments = Enrollment.objects.filter(
+        user=student
+    ).select_related('cohort')
+
+    enrollment_data = [
+        {
+            'cohortName': enrollment.cohort.name,
+            'cohortSlug': enrollment.cohort.slug,
+            'status': enrollment.status,
+            'amount': str(enrollment.amount),
+            'paymentId': enrollment.payment_id,
+            'orderId': enrollment.order_id,
+            'enrolledAt': enrollment.enrolled_at.isoformat(),
+            'expiresAt': (
+                enrollment.expires_at.isoformat()
+                if enrollment.expires_at else None
+            ),
+        }
+        for enrollment in enrollments
+    ]
+
+    # Device information
+    devices = Device.objects.filter(user=student)
+
+    device_data = [
+        {
+            'id': device.id,
+            'platform': device.platform,
+            'status': device.status,
+            'userAgent': device.user_agent,
+            'firstSeenAt': device.first_seen_at.isoformat(),
+            'lastSeenAt': device.last_seen_at.isoformat(),
+        }
+        for device in devices
+    ]
+
+    last_seen = devices.order_by(
+        '-last_seen_at'
+    ).values_list('last_seen_at', flat=True).first()
+
+    # Device transfer history
+    transfers = DeviceTransferRequest.objects.filter(
+        user=student
+    ).select_related('reviewed_by', 'old_device')
+
+    transfer_data = [
+        {
+            'id': transfer.id,
+            'status': transfer.status,
+            'reason': transfer.reason,
+            'reviewNotes': transfer.review_notes,
+            'createdAt': transfer.created_at.isoformat(),
+            'reviewedAt': (
+                transfer.reviewed_at.isoformat()
+                if transfer.reviewed_at else None
+            ),
+            'reviewedBy': (
+                transfer.reviewed_by.email
+                if transfer.reviewed_by else None
+            ),
+        }
+        for transfer in transfers
+    ]
+
+    # Device audit history
+    audit_logs = DeviceAuditLog.objects.filter(
+        user=student
+    ).select_related('device')
+
+    audit_data = [
+        {
+            'eventType': log.event_type,
+            'ipAddress': log.ip_address,
+            'createdAt': log.created_at.isoformat(),
+            'platform': log.device.platform if log.device else None,
+        }
+        for log in audit_logs[:50]
+    ]
+
+    # Security events
+    security_events = SecurityEvent.objects.filter(
+        user=student
+    )
+
+    security_data = [
+        {
+            'eventType': event.event_type,
+            'cohortSlug': event.cohort_slug,
+            'lessonId': event.lesson_id,
+            'ipAddress': event.ip_address,
+            'timestamp': event.timestamp.isoformat(),
+            'metadata': event.metadata,
+        }
+        for event in security_events[:50]
+    ]
+
+    # Learning progress
+    completed_lessons = LessonProgress.objects.filter(
+        user=student,
+        completed=True
+    ).count()
+
+    total_mcq_attempts = MCQAttempt.objects.filter(
+        user=student
+    ).count()
+
+    try:
+        streak = UserStreak.objects.get(user=student)
+    except UserStreak.DoesNotExist:
+        streak = None
+
+    return Response({
+        'student': {
+            'id': student.id,
+            'name': student.first_name or student.username,
+            'email': student.email,
+            'phone': student.phone or '',
+            'dateJoined': student.date_joined.isoformat(),
+        },
+        'enrollments': enrollment_data,
+        'devices': device_data,
+        'lastSeen': last_seen.isoformat() if last_seen else None,
+        'deviceTransfers': transfer_data,
+        'deviceAuditLogs': audit_data,
+        'securityEvents': security_data,
+        'progress': {
+            'completedLessons': completed_lessons,
+            'mcqAttempts': total_mcq_attempts,
+            'currentStreak': streak.current_streak if streak else 0,
+            'longestStreak': streak.longest_streak if streak else 0,
+            'totalActiveDays': streak.total_active_days if streak else 0,
+        },
+    })
+
 
 
 def _get_profile(request):
