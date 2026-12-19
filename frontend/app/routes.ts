@@ -13,6 +13,7 @@ export default [
   route("cohort/:slug/bookmarks", "routes/cohort.$slug.bookmarks.tsx"),
   // User pages
   route("dashboard", "routes/dashboard.tsx"),
+  route("flashcards", "routes/flashcards.tsx"),
   route("profile", "routes/profile.tsx"),
   // Auth flows
   route("signin", "routes/signin.tsx"),
