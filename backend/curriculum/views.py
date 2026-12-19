@@ -210,11 +210,17 @@ def lesson_notes(request, cohort_slug, lesson_id):
         return Response({'notes': VideoNoteSerializer(notes, many=True).data})
 
     # POST — create a new note
-    content = request.data.get('content', '').strip()
+    content = request.data.get('content', '')
+    if not isinstance(content, str):
+        return Response({'error': 'content must be a string'}, status=status.HTTP_400_BAD_REQUEST)
+    content = content.strip()
     timestamp = request.data.get('timestamp')
+    tags, tag_error = _normalize_note_tags(request.data.get('tags', []))
 
     if not content:
         return Response({'error': 'content is required'}, status=status.HTTP_400_BAD_REQUEST)
+    if tag_error:
+        return Response({'error': tag_error}, status=status.HTTP_400_BAD_REQUEST)
     if timestamp is None:
         return Response({'error': 'timestamp is required'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -228,6 +234,7 @@ def lesson_notes(request, cohort_slug, lesson_id):
         lesson=lesson,
         cohort=cohort,
         content=content,
+        tags=tags,
         timestamp=timestamp,
     )
 
@@ -242,15 +249,72 @@ def lesson_notes(request, cohort_slug, lesson_id):
     return Response({'note': VideoNoteSerializer(note).data}, status=status.HTTP_201_CREATED)
 
 
-@api_view(['DELETE'])
+@api_view(['PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def delete_lesson_note(request, cohort_slug, lesson_id, note_id):
+    if request.method == 'PATCH':
+        try:
+            note = VideoNote.objects.get(
+                id=note_id,
+                user=request.user,
+                lesson_id=lesson_id,
+                cohort__slug=cohort_slug,
+            )
+        except VideoNote.DoesNotExist:
+            return Response({'error': 'Note not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        updated_fields = []
+        if 'content' in request.data:
+            content = request.data.get('content')
+            if not isinstance(content, str) or not content.strip():
+                return Response({'error': 'content is required'}, status=status.HTTP_400_BAD_REQUEST)
+            note.content = content.strip()
+            updated_fields.append('content')
+        if 'tags' in request.data:
+            tags, tag_error = _normalize_note_tags(request.data.get('tags'))
+            if tag_error:
+                return Response({'error': tag_error}, status=status.HTTP_400_BAD_REQUEST)
+            note.tags = tags
+            updated_fields.append('tags')
+        if not updated_fields:
+            return Response({'error': 'content or tags is required'}, status=status.HTTP_400_BAD_REQUEST)
+        note.save(update_fields=updated_fields)
+        return Response({'note': VideoNoteSerializer(note).data})
+
     try:
-        note = VideoNote.objects.get(id=note_id, user=request.user, lesson_id=lesson_id)
+        note = VideoNote.objects.get(
+            id=note_id,
+            user=request.user,
+            lesson_id=lesson_id,
+            cohort__slug=cohort_slug,
+        )
     except VideoNote.DoesNotExist:
         return Response({'error': 'Note not found'}, status=status.HTTP_404_NOT_FOUND)
     note.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _normalize_note_tags(value):
+    if not isinstance(value, list):
+        return [], 'tags must be a list'
+    if len(value) > 20:
+        return [], 'A note can have at most 20 tags'
+
+    tags = []
+    seen = set()
+    for tag in value:
+        if not isinstance(tag, str):
+            return [], 'Each tag must be a string'
+        tag = tag.strip()
+        if not tag:
+            continue
+        if len(tag) > 40:
+            return [], 'Tags must be 40 characters or fewer'
+        normalized = tag.casefold()
+        if normalized not in seen:
+            seen.add(normalized)
+            tags.append(tag)
+    return tags, None
 
 
 @api_view(['GET'])

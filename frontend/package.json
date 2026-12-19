@@ -12,6 +12,11 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "@react-router/node": "^7.18.7",
     "@react-router/serve": "^7.18.7",
     "clsx": "^2.1.1",

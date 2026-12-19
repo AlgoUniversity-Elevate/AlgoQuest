@@ -1,7 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { formatDuration } from "~/lib/utils";
-import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router";
 import { useAuth } from "~/lib/auth";
 import {
@@ -25,7 +25,9 @@ import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
+import { Markdown } from "~/components/ctf/Markdown";
 import { Button } from "~/components/ui";
+import { parseNoteTags } from "~/lib/notes";
 import { motion, AnimatePresence } from "motion/react";
 
 import {
@@ -69,6 +71,10 @@ import {
   GraduationCap,
   Map as MapIcon,
 } from "lucide-react";
+
+const MarkdownNoteEditor = lazy(() =>
+  import("~/components/MarkdownNoteEditor").then((module) => ({ default: module.MarkdownNoteEditor })),
+);
 
 export function meta() {
   return [{ title: "Course — AlgoUniversity" }];
@@ -1895,7 +1901,9 @@ function LessonContent({
   const [addingNote, setAddingNote] = useState(false);
   const [noteTimestamp, setNoteTimestamp] = useState(0);
   const [noteContent, setNoteContent] = useState("");
+  const [noteTags, setNoteTags] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [mcqAttempt, setMcqAttempt] = useState<{ score: number; total: number } | null>(null);
 
   useEffect(() => {
@@ -1916,25 +1924,52 @@ function LessonContent({
     const t = playerRef.current?.getCurrentTime() ?? 0;
     setNoteTimestamp(t);
     setNoteContent("");
+    setNoteTags("");
+    setNoteError(null);
     setAddingNote(true);
   };
 
   const handleSaveNote = async () => {
     if (!noteContent.trim()) return;
     setNoteSaving(true);
+    setNoteError(null);
     try {
-      const { note } = await api.createLessonNote(cohortSlug, lesson.id, noteContent.trim(), noteTimestamp);
+      const { note } = await api.createLessonNote(
+        cohortSlug,
+        lesson.id,
+        noteContent.trim(),
+        noteTimestamp,
+        parseNoteTags(noteTags),
+      );
       setVideoNotes((prev) => [...prev, note].sort((a, b) => a.timestamp - b.timestamp));
       setAddingNote(false);
       setNoteContent("");
+      setNoteTags("");
+    } catch (err) {
+      setNoteError(err instanceof Error ? err.message : "Failed to save note");
     } finally {
       setNoteSaving(false);
     }
   };
 
   const handleDeleteNote = async (noteId: number) => {
-    await api.deleteLessonNote(cohortSlug, lesson.id, noteId);
+    const noteIndex = videoNotes.findIndex((note) => note.id === noteId);
+    const deletedNote = videoNotes[noteIndex];
+    setNoteError(null);
     setVideoNotes((prev) => prev.filter((n) => n.id !== noteId));
+    try {
+      await api.deleteLessonNote(cohortSlug, lesson.id, noteId);
+    } catch (err) {
+      if (deletedNote) {
+        setVideoNotes((current) => {
+          if (current.some((note) => note.id === noteId)) return current;
+          const restored = [...current];
+          restored.splice(Math.max(0, Math.min(noteIndex, restored.length)), 0, deletedNote);
+          return restored;
+        });
+      }
+      setNoteError(err instanceof Error ? err.message : "Failed to delete note");
+    }
   };
 
   const handleSeekToNote = (timestamp: number) => {
@@ -2042,20 +2077,31 @@ function LessonContent({
                   </div>
                 )}
 
+                {noteError && <p role="alert" className="text-xs text-red-500">{noteError}</p>}
+
                 {addingNote && (
                   <div className="rounded-lg border border-primary/40 bg-surface-1 p-3 space-y-2">
                     <p className="text-xs text-muted">
                       Note at{" "}
                       <span className="font-semibold text-primary">{formatTimestamp(noteTimestamp)}</span>
                     </p>
-                    <textarea
-                      autoFocus
-                      value={noteContent}
-                      onChange={(e) => setNoteContent(e.target.value)}
-                      placeholder="Type your note…"
-                      rows={3}
-                      className="w-full text-sm bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
+                    <Suspense fallback={<p className="text-xs text-muted">Loading editor…</p>}>
+                      <MarkdownNoteEditor
+                        value={noteContent}
+                        onChange={setNoteContent}
+                        rows={5}
+                        placeholder="Write your note using Markdown…"
+                      />
+                    </Suspense>
+                    <label className="block text-xs text-muted">
+                      Tags (comma-separated)
+                      <input
+                        value={noteTags}
+                        onChange={(event) => setNoteTags(event.target.value)}
+                        placeholder="e.g. algorithms, review"
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                      />
+                    </label>
                     <div className="flex gap-2 justify-end">
                       <button
                         onClick={() => setAddingNote(false)}
@@ -2095,7 +2141,18 @@ function LessonContent({
                             >
                               {formatTimestamp(note.timestamp)}
                             </button>
-                            <p className="flex-1 text-sm text-foreground leading-snug break-words">{note.content}</p>
+                            <div className="min-w-0 flex-1">
+                              <Markdown text={note.content} className="text-foreground" />
+                              {(note.tags ?? []).length > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                  {note.tags.map((tag) => (
+                                    <span key={tag} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
+                                      #{tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                             <button
                               onClick={() => handleDeleteNote(note.id)}
                               className="shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
