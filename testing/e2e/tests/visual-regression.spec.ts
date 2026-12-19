@@ -396,7 +396,7 @@ test.describe("Profile visual regression", () => {
         );
 
         await page.evaluate(() => document.fonts.ready);
-
+        await page.mouse.move(0, 0);
         await page.waitForTimeout(1000);
 
         await expect(page).toHaveScreenshot(
