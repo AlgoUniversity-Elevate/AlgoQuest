@@ -43,6 +43,9 @@ class PasswordResetToken(models.Model):
     def is_valid(self):
         return not self.used and self.created_at >= timezone.now() - timedelta(hours=1)
 
+    def __str__(self):
+        return f"Reset token for {self.user.email} (used: {self.used}, created {self.created_at})"
+
     class Meta:
         ordering = ['-created_at']
 

@@ -95,6 +95,17 @@ class UserModelAndHelpersTests(APITestCase):
         token.used = True
         self.assertFalse(token.is_valid())
 
+    def test_password_reset_token_str_hides_token(self):
+        user = User.objects.create_user(
+            username="reset-label@example.com",
+            email="reset-label@example.com",
+            password="Pass123!",
+        )
+        token = PasswordResetToken.objects.create(user=user)
+        label = str(token)
+        self.assertIn("reset-label@example.com", label)
+        self.assertNotIn(str(token.token), label)
+
     def test_password_reset_otp_session_validity(self):
         user = User.objects.create_user(
             username="reset-otp@example.com",
