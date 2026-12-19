@@ -123,6 +123,7 @@ yarn-error.log*
 *.temp
 
 # E2E artifacts (may contain session tokens)
+# Playwright generated artifacts & runtime auth state (see #326)
 testing/e2e/fixtures/auth-state.json
 testing/e2e/playwright-report/
 testing/e2e/test-results/
