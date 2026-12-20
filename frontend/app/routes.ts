@@ -9,6 +9,8 @@ export default [
   route("cohort/:slug/hub", "routes/cohort.$slug.hub.tsx"),
   route("cohort/:slug/knowledge-base", "routes/cohort.$slug.knowledge-base.tsx"),
   route("cohort/:slug/leaderboard", "routes/cohort.$slug.leaderboard.tsx"),
+  route("cohort/:slug/problems", "routes/cohort.$slug.problems.tsx"),
+  route("cohort/:slug/problems/:problemSlug", "routes/cohort.$slug.problems.$problemSlug.tsx"),
   route("cohort/:slug/notes", "routes/cohort.$slug.notes.tsx"),
   route("cohort/:slug/bookmarks", "routes/cohort.$slug.bookmarks.tsx"),
   // User pages

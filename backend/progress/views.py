@@ -740,6 +740,21 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         for row in streaks
     }
     # 5. (merged into step 3 — best_total per lesson is computed alongside best_score)
+    # 5b. Auto-graded coding problem solves per user for this cohort
+    from problems.models import ProblemSolve
+    problem_stats = (
+        ProblemSolve.objects
+        .filter(user_id__in=user_ids, problem__cohort=cohort)
+        .values('user_id')
+        .annotate(
+            solved_count=Count('id'),
+            problem_points=Coalesce(Sum('points_awarded'), Value(0)),
+        )
+    )
+    problems_map = {
+        row['user_id']: (row['solved_count'], row['problem_points'])
+        for row in problem_stats
+    }
     # 6. Compute scores and build entries
     entries = []
     for uid in user_ids:
@@ -747,6 +762,7 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
         lessons_done = lessons_map.get(uid, 0)
         correct_mcq = mcq_map.get(uid, 0)
         total_mcq_q = mcq_total_map.get(uid, 0)
+        problems_solved, problem_points = problems_map.get(uid, (0, 0))
         streak_info = streak_map.get(uid, {'current': 0, 'total': 0, 'longest': 0})
         current_streak = streak_info['current']
         total_active_days = streak_info['total']
@@ -755,6 +771,7 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
             + correct_mcq * 5
             + current_streak * 3
             + total_active_days * 1
+            + problem_points
         )
         mcq_accuracy = (
             round(correct_mcq / total_mcq_q * 100, 1) if total_mcq_q > 0 else 0.0
@@ -765,6 +782,8 @@ def _compute_leaderboard_for_cohort(cohort, current_user):
             'avatar': user.avatar or '',
             'score': score,
             'lessonsCompleted': lessons_done,
+            'problemsSolved': problems_solved,
+            'problemPoints': problem_points,
             'currentStreak': current_streak,
             'longestStreak': streak_info['longest'],
             'totalActiveDays': total_active_days,

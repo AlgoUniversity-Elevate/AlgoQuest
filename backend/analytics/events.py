@@ -49,3 +49,7 @@ CTF_TEAM_JOINED = 'ctf_team_joined'
 CTF_FLAG_SUBMITTED = 'ctf_flag_submitted'
 CTF_CHALLENGE_SOLVED = 'ctf_challenge_solved'
 CTF_HINT_UNLOCKED = 'ctf_hint_unlocked'
+
+# Coding Problems
+CODING_PROBLEM_SUBMITTED = 'coding_problem_submitted'
+CODING_PROBLEM_SOLVED = 'coding_problem_solved'
