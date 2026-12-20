@@ -8,6 +8,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.views.static import serve
 from progress import views as progress_views
+from .health import healthz, readyz
 
 
 def serve_media(request, path):
@@ -43,6 +44,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    path('healthz', healthz, name='healthz'),
+    path('readyz', readyz, name='readyz'),
 ]
 
 if settings.DEBUG:
