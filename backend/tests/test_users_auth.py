@@ -142,6 +142,18 @@ class UserSerializersTests(APITestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("email", serializer.errors)
 
+    def test_signup_serializer_normalizes_email_case_and_whitespace(self):
+        data = {
+            "name": "Mixed Case User",
+            "email": "  Mixed.User@Example.COM  ",
+            "phone": "9876543210",
+            "password": "SecretPassword123!",
+        }
+        serializer = SignupSerializer(data=data)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        user = serializer.save()
+        self.assertEqual(user.email, "mixed.user@example.com")
+
     def test_user_serializer_camel_case_representation(self):
         user = User.objects.create_user(
             username="rep@example.com",
@@ -185,6 +197,16 @@ class UserAuthViewsTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("error", response.data)
+
+    def test_signup_view_duplicate_email_case_insensitive_fails(self):
+        response = self.client.post(reverse("signup"), {
+            "name": "Auth Tester Upper",
+            "email": f"  {self.user.email.upper()}  ",
+            "password": "Password123!",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("error", response.data)
+        self.assertEqual(User.objects.filter(email__iexact=self.user.email).count(), 1)
 
     def test_login_view_success(self):
         response = self.client.post(reverse("login"), {

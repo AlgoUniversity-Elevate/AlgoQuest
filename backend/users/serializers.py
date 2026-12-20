@@ -31,14 +31,15 @@ class SignupSerializer(serializers.Serializer):
     password = serializers.CharField(min_length=6, write_only=True)
 
     def validate_email(self, value):
-        if User.objects.filter(email=value).exists():
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this email already exists.")
-        return value
+        return normalized
 
     def create(self, validated_data):
         user = User.objects.create_user(
-            username=validated_data['email'],
-            email=validated_data['email'],
+            username=validated_data['email'].strip().lower(),
+            email=validated_data['email'].strip().lower(),
             first_name=validated_data['name'],
             phone=validated_data.get('phone', ''),
             password=validated_data['password']
