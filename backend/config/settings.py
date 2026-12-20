@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'ai_gateway',
     'analytics',
     'ctf',
+    'problems',
 ]
 
 MIDDLEWARE = [
@@ -189,6 +190,7 @@ REST_FRAMEWORK = {
         'auth': os.getenv('THROTTLE_AUTH', '30/min' if not _TESTING else '100000/min'),
         'ai': os.getenv('THROTTLE_AI', '30/hour' if not _TESTING else '100000/hour'),
         'otp': os.getenv('THROTTLE_OTP', '10/min' if not _TESTING else '100000/min'),
+        'submission': os.getenv('THROTTLE_SUBMISSION', '20/min' if not _TESTING else '100000/min'),
     },
 }
 
@@ -308,6 +310,16 @@ POSTHOG_ENABLED = bool(POSTHOG_API_KEY) and 'test' not in sys.argv
 POSTHOG_DEBUG = os.getenv('POSTHOG_DEBUG', 'False').lower() == 'true'
 POSTHOG_IDENTIFY_PII = os.getenv('POSTHOG_IDENTIFY_PII', 'False').lower() == 'true'
 POSTHOG_MW_CAPTURE_EXCEPTIONS = POSTHOG_ENABLED
+
+# Auto-graded coding problems judge & plagiarism settings
+# In production (DEBUG=False), use CODE_JUDGE_BACKEND=judge0 with JUDGE0_API_URL.
+CODE_JUDGE_BACKEND = os.getenv('CODE_JUDGE_BACKEND', 'local')
+CODE_JUDGE_LOCAL_ENABLED = os.getenv('CODE_JUDGE_LOCAL_ENABLED', str(DEBUG)).lower() == 'true'
+JUDGE0_API_URL = os.getenv('JUDGE0_API_URL', '')
+JUDGE0_API_KEY = os.getenv('JUDGE0_API_KEY', '')
+JUDGE0_RAPIDAPI_HOST = os.getenv('JUDGE0_RAPIDAPI_HOST', '')
+PLAGIARISM_CHECK_ENABLED = os.getenv('PLAGIARISM_CHECK_ENABLED', 'True').lower() == 'true'
+PLAGIARISM_SIMILARITY_THRESHOLD = float(os.getenv('PLAGIARISM_SIMILARITY_THRESHOLD', '0.90'))
 
 
 def POSTHOG_MW_TAG_MAP(tags):

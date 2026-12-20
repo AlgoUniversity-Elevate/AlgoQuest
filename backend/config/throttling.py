@@ -21,3 +21,8 @@ class OtpRateThrottle(AnonRateThrottle):
 class AiRateThrottle(UserRateThrottle):
     """Per-user limit on endpoints that call the paid AI gateway."""
     scope = 'ai'
+
+
+class CodeSubmissionThrottle(UserRateThrottle):
+    """Per-user limit on coding problem run/submit executions."""
+    scope = 'submission'

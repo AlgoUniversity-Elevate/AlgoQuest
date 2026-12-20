@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # Auto-graded coding problems
+    path('api/problems', include('problems.urls')),
 ]
 
 if settings.DEBUG:

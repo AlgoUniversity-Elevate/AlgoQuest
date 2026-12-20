@@ -17,6 +17,7 @@ import {
   Crown,
   Zap,
   Target,
+  Code2,
 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
 
@@ -196,6 +197,7 @@ function PerformanceCard({
   const lessonPts = entry.lessonsCompleted * 10;
   const mcqPts = entry.mcqScore * 5;
   const streakPts = entry.totalActiveDays * 3;
+  const problemPts = entry.problemPoints ?? 0;
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-border bg-surface-1 p-6">
@@ -268,6 +270,15 @@ function PerformanceCard({
               </span>
               <span className="text-sm font-semibold text-foreground tabular-nums">
                 {streakPts}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm text-muted">
+                <Code2 className="w-3.5 h-3.5 text-primary" />
+                Coding Problems
+              </span>
+              <span className="text-sm font-semibold text-foreground tabular-nums">
+                {problemPts}
               </span>
             </div>
           </div>

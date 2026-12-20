@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeft,
   BookOpen,
+  Code2,
   GraduationCap,
   Map as MapIcon,
   Folder,
@@ -25,6 +26,7 @@ import { BrandLogo } from "~/components/ui/BrandLogo";
 export type CohortNavTab =
   | "curriculum"
   | "roadmap"
+  | "problems"
   | "leaderboard"
   | "knowledge-base"
   | "notes"
@@ -41,6 +43,7 @@ interface CohortNavItem {
 const NAV_ITEMS: CohortNavItem[] = [
   { tab: "curriculum", label: "Course", to: (slug) => `/cohort/${slug}/curriculum`, icon: GraduationCap },
   { tab: "roadmap", label: "Roadmap", to: (slug) => `/cohort/${slug}/curriculum?view=roadmap`, icon: MapIcon },
+  { tab: "problems", label: "Problems", to: (slug) => `/cohort/${slug}/problems`, icon: Code2 },
   { tab: "leaderboard", label: "Leaderboard", to: (slug) => `/cohort/${slug}/leaderboard`, icon: Trophy },
 ];
 

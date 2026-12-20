@@ -1173,6 +1173,84 @@ export const api = {
       body: JSON.stringify({ duration_seconds: durationSeconds }),
     });
   },
+
+  // ── Coding Problems ────────────────────────────────────────────────────────
+
+  async getProblems(
+    cohortSlug: string,
+    filters?: { difficulty?: string; tag?: string; status?: string; sheet?: string; search?: string }
+  ): Promise<ProblemListResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    const params = new URLSearchParams();
+    if (filters?.difficulty) params.set("difficulty", filters.difficulty);
+    if (filters?.tag) params.set("tag", filters.tag);
+    if (filters?.status) params.set("status", filters.status);
+    if (filters?.sheet) params.set("sheet", filters.sheet);
+    if (filters?.search) params.set("search", filters.search);
+    const qs = params.toString();
+    return apiFetch<ProblemListResponse>(
+      `/api/problems/cohort/${cohortSlug}${qs ? `?${qs}` : ""}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+  },
+
+  async getProblemDetail(cohortSlug: string, problemSlug: string): Promise<ProblemDetailResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<ProblemDetailResponse>(
+      `/api/problems/cohort/${cohortSlug}/${problemSlug}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+  },
+
+  async runProblemCode(
+    cohortSlug: string,
+    problemSlug: string,
+    code: string,
+    language: ProblemLanguage
+  ): Promise<JudgeRunResult> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<JudgeRunResult>(
+      `/api/problems/cohort/${cohortSlug}/${problemSlug}/run`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code, language }),
+      }
+    );
+  },
+
+  async submitProblemCode(
+    cohortSlug: string,
+    problemSlug: string,
+    code: string,
+    language: ProblemLanguage
+  ): Promise<{ submission: ProblemSubmission }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ submission: ProblemSubmission }>(
+      `/api/problems/cohort/${cohortSlug}/${problemSlug}/submit`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code, language }),
+      }
+    );
+  },
+
+  async getProblemSubmissions(
+    cohortSlug: string,
+    problemSlug: string
+  ): Promise<{ submissions: ProblemSubmission[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ submissions: ProblemSubmission[] }>(
+      `/api/problems/cohort/${cohortSlug}/${problemSlug}/submissions`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+  },
 };
 
 
@@ -1542,6 +1620,8 @@ export interface LeaderboardEntry {
   rank: number;
   score: number;
   lessonsCompleted: number;
+  problemsSolved?: number;
+  problemPoints?: number;
   currentStreak: number;
   longestStreak: number;
   totalActiveDays: number;
@@ -1693,4 +1773,133 @@ export interface CtfScoreboard {
 export interface CtfGlobalLeaderboard {
   rows: { rank: number; name: string; score: number; solved: number }[];
   me: { score: number; solved: number; by_category: Record<string, number> } | null;
+}
+
+// ── Coding Problem types ────────────────────────────────────────────────────
+
+export type ProblemDifficulty = "easy" | "medium" | "hard";
+export type ProblemStatus = "solved" | "attempted" | "unsolved";
+export type ProblemLanguage = "python" | "cpp" | "java" | "javascript";
+export type ProblemVerdict = "PENDING" | "AC" | "WA" | "TLE" | "RE" | "CE";
+
+export interface ProblemSheetSummary {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  dueAt: string | null;
+  lessonId: number | null;
+  problemCount: number;
+  solvedCount: number;
+}
+
+export interface ProblemSummaryItem {
+  id: number;
+  slug: string;
+  title: string;
+  difficulty: ProblemDifficulty;
+  tags: string[];
+  points: number;
+  status: ProblemStatus;
+  acceptanceRate: number | null;
+  solveCount: number;
+  totalSubmissions: number;
+  lessonId: number | null;
+  lessonTitle: string | null;
+  isPublished: boolean;
+}
+
+export interface ProblemListSummary {
+  total: number;
+  solved: number;
+  easy: { total: number; solved: number };
+  medium: { total: number; solved: number };
+  hard: { total: number; solved: number };
+}
+
+export interface ProblemListResponse {
+  cohort: { id: number; name: string; slug: string };
+  problems: ProblemSummaryItem[];
+  sheets: ProblemSheetSummary[];
+  tags: string[];
+  summary: ProblemListSummary;
+  availableLanguages: ProblemLanguage[];
+}
+
+export interface SampleTestCase {
+  id: number;
+  input: string;
+  expectedOutput: string;
+  explanation: string;
+}
+
+export interface ProblemDetail {
+  id: number;
+  slug: string;
+  title: string;
+  statement: string;
+  inputFormat: string;
+  outputFormat: string;
+  constraints: string;
+  difficulty: ProblemDifficulty;
+  tags: string[];
+  points: number;
+  timeLimitMs: number;
+  memoryLimitMb: number;
+  starterCode: Record<string, string>;
+  sampleTests: SampleTestCase[];
+  hiddenTestCount: number;
+  totalTestCount: number;
+  lessonId: number | null;
+  lessonTitle: string | null;
+  status: ProblemStatus;
+  editorial: string | null;
+  editorialLocked: boolean;
+  acceptanceRate: number | null;
+  solveCount: number;
+  availableLanguages: ProblemLanguage[];
+}
+
+export interface ProblemDetailResponse {
+  problem: ProblemDetail;
+  cohort: { id: number; name: string; slug: string };
+}
+
+export interface TestCaseResultItem {
+  index: number;
+  isSample: boolean;
+  verdict: ProblemVerdict;
+  passed: boolean;
+  timeMs: number;
+  input?: string;
+  expectedOutput?: string;
+  actualOutput?: string;
+  error?: string;
+}
+
+export interface JudgeRunResult {
+  verdict: ProblemVerdict;
+  passedTests: number;
+  totalTests: number;
+  executionTimeMs: number;
+  errorMessage: string;
+  testResults: TestCaseResultItem[];
+}
+
+export interface ProblemSubmission {
+  id: number;
+  problemSlug: string;
+  problemTitle: string;
+  language: ProblemLanguage;
+  verdict: ProblemVerdict;
+  passedTests: number;
+  totalTests: number;
+  executionTimeMs: number | null;
+  errorMessage: string;
+  testResults: TestCaseResultItem[];
+  createdAt: string;
+  code?: string;
+  firstSolve?: boolean;
+  pointsAwarded?: number;
+  editorialUnlocked?: boolean;
 }
