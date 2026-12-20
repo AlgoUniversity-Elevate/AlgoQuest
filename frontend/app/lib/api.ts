@@ -1173,6 +1173,24 @@ export const api = {
       body: JSON.stringify({ duration_seconds: durationSeconds }),
     });
   },
+
+  async getWatchPosition(lessonId: number): Promise<{ positionSeconds: number }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) return { positionSeconds: 0 };
+    return apiFetch<{ positionSeconds: number }>(`/api/progress/lesson/${lessonId}/position`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  async saveWatchPosition(lessonId: number, positionSeconds: number): Promise<{ positionSeconds: number }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) return { positionSeconds };
+    return apiFetch<{ positionSeconds: number }>(`/api/progress/lesson/${lessonId}/position`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ position_seconds: Math.max(0, positionSeconds) }),
+    });
+  },
 };
 
 
