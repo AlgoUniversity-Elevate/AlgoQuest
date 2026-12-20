@@ -36,6 +36,7 @@ DISCUSSION_POST_UPVOTED = 'discussion_post_upvoted'
 AI_FLASHCARDS_GENERATED = 'ai_flashcards_generated'
 AI_QUIZ_GENERATED = 'ai_quiz_generated'
 AI_QUIZ_EVALUATED = 'ai_quiz_evaluated'
+AI_OUTPUT_VALIDATION = 'ai_output_validation'
 
 # Showcase / batches
 SHOWCASE_PROJECT_SUBMITTED = 'showcase_project_submitted'
