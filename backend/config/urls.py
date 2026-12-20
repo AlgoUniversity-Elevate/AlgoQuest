@@ -30,6 +30,7 @@ urlpatterns = [
     # Curriculum routes
     path('api/curriculum', include('curriculum.urls')),
     path('api/admin/curriculum', include('curriculum.admin_urls')),
+    path('api/admin/analytics', include('analytics.admin_urls')),
     # Progress & Profile routes
     path('api/progress', include('progress.urls')),
     path('api/profile', progress_views.profile_view, name='profile'),
