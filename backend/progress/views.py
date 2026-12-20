@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import (
     Count, Q, Sum, Max, FloatField, IntegerField, Value, Case, When
 )
@@ -639,9 +641,39 @@ def _get_profile(request):
     })
 
 
+_HTTP_URL_VALIDATOR = URLValidator(schemes=['http', 'https'])
+_PROFILE_URL_FIELDS = (
+    ('linkedinUrl', 'linkedin_url'),
+    ('githubUrl', 'github_url'),
+    ('websiteUrl', 'website_url'),
+)
+
+
+def _is_valid_profile_url(value, max_length=200):
+    if not isinstance(value, str) or len(value) > max_length:
+        return False
+    if not value.startswith(('http://', 'https://')):
+        return False
+    try:
+        _HTTP_URL_VALIDATOR(value)
+    except ValidationError:
+        return False
+    return True
+
+
 def _update_profile(request):
     user = request.user
     data = request.data
+
+    for payload_key, model_field in _PROFILE_URL_FIELDS:
+        if payload_key in data:
+            url_value = data[payload_key]
+            max_length = user._meta.get_field(model_field).max_length
+            if url_value != '' and not _is_valid_profile_url(url_value, max_length):
+                return Response(
+                    {'error': f'{payload_key} must be a valid http(s) URL'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
     if 'name' in data:
         user.first_name = data['name']
