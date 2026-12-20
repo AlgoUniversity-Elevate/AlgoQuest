@@ -1694,3 +1694,25 @@ export interface CtfGlobalLeaderboard {
   rows: { rank: number; name: string; score: number; solved: number }[];
   me: { score: number; solved: number; by_category: Record<string, number> } | null;
 }
+
+
+// ── Public learner profile (portfolio) ───────────────────────────────────────
+
+export interface PublicProfileSettings {
+  handle: string;
+  headline: string;
+  is_public: boolean;
+  show_badges: boolean;
+  show_streak: boolean;
+  show_projects: boolean;
+  show_certificates: boolean;
+}
+
+export const publicProfileApi = {
+  getMine: () => apiFetch<PublicProfileSettings>("/api/me/public-profile/"),
+  updateMine: (data: Partial<PublicProfileSettings>) =>
+    apiFetch<PublicProfileSettings>("/api/me/public-profile/", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+};
