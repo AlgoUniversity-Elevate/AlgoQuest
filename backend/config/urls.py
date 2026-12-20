@@ -4,19 +4,10 @@
 URL configuration for config project.
 """
 from django.contrib import admin
-from django.urls import path, include
-from django.conf import settings
-from django.views.static import serve
+from django.urls import include, path
 from progress import views as progress_views
 
-
-def serve_media(request, path):
-    response = serve(request, path, document_root=settings.MEDIA_ROOT)
-
-    response.headers.pop('X-Frame-Options', None)
-
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+from config.media_views import serve_media
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -43,9 +34,6 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # Protected media serving (auth-checked in Django, X-Accel-Redirect in prod)
+    path('media/<path:path>', serve_media, name='serve-media'),
 ]
-
-if settings.DEBUG:
-    urlpatterns += [
-        path('media/<path:path>', serve_media, name='serve-media'),
-    ]

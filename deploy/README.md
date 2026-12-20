@@ -422,3 +422,15 @@ pm2 restart algoquest-frontend
 ## Environment Variables Reference
 
 See `.env.backend.example` and `.env.frontend.example` for all required variables.
+
+## Protected Media Serving (Notes & Videos)
+
+Uploaded media files (`backend/media/`) are never exposed directly by Nginx.
+
+1. Client requests `/media/<path>` with a valid JWT (`Authorization: Bearer <token>`) or session cookie.
+2. Nginx proxies `/media/` to Django (`config.media_views.serve_media`).
+3. Django verifies the user is authenticated and has an `active` or `completed` enrollment (or is staff/superuser).
+4. When `DEBUG=False`, Django responds with `X-Accel-Redirect: /protected_media/<path>` and `X-Frame-Options: SAMEORIGIN` (no wildcard CORS).
+5. Nginx intercepts the header and streams the file from `/home/appuser/AlgoQuest-LMS/backend/media/` via the `internal;` `/protected_media/` location block.
+
+Ensure the Nginx worker user (typically `www-data`) has read/traverse permissions on `/home/appuser/AlgoQuest-LMS/backend/media/`.
