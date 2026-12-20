@@ -13,13 +13,22 @@ from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
 from progress.models import DailyActivity
 from ai_gateway.services import generate_completion
-from ai_gateway.exceptions import AiGatewayError
+from ai_gateway.exceptions import AiGatewayError, NoKeysConfiguredError
 from config.throttling import AiRateThrottle
 import json
 import logging
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
 from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
+from .assistant import (                                                                                                                                      
+        MAX_QUESTION_CHARS,                                                                                                                                       
+        build_assistant_messages,                                                                                                                                 
+        build_lesson_context,                                                                                                                                     
+        build_suggested_questions,                                                                                                                                
+        extractive_fallback_answer,                                                                                                                               
+        parse_assistant_reply,                                                                                                                                    
+        sanitize_history,                                                                                                                                         
+    )                 
 
 logger = logging.getLogger(__name__)
 
@@ -997,3 +1006,104 @@ def sync_lesson_video_duration(request, cohort_slug, lesson_id):
         'estimatedDurationSeconds': lesson.estimated_duration_seconds
     })
 
+@api_view(['GET'])                                                                                                                                            
+@permission_classes([IsAuthenticated])                                                                                                                        
+def lesson_assistant_suggestions(request, lesson_id):                                                                                                         
+        """                                                                                                                                                       
+        GET /api/curriculum/lessons/<lesson_id>/assistant/suggestions                                                                                             
+                                                                                                                                                                  
+        Returns starter questions grounded in the current lesson and whether the                                                                                  
+        lesson has enough notes/transcript context for Q&A. Does not call an LLM.                                                                                 
+        """                                                                                                                                                       
+        try:                                                                                                                                                      
+            lesson = Lesson.objects.get(id=lesson_id, is_published=True)                                                                                          
+        except Lesson.DoesNotExist:                                                                                                                               
+            return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)                                                                      
+                                                                                                                                                                  
+        if not _is_enrolled(request.user, lesson.module.cohort):                                                                                                  
+            return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)                                                                   
+                                                                                                                                                                  
+        transcript = _get_lesson_transcript(lesson)                                                                                                               
+        _context_text, has_context = build_lesson_context(lesson, transcript=transcript)                                                                          
+                                                                                                                                                                  
+        return Response({                                                                                                                                         
+            'lessonId': lesson.id,                                                                                                                                
+            'hasContext': has_context,                                                                                                                            
+            'suggestedQuestions': build_suggested_questions(lesson) if has_context else [],                                                                       
+        })                                                                                                                                                        
+                                                                                                                                                                  
+                                                                                                                                                                  
+@api_view(['POST'])                                                                                                                                           
+@permission_classes([IsAuthenticated])                                                                                                                        
+@throttle_classes([AiRateThrottle])                                                                                                                           
+def lesson_assistant_ask(request, lesson_id):                                                                                                                 
+        """                                                                                                                                                       
+        POST /api/curriculum/lessons/<lesson_id>/assistant                                                                                                        
+                                                                                                                                                                  
+        Answers a student question strictly using the currently viewed lesson's                                                                                   
+        notes, description, practice questions, and video transcript.                                                                                             
+        Uses AlgoQuest's AI gateway (Groq / NVIDIA NIM) when keys are configured,                                                                                 
+        and falls back to context-only extractive Q&A when no AI keys are set.                                                                                    
+        """                                                                                                                                                       
+        try:                                                                                                                                                      
+            lesson = Lesson.objects.get(id=lesson_id, is_published=True)                                                                                          
+        except Lesson.DoesNotExist:                                                                                                                               
+            return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)                                                                      
+                                                                                                                                                                  
+        if not _is_enrolled(request.user, lesson.module.cohort):                                                                                                  
+            return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)                                                                   
+                                                                                                                                                                  
+        raw_question = request.data.get('question', '')                                                                                                           
+        if not isinstance(raw_question, str) or not raw_question.strip():                                                                                         
+            return Response({'error': 'Please enter a question.'}, status=status.HTTP_400_BAD_REQUEST)                                                            
+                                                                                                                                                                  
+        question = raw_question.strip()                                                                                                                           
+        if len(question) > MAX_QUESTION_CHARS:                                                                                                                    
+            return Response(                                                                                                                                      
+                {'error': f'Question must be {MAX_QUESTION_CHARS} characters or fewer.'},                                                                         
+                status=status.HTTP_400_BAD_REQUEST,                                                                                                               
+            )                                                                                                                                                     
+                                                                                                                                                                  
+        transcript = _get_lesson_transcript(lesson)                                                                                                               
+        context_text, has_real_content = build_lesson_context(lesson, transcript=transcript)                                                                      
+        if not has_real_content:                                                                                                                                  
+            return Response(                                                                                                                                      
+                {'error': "This lesson doesn't have enough notes or transcript content yet for the AI assistant."},                                               
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,                                                                                                      
+            )                                                                                                                                                     
+                                                                                                                                                                  
+        history = sanitize_history(request.data.get('history', []))                                                                                               
+        messages = build_assistant_messages(context_text, question, history=history)                                                                              
+                                                                                                                                                                  
+        mode = 'llm'                                                                                                                                              
+        try:                                                                                                                                                      
+            raw_reply = generate_completion(messages)                                                                                                             
+            answer, follow_up_prompts = parse_assistant_reply(raw_reply, lesson.title)                                                                            
+        except NoKeysConfiguredError:                                                                                                                             
+            logger.info("No AI provider keys configured; serving lesson %s via extractive fallback.", lesson_id)                                                  
+            mode = 'extractive'                                                                                                                                   
+            answer, follow_up_prompts = extractive_fallback_answer(context_text, question, lesson.title)                                                          
+        except AiGatewayError:                                                                                                                                    
+            logger.exception("AI lesson assistant failed for lesson %s", lesson_id)                                                                               
+            return Response(                                                                                                                                      
+                {'error': 'AI assistant is temporarily unavailable. Please try again.'},                                                                          
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,                                                                                                       
+            )                                                                                                                                                     
+        except Exception:                                                                                                                                         
+            logger.exception("Malformed AI assistant response for lesson %s", lesson_id)                                                                          
+            return Response(                                                                                                                                      
+                {'error': 'Unable to process assistant response. Please try again.'},                                                                             
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,                                                                                                     
+            )                                                                                                                                                     
+                                                                                                                                                                  
+        track(                                                                                                                                                    
+            events.AI_ASSISTANT_QUESTION_ASKED,                                                                                                                   
+            user=request.user,                                                                                                                                    
+            request=request,                                                                                                                                      
+            properties={'lesson_id': lesson.id, 'mode': mode},                                                                                                    
+        )                                                                                                                                                         
+        return Response({                                                                                                                                         
+            'answer': answer,                                                                                                                                     
+            'followUpPrompts': follow_up_prompts,                                                                                                                 
+            'mode': mode,                                                                                                                                         
+        })               
