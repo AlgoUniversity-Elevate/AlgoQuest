@@ -19,6 +19,12 @@ import {
   type GeneratedQuizAttempt,
   type QuizEvaluationResult,
 } from "~/lib/api";
+import {
+  getResumePosition,
+  isOutsideResumeTolerance,
+  openWatermarkedPictureInPicture,
+  supportsWatermarkedPictureInPicture,
+} from "~/lib/videoPlayer";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
@@ -288,6 +294,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const nativeVideoRef  = useRef<HTMLVideoElement>(null);
   // Ref for the outermost wrapper — used by our custom fullscreen button
   const videoWrapperRef = useRef<HTMLDivElement>(null);
+  const pipWindowRef = useRef<Window | null>(null);
+  const pipRestoreRef = useRef<(() => void) | null>(null);
 
   // Whether the YouTube video has ended (used to block end-screen suggestions)
   const [ytEnded, setYtEnded] = useState(false);
@@ -297,6 +305,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const [started, setStarted] = useState(false);
   // Hides the black iframe until the player signals it's ready
   const [ytReady, setYtReady] = useState(false);
+  const [supportsWatermarkedPip, setSupportsWatermarkedPip] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [quality, setQuality] = useState("default");
   const [availableQualities, setAvailableQualities] = useState<string[]>(["default"]);
@@ -355,6 +364,14 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     };
   }, []);
 
+  useEffect(() => {
+    setSupportsWatermarkedPip(supportsWatermarkedPictureInPicture());
+    return () => {
+      pipWindowRef.current?.close();
+      pipRestoreRef.current?.();
+    };
+  }, []);
+
   // ── YouTube player lifecycle ──────────────────────────────────────────────
   // Only initialize the player after the user clicks the thumbnail.
   // This avoids an immediate iframe load and preserves the custom thumbnail.
@@ -388,14 +405,16 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
             if (duration > 0 && cohortSlug && lessonId && Math.abs(duration - (currentDuration ?? 0)) > 5) {
               api.syncVideoDuration(cohortSlug, lessonId, Math.round(duration)).catch(() => {});
             }
-            const restored = readWatchPosition();
-            if (restored > 5 && duration > 0) {
-              event.target.seekTo(Math.min(restored, Math.max(0, duration - 5)), true);
+            const localPosition = readWatchPosition();
+            const localResumePosition = getResumePosition(localPosition, 0, duration);
+            if (localResumePosition !== null && isOutsideResumeTolerance(event.target.getCurrentTime?.() ?? 0, localResumePosition)) {
+              event.target.seekTo(localResumePosition, true);
             }
             if (lessonId) {
               api.getWatchPosition(lessonId).then(({ positionSeconds }) => {
-                if (Number.isFinite(positionSeconds) && positionSeconds > restored && positionSeconds > 5 && positionSeconds < duration) {
-                  event.target.seekTo(positionSeconds, true);
+                const resumePosition = getResumePosition(localPosition, positionSeconds, duration);
+                if (resumePosition !== null && isOutsideResumeTolerance(event.target.getCurrentTime?.() ?? 0, resumePosition)) {
+                  event.target.seekTo(resumePosition, true);
                 }
               }).catch(() => {});
             }
@@ -520,23 +539,29 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   };
 
   const togglePictureInPicture = async () => {
+    const wrapper = videoWrapperRef.current;
+    if (!wrapper) return;
+
+    if (pipWindowRef.current) {
+      pipWindowRef.current.close();
+      pipRestoreRef.current?.();
+      pipWindowRef.current = null;
+      pipRestoreRef.current = null;
+      return;
+    }
+
     try {
-      const pipDocument = (window as any).documentPictureInPicture;
-      if (pipDocument?.requestWindow) {
-        const pipWindow = await pipDocument.requestWindow({
-          width: Math.max(480, videoWrapperRef.current?.clientWidth ?? 480),
-          height: Math.max(270, videoWrapperRef.current?.clientHeight ?? 270),
-        });
-        if (videoWrapperRef.current) pipWindow.document.body.append(videoWrapperRef.current);
-        return;
-      }
-      const video = nativeVideoRef.current as any;
-      if (video?.requestPictureInPicture) {
-        if (document.pictureInPictureElement) await document.exitPictureInPicture();
-        else await video.requestPictureInPicture();
-      }
-    } catch {
-      // PiP can be unavailable because of browser policy or lack of support.
+      const session = await openWatermarkedPictureInPicture(wrapper);
+      if (!session) return;
+      pipWindowRef.current = session.window;
+      pipRestoreRef.current = session.restore;
+      session.window.addEventListener("pagehide", () => {
+        session.restore();
+        pipWindowRef.current = null;
+        pipRestoreRef.current = null;
+      }, { once: true });
+    } catch (error) {
+      console.error("Could not open watermarked picture-in-picture", error);
     }
   };
 
@@ -704,8 +729,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
             type="button"
             onClick={togglePictureInPicture}
             aria-label="Picture in picture"
-            title="Picture in picture"
-            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90"
+            title={supportsWatermarkedPip ? "Picture in picture" : "Watermarked picture in picture is not supported by this browser"}
+            disabled={!supportsWatermarkedPip}
+            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             PiP
           </button>
@@ -746,11 +772,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
           const video = event.currentTarget;
           video.playbackRate = playbackRate;
           const localPosition = readWatchPosition();
-          if (localPosition > 5 && localPosition < video.duration) video.currentTime = localPosition;
+          const localResumePosition = getResumePosition(localPosition, 0, video.duration);
+          if (localResumePosition !== null && isOutsideResumeTolerance(video.currentTime, localResumePosition)) {
+            video.currentTime = localResumePosition;
+          }
           if (lessonId) {
             api.getWatchPosition(lessonId).then(({ positionSeconds }) => {
-              if (positionSeconds > 5 && positionSeconds > localPosition && positionSeconds < video.duration) {
-                video.currentTime = positionSeconds;
+              const resumePosition = getResumePosition(localPosition, positionSeconds, video.duration);
+              if (resumePosition !== null && isOutsideResumeTolerance(video.currentTime, resumePosition)) {
+                video.currentTime = resumePosition;
               }
             }).catch(() => {});
           }
@@ -818,8 +848,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
             type="button"
             onClick={togglePictureInPicture}
             aria-label="Picture in picture"
-            title="Picture in picture"
-            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90"
+            title={supportsWatermarkedPip ? "Picture in picture" : "Watermarked picture in picture is not supported by this browser"}
+            disabled={!supportsWatermarkedPip}
+            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             PiP
           </button>
