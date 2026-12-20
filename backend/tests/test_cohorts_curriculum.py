@@ -288,6 +288,33 @@ class CurriculumModelsAndViewsTests(APITestCase):
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(VideoNote.objects.filter(id=note_id).exists())
 
+    def test_lesson_notes_rejects_negative_timestamp(self):
+        self.client.force_authenticate(user=self.user)
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            amount=1000,
+            status="active",
+        )
+
+        # Negative timestamp should be rejected with 400 and create no note
+        neg_res = self.client.post(
+            reverse("lesson-notes", args=[self.cohort.slug, self.lesson_preview.id]),
+            {"content": "Negative timestamp note", "timestamp": -1},
+            format="json",
+        )
+        self.assertEqual(neg_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(VideoNote.objects.count(), 0)
+
+        # Timestamp of 0 should still be accepted
+        zero_res = self.client.post(
+            reverse("lesson-notes", args=[self.cohort.slug, self.lesson_preview.id]),
+            {"content": "Start of video note", "timestamp": 0},
+            format="json",
+        )
+        self.assertEqual(zero_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(VideoNote.objects.count(), 1)
+
     def test_lesson_discussion_post_and_reply(self):
         self.client.force_authenticate(user=self.user)
         Enrollment.objects.create(

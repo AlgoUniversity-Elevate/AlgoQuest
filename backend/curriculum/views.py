@@ -220,8 +220,10 @@ def lesson_notes(request, cohort_slug, lesson_id):
 
     try:
         timestamp = float(timestamp)
+        if timestamp < 0:
+            return Response({'error': 'timestamp must be non-negative'}, status=status.HTTP_400_BAD_REQUEST)
     except (TypeError, ValueError):
-        return Response({'error': 'timestamp must be a number'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'timestamp must be a number'}, status=status.HTTP_400_BAD_REQUEST,)
 
     note = VideoNote.objects.create(
         user=request.user,
