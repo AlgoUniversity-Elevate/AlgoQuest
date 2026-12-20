@@ -103,3 +103,19 @@ class BookmarkedLesson(models.Model):
 
     def __str__(self):
         return f"{self.user.email} bookmarked {self.lesson.title}"
+
+
+class CohortUserStats(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cohort_stats'
+    )
+    cohort = models.ForeignKey(
+        'cohorts.Cohort', on_delete=models.CASCADE, related_name='user_stats'
+    )
+    lessons_done = models.IntegerField(default=0)
+    mcq_correct = models.IntegerField(default=0)
+    mcq_total = models.IntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'cohort')
