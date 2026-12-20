@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # Public learner profile / portfolio
+    path('api/', include('public_profile.urls')),
 ]
 
 if settings.DEBUG:
