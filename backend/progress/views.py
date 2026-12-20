@@ -86,6 +86,56 @@ def continue_learning_view(request, cohort_slug):
     })
 
 
+@api_view(['GET', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def lesson_watch_position(request, lesson_id):
+    try:
+        lesson = Lesson.objects.select_related('module__cohort').get(
+            id=lesson_id,
+            is_published=True,
+        )
+    except Lesson.DoesNotExist:
+        return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    cohort = lesson.module.cohort
+    if not Enrollment.objects.filter(
+        user=request.user,
+        cohort=cohort,
+        status__in=['active', 'completed'],
+    ).exists():
+        return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
+
+    progress, _ = LessonProgress.objects.get_or_create(
+        user=request.user,
+        lesson=lesson,
+        defaults={'completed': False},
+    )
+
+    if request.method == 'GET':
+        return Response({'positionSeconds': progress.watch_position_seconds})
+
+    raw_position = request.data.get(
+        'position_seconds',
+        request.data.get('positionSeconds'),
+    )
+    try:
+        position = float(raw_position)
+    except (TypeError, ValueError):
+        return Response(
+            {'error': 'position_seconds must be a non-negative number'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if position < 0:
+        return Response(
+            {'error': 'position_seconds must be a non-negative number'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    progress.watch_position_seconds = position
+    progress.save(update_fields=['watch_position_seconds', 'updated_at'])
+    return Response({'positionSeconds': position})
+
+
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
 def mark_lesson_complete(request, lesson_id):

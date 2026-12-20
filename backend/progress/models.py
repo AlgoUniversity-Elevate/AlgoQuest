@@ -12,6 +12,7 @@ class LessonProgress(models.Model):
     completed = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
     time_spent_seconds = models.IntegerField(default=0)
+    watch_position_seconds = models.FloatField(default=0)
 
     # Per-task checklist fields (already present in the DB schema)
     video_completed      = models.BooleanField(default=False)

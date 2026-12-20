@@ -19,6 +19,12 @@ import {
   type GeneratedQuizAttempt,
   type QuizEvaluationResult,
 } from "~/lib/api";
+import {
+  getResumePosition,
+  isOutsideResumeTolerance,
+  openWatermarkedPictureInPicture,
+  supportsWatermarkedPictureInPicture,
+} from "~/lib/videoPlayer";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
@@ -279,7 +285,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   cohortSlug?: string;
   lessonId?: number;
   currentDuration?: number;
-}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration }, ref) {
+  onEnded?: () => void;
+}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration, onEnded }, ref) {
   const { user } = useAuth();
   const youtubeVideoId = extractYouTubeId(videoUrl);
   const ytContainerRef  = useRef<HTMLDivElement>(null);
@@ -287,6 +294,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const nativeVideoRef  = useRef<HTMLVideoElement>(null);
   // Ref for the outermost wrapper — used by our custom fullscreen button
   const videoWrapperRef = useRef<HTMLDivElement>(null);
+  const pipWindowRef = useRef<Window | null>(null);
+  const pipRestoreRef = useRef<(() => void) | null>(null);
 
   // Whether the YouTube video has ended (used to block end-screen suggestions)
   const [ytEnded, setYtEnded] = useState(false);
@@ -296,6 +305,35 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const [started, setStarted] = useState(false);
   // Hides the black iframe until the player signals it's ready
   const [ytReady, setYtReady] = useState(false);
+  const [supportsWatermarkedPip, setSupportsWatermarkedPip] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [quality, setQuality] = useState("default");
+  const [availableQualities, setAvailableQualities] = useState<string[]>(["default"]);
+  const [autoPlayCancelled, setAutoPlayCancelled] = useState(false);
+  const [autoPlaySeconds, setAutoPlaySeconds] = useState(10);
+  const positionSaveRef = useRef<number | null>(null);
+  const endedActionRef = useRef<number | null>(null);
+
+  const watchPositionKey = lessonId ? `algoquest:watch-position:${lessonId}` : null;
+
+  const readWatchPosition = useCallback((): number => {
+    if (!watchPositionKey || typeof window === "undefined") return 0;
+    const local = Number(window.localStorage.getItem(watchPositionKey) || 0);
+    return Number.isFinite(local) ? local : 0;
+  }, [watchPositionKey]);
+
+  const saveWatchPosition = useCallback((position: number) => {
+    if (!Number.isFinite(position) || position < 0) return;
+    if (watchPositionKey && typeof window !== "undefined") {
+      window.localStorage.setItem(watchPositionKey, String(Math.round(position)));
+    }
+    if (lessonId) {
+      if (positionSaveRef.current) window.clearTimeout(positionSaveRef.current);
+      positionSaveRef.current = window.setTimeout(() => {
+        api.saveWatchPosition(lessonId, position).catch(() => {});
+      }, 250);
+    }
+  }, [lessonId, watchPositionKey]);
 
   // Derive thumbnail: prefer backend-provided URL, fall back to YouTube's own image
   const effectiveThumbnail = youtubeVideoId
@@ -323,6 +361,14 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     return () => {
       document.removeEventListener("fullscreenchange",       onChange);
       document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    setSupportsWatermarkedPip(supportsWatermarkedPictureInPicture());
+    return () => {
+      pipWindowRef.current?.close();
+      pipRestoreRef.current?.();
     };
   }, []);
 
@@ -359,10 +405,31 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
             if (duration > 0 && cohortSlug && lessonId && Math.abs(duration - (currentDuration ?? 0)) > 5) {
               api.syncVideoDuration(cohortSlug, lessonId, Math.round(duration)).catch(() => {});
             }
+            const localPosition = readWatchPosition();
+            const localResumePosition = getResumePosition(localPosition, 0, duration);
+            if (localResumePosition !== null && isOutsideResumeTolerance(event.target.getCurrentTime?.() ?? 0, localResumePosition)) {
+              event.target.seekTo(localResumePosition, true);
+            }
+            if (lessonId) {
+              api.getWatchPosition(lessonId).then(({ positionSeconds }) => {
+                const resumePosition = getResumePosition(localPosition, positionSeconds, duration);
+                if (resumePosition !== null && isOutsideResumeTolerance(event.target.getCurrentTime?.() ?? 0, resumePosition)) {
+                  event.target.seekTo(resumePosition, true);
+                }
+              }).catch(() => {});
+            }
+            if (typeof event.target.setPlaybackRate === "function") {
+              event.target.setPlaybackRate(playbackRate);
+            }
+            if (typeof event.target.getAvailableQualityLevels === "function") {
+              setAvailableQualities(event.target.getAvailableQualityLevels() ?? ["default"]);
+            }
           },
           onStateChange: (event: any) => {
             // YT.PlayerState: ENDED 0, PLAYING 1, PAUSED 2
             const videoProps = { lesson_id: lessonId, cohort_slug: cohortSlug, position_seconds: Math.round(event.target?.getCurrentTime?.() ?? 0), duration_seconds: Math.round(event.target?.getDuration?.() ?? 0) };
+            const position = event.target?.getCurrentTime?.() ?? 0;
+            if (event.data === 1 || event.data === 2) saveWatchPosition(position);
             if (event.data === 1 && !videoStartedTracked) {
               videoStartedTracked = true;
               track(AnalyticsEvent.LESSON_VIDEO_STARTED, videoProps);
@@ -370,6 +437,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
               track(AnalyticsEvent.LESSON_VIDEO_PAUSED, videoProps);
             } else if (event.data === 0) {
               track(AnalyticsEvent.LESSON_VIDEO_COMPLETED, videoProps);
+              saveWatchPosition(event.target?.getDuration?.() ?? position);
+              setAutoPlayCancelled(false);
+              setAutoPlaySeconds(10);
             }
             if (event.data === 0) setYtEnded(true);
             else                  setYtEnded(false);
@@ -387,7 +457,113 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   useEffect(() => {
     setStarted(false);
     setYtEnded(false);
+    setAutoPlayCancelled(false);
   }, [youtubeVideoId]);
+
+  useEffect(() => {
+    if (!ytEnded || !onEnded || autoPlayCancelled) return;
+    if (endedActionRef.current) window.clearInterval(endedActionRef.current);
+    endedActionRef.current = window.setInterval(() => {
+      setAutoPlaySeconds((seconds) => {
+        if (seconds <= 1) {
+          if (endedActionRef.current) window.clearInterval(endedActionRef.current);
+          endedActionRef.current = null;
+          onEnded();
+          return 0;
+        }
+        return seconds - 1;
+      });
+    }, 1000);
+    return () => {
+      if (endedActionRef.current) window.clearInterval(endedActionRef.current);
+      endedActionRef.current = null;
+    };
+  }, [ytEnded, onEnded, autoPlayCancelled]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
+      if (!youtubeVideoId && !nativeVideoRef.current) return;
+
+      if (event.key === " ") {
+        event.preventDefault();
+        if (youtubeVideoId) {
+          const state = ytPlayerRef.current?.getPlayerState?.();
+          if (state === 1) ytPlayerRef.current?.pauseVideo?.();
+          else ytPlayerRef.current?.playVideo?.();
+        } else {
+          if (nativeVideoRef.current?.paused) nativeVideoRef.current.play();
+          else nativeVideoRef.current?.pause();
+        }
+      } else if (event.key.toLowerCase() === "k") {
+        if (youtubeVideoId) {
+          const state = ytPlayerRef.current?.getPlayerState?.();
+          if (state === 1) ytPlayerRef.current?.pauseVideo?.();
+          else ytPlayerRef.current?.playVideo?.();
+        } else if (nativeVideoRef.current) {
+          if (nativeVideoRef.current.paused) nativeVideoRef.current.play();
+          else nativeVideoRef.current.pause();
+        }
+      } else if (event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        const current = ytPlayerRef.current?.getCurrentTime?.() ?? nativeVideoRef.current?.currentTime ?? 0;
+        if (youtubeVideoId) ytPlayerRef.current?.seekTo(Math.max(0, current - 10), true);
+        else if (nativeVideoRef.current) nativeVideoRef.current.currentTime = Math.max(0, current - 10);
+      } else if (event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        const current = ytPlayerRef.current?.getCurrentTime?.() ?? nativeVideoRef.current?.currentTime ?? 0;
+        if (youtubeVideoId) ytPlayerRef.current?.seekTo(current + 10, true);
+        else if (nativeVideoRef.current) nativeVideoRef.current.currentTime = current + 10;
+      } else if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        const wrapper = videoWrapperRef.current;
+        if (!wrapper) return;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else wrapper.requestFullscreen().catch(() => {});
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [youtubeVideoId]);
+
+  const changePlaybackRate = (rate: number) => {
+    setPlaybackRate(rate);
+    if (youtubeVideoId) ytPlayerRef.current?.setPlaybackRate?.(rate);
+    else if (nativeVideoRef.current) nativeVideoRef.current.playbackRate = rate;
+  };
+
+  const changeQuality = (nextQuality: string) => {
+    setQuality(nextQuality);
+    ytPlayerRef.current?.setPlaybackQuality?.(nextQuality);
+  };
+
+  const togglePictureInPicture = async () => {
+    const wrapper = videoWrapperRef.current;
+    if (!wrapper) return;
+
+    if (pipWindowRef.current) {
+      pipWindowRef.current.close();
+      pipRestoreRef.current?.();
+      pipWindowRef.current = null;
+      pipRestoreRef.current = null;
+      return;
+    }
+
+    try {
+      const session = await openWatermarkedPictureInPicture(wrapper);
+      if (!session) return;
+      pipWindowRef.current = session.window;
+      pipRestoreRef.current = session.restore;
+      session.window.addEventListener("pagehide", () => {
+        session.restore();
+        pipWindowRef.current = null;
+        pipRestoreRef.current = null;
+      }, { once: true });
+    } catch (error) {
+      console.error("Could not open watermarked picture-in-picture", error);
+    }
+  };
 
   const blockContextMenu = (e: React.MouseEvent) => e.preventDefault();
 
@@ -490,6 +666,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-white/70 text-sm">Video complete</p>
+            {onEnded && !autoPlayCancelled && (
+              <p className="text-white/60 text-xs">
+                Playing next lesson in {autoPlaySeconds}s
+              </p>
+            )}
             <button
               onClick={handleReplay}
               className="flex items-center gap-2 bg-white text-black font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-white/90 transition-colors"
@@ -497,6 +678,14 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
               <RefreshCw className="w-4 h-4" />
               Watch again
             </button>
+            {onEnded && (
+              <button
+                onClick={() => setAutoPlayCancelled(true)}
+                className="text-xs text-white/70 hover:text-white underline"
+              >
+                Cancel auto-play
+              </button>
+            )}
           </div>
         )}
 
@@ -506,6 +695,47 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
           userEmail={user?.email ?? ""}
           userPhone={user?.phone}
         />
+
+        <div className="absolute bottom-2.5 left-2.5 z-40 flex items-center gap-1.5">
+          <label className="sr-only" htmlFor={`video-speed-${lessonId}`}>Playback speed</label>
+          <select
+            id={`video-speed-${lessonId}`}
+            aria-label="Playback speed"
+            value={playbackRate}
+            onChange={(event) => changePlaybackRate(Number(event.target.value))}
+            className="h-7 rounded bg-black/70 px-1.5 text-xs text-white border border-white/20"
+          >
+            {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+              <option key={rate} value={rate}>{rate}x</option>
+            ))}
+          </select>
+          {availableQualities.length > 1 && (
+            <>
+              <label className="sr-only" htmlFor={`video-quality-${lessonId}`}>Video quality</label>
+              <select
+                id={`video-quality-${lessonId}`}
+                aria-label="Video quality"
+                value={quality}
+                onChange={(event) => changeQuality(event.target.value)}
+                className="h-7 max-w-24 rounded bg-black/70 px-1.5 text-xs text-white border border-white/20"
+              >
+                {availableQualities.map((level) => (
+                  <option key={level} value={level}>{level === "default" ? "Auto" : level}</option>
+                ))}
+              </select>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={togglePictureInPicture}
+            aria-label="Picture in picture"
+            title={supportsWatermarkedPip ? "Picture in picture" : "Watermarked picture in picture is not supported by this browser"}
+            disabled={!supportsWatermarkedPip}
+            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            PiP
+          </button>
+        </div>
 
         {/* Custom fullscreen button (replaces YouTube's disabled fs button) */}
         <button
@@ -538,13 +768,94 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         disablePictureInPicture
         className="w-full h-full"
         onContextMenu={blockContextMenu}
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          video.playbackRate = playbackRate;
+          const localPosition = readWatchPosition();
+          const localResumePosition = getResumePosition(localPosition, 0, video.duration);
+          if (localResumePosition !== null && isOutsideResumeTolerance(video.currentTime, localResumePosition)) {
+            video.currentTime = localResumePosition;
+          }
+          if (lessonId) {
+            api.getWatchPosition(lessonId).then(({ positionSeconds }) => {
+              const resumePosition = getResumePosition(localPosition, positionSeconds, video.duration);
+              if (resumePosition !== null && isOutsideResumeTolerance(video.currentTime, resumePosition)) {
+                video.currentTime = resumePosition;
+              }
+            }).catch(() => {});
+          }
+        }}
+        onTimeUpdate={(event) => saveWatchPosition(event.currentTarget.currentTime)}
+        onPause={(event) => saveWatchPosition(event.currentTarget.currentTime)}
+        onEnded={(event) => {
+          saveWatchPosition(event.currentTarget.duration || event.currentTarget.currentTime);
+          setYtEnded(true);
+          setAutoPlayCancelled(false);
+          setAutoPlaySeconds(10);
+        }}
       />
+      {ytEnded && (
+        <div className="absolute inset-0 z-30 bg-black/90 flex flex-col items-center justify-center gap-3">
+          <p className="text-white/70 text-sm">Video complete</p>
+          {onEnded && !autoPlayCancelled && (
+            <p className="text-white/60 text-xs">Playing next lesson in {autoPlaySeconds}s</p>
+          )}
+          {onEnded && (
+            <button
+              type="button"
+              onClick={() => setAutoPlayCancelled(true)}
+              className="text-xs text-white/70 hover:text-white underline"
+            >
+              Cancel auto-play
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setYtEnded(false);
+              if (nativeVideoRef.current) {
+                nativeVideoRef.current.currentTime = 0;
+                nativeVideoRef.current.play();
+              }
+            }}
+            className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black"
+          >
+            Watch again
+          </button>
+        </div>
+      )}
       {/* Canvas watermark — survives CSS hiding & DOM removal */}
       <WatermarkOverlay
         userName={user?.name ?? ""}
         userEmail={user?.email ?? ""}
         userPhone={user?.phone}
       />
+      {!ytEnded && (
+        <div className="absolute bottom-12 left-2.5 z-40 flex items-center gap-1.5">
+          <label className="sr-only" htmlFor={`native-video-speed-${lessonId}`}>Playback speed</label>
+          <select
+            id={`native-video-speed-${lessonId}`}
+            aria-label="Playback speed"
+            value={playbackRate}
+            onChange={(event) => changePlaybackRate(Number(event.target.value))}
+            className="h-7 rounded bg-black/70 px-1.5 text-xs text-white border border-white/20"
+          >
+            {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+              <option key={rate} value={rate}>{rate}x</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={togglePictureInPicture}
+            aria-label="Picture in picture"
+            title={supportsWatermarkedPip ? "Picture in picture" : "Watermarked picture in picture is not supported by this browser"}
+            disabled={!supportsWatermarkedPip}
+            className="h-7 rounded bg-black/70 px-2 text-xs text-white border border-white/20 hover:bg-black/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            PiP
+          </button>
+        </div>
+      )}
     </div>
   );
 });
@@ -1876,6 +2187,7 @@ function LessonContent({
   onLessonComplete,
   isBookmarked,
   onToggleBookmark,
+  onVideoEnded,
   focusMode = false,
 }: {
   lesson: CurriculumLesson;
@@ -1883,6 +2195,7 @@ function LessonContent({
   onLessonComplete?: () => void;
   isBookmarked?: boolean;
   onToggleBookmark?: (lessonId: number, e: React.MouseEvent) => void;
+  onVideoEnded?: () => void;
   focusMode?: boolean;
 }) {
   const showVideo = !!lesson.video;
@@ -2002,6 +2315,7 @@ function LessonContent({
             cohortSlug={cohortSlug}
             lessonId={lesson.id}
             currentDuration={lesson.estimatedDurationSeconds}
+            onEnded={onVideoEnded}
           />
 
           {/* Meta row, inline note form, and notes panel — fade out together as one group */}
@@ -2394,6 +2708,19 @@ export default function CurriculumPage() {
     return undefined;
   };
 
+  const findNextLesson = (
+    modules: CurriculumModule[],
+    lessonId: number,
+  ): CurriculumLesson | undefined => {
+    const lessons = modules.flatMap((module) => module.lessons);
+    const index = lessons.findIndex((lesson) => lesson.id === lessonId);
+    if (index < 0) return undefined;
+    return lessons.slice(index + 1).find((lesson) =>
+      lesson.isFreePreview ||
+      Boolean(lesson.video || lesson.notes || lesson.mcqs)
+    );
+  };
+
   const loadLesson = useCallback(
     async (
       cohortSlug: string,
@@ -2737,6 +3064,10 @@ export default function CurriculumPage() {
                     onLessonComplete={() => {}}
                     isBookmarked={bookmarkedLessonIds.has(currentLesson.id)}
                     onToggleBookmark={handleToggleBookmark}
+                    onVideoEnded={() => {
+                      const nextLesson = findNextLesson(curriculum.modules, currentLesson.id);
+                      if (nextLesson) handleSelectLesson(nextLesson.id);
+                    }}
                     focusMode={focusMode}
                   />
                 </div>
