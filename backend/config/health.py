@@ -17,7 +17,7 @@ def readyz(request):
         with connections["default"].cursor() as cursor:
             cursor.execute("SELECT 1")
         checks["database"] = "ok"
-    except Exception:
+    except Exception:  # noqa: BLE001 - database driver errors vary by backend.
         checks["database"] = "error"
 
     # Store and read a temporary value in Django's cache.
@@ -28,7 +28,7 @@ def readyz(request):
             raise RuntimeError("Cache check failed")
         cache.delete(key)
         checks["cache"] = "ok"
-    except Exception:
+    except Exception:  # noqa: BLE001 - cache backend errors vary by backend.
         checks["cache"] = "error"
 
     # This project doesn't currently have a job queue configured.

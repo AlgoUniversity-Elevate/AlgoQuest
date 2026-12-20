@@ -3,11 +3,12 @@
 """
 URL configuration for config project.
 """
-from django.contrib import admin
-from django.urls import path, include
 from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
 from django.views.static import serve
 from progress import views as progress_views
+
 from .health import healthz, readyz
 
 
