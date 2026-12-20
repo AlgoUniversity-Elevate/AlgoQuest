@@ -686,7 +686,7 @@ def generate_flashcards(request, lesson_id):
         
     Flashcard.objects.bulk_create(created_flashcards)
     
-    saved_flashcards = Flashcard.objects.filter(lesson=lesson).order_by('order')
+    saved_flashcards = Flashcard.objects.filter(user=request.user, lesson=lesson).order_by('order')
     track(events.AI_FLASHCARDS_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_flashcards)})
     return Response({'flashcards': FlashcardSerializer(saved_flashcards, many=True).data})
 
@@ -711,7 +711,7 @@ def generate_quiz(request, lesson_id):
     5. Persistence: Saves questions to database and returns serialized questions (with correct_answer hidden).
     """
     try:
-        lesson = Lesson.objects.get(id=lesson_id)
+        lesson = Lesson.objects.get(id=lesson_id, is_published=True)
     except Lesson.DoesNotExist:
         return Response({'error': 'Lesson not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -799,8 +799,8 @@ def generate_quiz(request, lesson_id):
     try:
         parsed = json.loads(cleaned_reply, strict=False)
         questions_data = parsed.get("questions", [])
-        if not questions_data or len(questions_data) == 0:
-            raise ValueError("No questions found in AI response")
+        if not isinstance(questions_data, list) or len(questions_data) != 10:
+            raise ValueError("Expected exactly 10 quiz questions")
             
         valid_questions = []
         for idx, q in enumerate(questions_data):
@@ -823,7 +823,7 @@ def generate_quiz(request, lesson_id):
                     options = ["True", "False"]
             else:
                 q_type = "mcq"
-                if len(options) < 2:
+                if len(options) != 4:
                     continue
 
             correct = q.get("correct_answer")
@@ -856,8 +856,8 @@ def generate_quiz(request, lesson_id):
                 "explanation": explanation
             })
             
-        if not valid_questions:
-            raise ValueError("No valid questions could be extracted from AI response")
+        if len(valid_questions) != 10:
+            raise ValueError("No valid set of 10 quiz questions could be extracted")
             
     except Exception:
         logger.exception(
@@ -923,11 +923,21 @@ def evaluate_quiz(request, lesson_id):
     results = []
     
     for ans in answers:
+        if not isinstance(ans, dict):
+            return Response({'error': 'Each answer must be an object'}, status=status.HTTP_400_BAD_REQUEST)
+
         q_id = ans.get('question_id')
         selected = ans.get('selected_index')
+        try:
+            q_id = int(q_id)
+            selected = int(selected)
+        except (TypeError, ValueError):
+            return Response({'error': 'question_id and selected_index must be integers'}, status=status.HTTP_400_BAD_REQUEST)
         
         q_obj = q_map.get(q_id)
         if q_obj:
+            if selected < 0 or selected >= len(q_obj.options):
+                return Response({'error': 'selected_index is outside the available options'}, status=status.HTTP_400_BAD_REQUEST)
             is_correct = (q_obj.correct_answer == selected)
             if is_correct:
                 score += 1
