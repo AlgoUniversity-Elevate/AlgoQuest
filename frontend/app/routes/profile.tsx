@@ -744,7 +744,7 @@ function Overview({
           <div className="h-24 bg-gradient-to-r from-primary/40 to-purple-600/40 relative" />
           {/* Avatar row */}
           <div className="px-5 pb-5">
-            <div className="relative z-10 flex items-end justify-between -mt-12 mb-4">
+            <div className="relative z-10 flex items-end justify-between mt-4 mb-4">
               {user.avatar ? (
                 <img
                   src={user.avatar}
