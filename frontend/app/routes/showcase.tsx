@@ -11,6 +11,7 @@ import {
   Plus, CheckCircle, Clock, XCircle, Layers, LogIn
 } from "lucide-react";
 import { Container, Button } from "~/components/ui";
+import { Navbar } from "~/components/layout";
 import { useAuth } from "~/lib/auth";
 import { api, type ShowcaseProject, type MyShowcaseSubmission } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
@@ -363,47 +364,44 @@ export default function ShowcasePage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Nav */}
-      <div className="border-b border-border bg-background/80 sticky top-0 z-30 backdrop-blur-md">
-        <Container>
-          <div className="flex items-center justify-between py-4 gap-4">
-            <div className="flex items-center gap-3">
-              <Link
-                to={isAuthenticated ? "/dashboard" : "/"}
-                className="text-muted hover:text-foreground transition-colors text-sm"
-              >
-                ← {isAuthenticated ? "Dashboard" : "Home"}
-              </Link>
-              <span className="text-border">/</span>
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-400" />
-                <span className="font-semibold text-foreground">Project Showcase</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              {submissionChip()}
-              <div className="relative" ref={hintRef}>
-                <Button size="sm" onClick={handleSubmitClick}>
-                  <Plus className="w-4 h-4 mr-1.5" /> Submit Project
-                </Button>
-                {showSignInHint && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-gray-900 border border-white/10 rounded-xl p-3 shadow-xl z-50">
-                    <p className="text-xs text-gray-300 mb-2.5">Sign in to submit your project to the showcase.</p>
-                    <Link
-                      to="/signin?redirect=/showcase"
-                      className="flex items-center justify-center gap-1.5 w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
-                    >
-                      <LogIn className="w-3.5 h-3.5" /> Sign in
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </Container>
-      </div>
+      <Navbar contextLabel="Project Showcase" />
 
       <Container className="py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to={isAuthenticated ? "/dashboard" : "/"}
+              className="text-muted hover:text-foreground transition-colors text-sm shrink-0"
+            >
+              ← {isAuthenticated ? "Dashboard" : "Home"}
+            </Link>
+            <span className="text-border">/</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-sm font-semibold text-foreground truncate">Project Showcase</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {submissionChip()}
+            <div className="relative" ref={hintRef}>
+              <Button size="sm" onClick={handleSubmitClick}>
+                <Plus className="w-4 h-4 mr-1.5" /> Submit Project
+              </Button>
+              {showSignInHint && (
+                <div className="absolute right-0 top-full mt-2 w-56 bg-gray-900 border border-white/10 rounded-xl p-3 shadow-xl z-50">
+                  <p className="text-xs text-gray-300 mb-2.5">Sign in to submit your project to the showcase.</p>
+                  <Link
+                    to="/signin?redirect=/showcase"
+                    className="flex items-center justify-center gap-1.5 w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5" /> Sign in
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground mb-2">Student Projects</h1>
           <p className="text-muted">Explore what fellow students have built.</p>

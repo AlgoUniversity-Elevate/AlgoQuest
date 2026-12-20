@@ -43,7 +43,7 @@ import { useAuth } from "~/lib/auth";
 import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
-import { StickyHeader } from "~/components/vsl";
+import { Navbar } from "~/components/layout";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
@@ -1300,8 +1300,11 @@ export default function Profile() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-background flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
@@ -1311,9 +1314,9 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <ConfettiCanvas run={runConfetti} />
-      <StickyHeader alwaysVisible urgencyText="" />
+      <Navbar />
 
-      <main className="flex-1 mt-20 p-6 md:p-8 max-w-7xl mx-auto w-full">
+      <main className="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full">
         {/* Header row: title + tab switcher */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <h1 className="text-2xl font-bold text-foreground">Your Profile</h1>

@@ -4,9 +4,8 @@ import { useState, useEffect } from "react";
 import { Link, useLoaderData } from "react-router";
 import { api, type Cohort, type PricingPlan, type Enrollment, type Instructor, type Testimonial, type FAQ, type PainPoint, type Transformation, type Achievement, type LandingPageContent } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import { useTheme } from "~/lib/theme";
-import { AuthModal, UserMenu } from "~/components/auth";
-import { ArrowLeft, Check, X, Loader2, CheckCircle, XCircle, Clock, Users, Calendar, TrendingUp, Star, Play, Sun, Moon } from "lucide-react";
+import { AuthModal } from "~/components/auth";
+import { ArrowLeft, Check, X, Loader2, CheckCircle, XCircle, Clock, Users, Calendar, TrendingUp, Star, Play } from "lucide-react";
 import { Container, Section, Button, Badge } from "~/components/ui";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "~/components/animations";
 import { InstructorSection } from "~/components/vsl/InstructorSection";
@@ -17,11 +16,10 @@ import { SocialProofBar } from "~/components/vsl/SocialProofBar";
 import { FAQSection, StatsSection, AchievementSection, WhyDifferentSection, EverythingYouNeedSection, MentorInsightsSection } from "~/components/sections";
 import { ProblemSection } from "~/components/sections/ProblemSection";
 import { TransformationSection } from "~/components/sections/TransformationSection";
-import { Footer } from "~/components/layout";
+import { Footer, Navbar } from "~/components/layout";
 import { ScrollToTop } from "~/components/ScrollToTop";
 import { cn } from "~/lib/utils";
 import { AnalyticsEvent, setGroup, track } from "~/lib/analytics";
-import { BrandLogo } from "~/components/ui/BrandLogo";
 
 // Default content for cohorts without backend data
 // These will be used as fallbacks when the API doesn't return cohort-specific content
@@ -124,7 +122,6 @@ export async function loader({ params }: { params: { slug: string } }) {
 export default function CohortPage() {
   const { cohort, pricingPlans, landingContent } = useLoaderData<typeof loader>();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
-  const { colorMode, toggleColorMode } = useTheme();
   const [selectedPlan, setSelectedPlan] = useState(pricingPlans[0].id);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -237,61 +234,22 @@ export default function CohortPage() {
       )}
 
       {/* Header */}
-      <header className="bg-zinc-900/90 backdrop-blur-sm border-b border-zinc-800 sticky top-0 z-40">
-        <Container>
-          <div className="force-dark flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2 text-muted hover:text-foreground transition">
-              <ArrowLeft className="w-5 h-5" />
-              <span className="hidden sm:inline">Back to Cohorts</span>
+      <Navbar
+        contextLabel={cohort.name}
+        onSignInClick={() => setShowAuthModal(true)}
+        rightActions={
+          isEnrolled && showHeaderCTA ? (
+            <Link to="/dashboard">
+              <Button size="sm" variant="outline" className="whitespace-nowrap">
+                Dashboard
+              </Button>
             </Link>
-            <Link to="/">
-              <BrandLogo size="nav" surface="dark" />
-            </Link>
-            {/* Right side: theme toggle + Auth + CTA */}
-            <div className="flex items-center gap-3">
-              <button
-                onClick={toggleColorMode}
-                aria-label="Toggle color mode"
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
-              >
-                {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-              {/* Dashboard button - only shows for enrolled users after scrolling */}
-              {isEnrolled && (
-                <div className={cn(
-                  "transition-all duration-300",
-                  showHeaderCTA ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4 pointer-events-none"
-                )}>
-                  <Link to="/dashboard">
-                    <Button size="sm" variant="outline" className="whitespace-nowrap">
-                      Dashboard
-                    </Button>
-                  </Link>
-                </div>
-              )}
-              {/* Auth UI */}
-              {!authLoading && (
-                isAuthenticated ? (
-                  <UserMenu />
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAuthModal(true)}
-                    className="gap-1.5"
-                  >
-                    <span className="hidden sm:inline">Sign In</span>
-                    <span className="sm:hidden">Login</span>
-                  </Button>
-                )
-              )}
-            </div>
-          </div>
-        </Container>
-      </header>
+          ) : undefined
+        }
+      />
 
       {/* Hero Section */}
-      <section className="relative min-h-[500px] lg:min-h-[600px] flex items-center overflow-hidden pt-16">
+      <section className="relative min-h-[500px] lg:min-h-[600px] flex items-center overflow-hidden py-16">
         {/* Background Video or Image */}
         <div className="absolute inset-0">
           {cohort.heroVideoUrl ? (
@@ -318,6 +276,15 @@ export default function CohortPage() {
         </div>
 
         <Container className="relative z-10">
+          <div className="mb-6">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 text-sm text-white/80 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Cohorts</span>
+            </Link>
+          </div>
           <ScrollReveal>
             <div className="max-w-3xl text-white">
               {/* Metadata badges */}

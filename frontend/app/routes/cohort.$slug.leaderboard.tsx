@@ -515,7 +515,7 @@ export default function CohortLeaderboard() {
   if (authLoading || isLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
-        <div className="h-14 border-b border-border/50 bg-background" />
+        <CohortPageNav slug={slug!} cohortName="" activeTab="leaderboard" />
         <div className="max-w-[1000px] mx-auto w-full px-4 sm:px-6 md:px-8 py-10">
           <LoadingSkeleton />
         </div>

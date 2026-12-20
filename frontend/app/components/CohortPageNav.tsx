@@ -12,15 +12,10 @@ import {
   ChevronDown,
   StickyNote,
   Trophy,
-  Sun,
-  Moon,
   Bookmark,
   type LucideIcon,
 } from "lucide-react";
-import { useTheme } from "~/lib/theme";
-import { UserMenu } from "~/components/auth";
-import { GlobalSearch } from "./GlobalSearch";
-import { BrandLogo } from "~/components/ui/BrandLogo";
+import { Navbar } from "~/components/layout/Navbar";
 
 export type CohortNavTab =
   | "curriculum"
@@ -156,83 +151,46 @@ export function CohortPageNav({
     ? NAV_ITEMS.filter((item) => !hideNavItems.includes(item.tab))
     : NAV_ITEMS;
 
-  const { colorMode, toggleColorMode } = useTheme();
-
   const { base: tabBase, active: tabActive, inactive: tabInactive } = COHORT_TAB_CLASS;
 
-  const focusRing =
-    "focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background";
+  const subNav = showPageNav ? (
+    <div className="w-full px-4 sm:px-6 h-12 flex items-center">
+      <nav aria-label="Cohort navigation" className="flex items-center gap-1 w-full">
+        <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto">
+          <Link to={`/cohort/${slug}/hub`} className={`${tabBase} ${tabInactive}`}>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">Back to Hub</span>
+          </Link>
+
+          <div className="ml-auto flex items-center gap-1">
+            {pageControls}
+
+            {visiblePrimaryItems.map(({ tab, label, to, icon: Icon }) => (
+              <Link
+                key={tab}
+                to={to(slug)}
+                aria-current={activeTab === tab ? "page" : undefined}
+                className={`${tabBase} ${activeTab === tab ? tabActive : tabInactive}`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <ResourcesDropdown slug={slug} activeTab={activeTab} />
+      </nav>
+    </div>
+  ) : undefined;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-      {/* Row 1 — logo, cohort name, global actions. h-12 logo matches StickyHeader's canonical size. */}
-      <div
-        className={`w-full px-4 sm:px-6 h-14 flex items-center gap-4 ${
-          showPageNav ? "border-b border-border" : ""
-        }`}
-      >
-        {menuToggle}
-
-        <Link to="/" className="shrink-0">
-          <BrandLogo size="nav" />
-        </Link>
-
-        <div className="hidden sm:block w-px h-5 bg-border" />
-
-        <span className="hidden sm:block text-sm font-medium text-foreground truncate max-w-[140px] lg:max-w-xs">
-          {cohortName}
-        </span>
-
-        <div className="flex-1" />
-
-        <div className="flex items-center gap-2 shrink-0">
-          <GlobalSearch cohortSlug={slug} />
-
-          <button
-            onClick={toggleColorMode}
-            aria-label="Toggle color mode"
-            className={`w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition-colors ${focusRing}`}
-          >
-            {colorMode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
-          <UserMenu />
-        </div>
-      </div>
-
-      {/* Row 2 — Back to Hub (left) + Course/Roadmap/Leaderboard/Resources (right, grouped).
-          Resources sits outside the scrollable inner div — an overflow-x-auto ancestor also
-          clips vertically (overflow-y computes to auto), which would cut off its dropdown panel. */}
-      {showPageNav && (
-        <div className="w-full px-4 sm:px-6 h-12 flex items-center">
-          <nav aria-label="Cohort navigation" className="flex items-center gap-1 w-full">
-            <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto">
-              <Link to={`/cohort/${slug}/hub`} className={`${tabBase} ${tabInactive}`}>
-                <ArrowLeft className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">Back to Hub</span>
-              </Link>
-
-              <div className="ml-auto flex items-center gap-1">
-                {pageControls}
-
-                {visiblePrimaryItems.map(({ tab, label, to, icon: Icon }) => (
-                  <Link
-                    key={tab}
-                    to={to(slug)}
-                    aria-current={activeTab === tab ? "page" : undefined}
-                    className={`${tabBase} ${activeTab === tab ? tabActive : tabInactive}`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">{label}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            <ResourcesDropdown slug={slug} activeTab={activeTab} />
-          </nav>
-        </div>
-      )}
-    </header>
+    <Navbar
+      fullWidth
+      menuToggle={menuToggle}
+      contextLabel={cohortName || undefined}
+      cohortSlug={slug}
+      subNav={subNav}
+    />
   );
 }

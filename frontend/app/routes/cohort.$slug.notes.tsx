@@ -72,19 +72,25 @@ export default function NotesDiaryPage() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" activeTab="notes" />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
-        <p className="text-red-500">{error}</p>
-        <Link to={`/cohort/${slug}/curriculum`} className="text-sm text-primary hover:underline flex items-center gap-1">
-          <ArrowLeft className="w-4 h-4" /> Back to Curriculum
-        </Link>
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" activeTab="notes" />
+        <div className="flex-1 flex flex-col items-center justify-center gap-4">
+          <p className="text-red-500">{error}</p>
+          <Link to={`/cohort/${slug}/curriculum`} className="text-sm text-primary hover:underline flex items-center gap-1">
+            <ArrowLeft className="w-4 h-4" /> Back to Curriculum
+          </Link>
+        </div>
       </div>
     );
   }

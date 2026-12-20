@@ -28,7 +28,7 @@ import {
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { formatRelativeTime } from "~/lib/utils";
 import { Play, FileText, HelpCircle, Layers } from "lucide-react";
-import { StickyHeader } from "~/components/vsl";
+import { Navbar } from "~/components/layout";
 import {
   Clock,
   ArrowRight,
@@ -186,11 +186,10 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Sticky Header — same as landing page, includes UserMenu */}
-      <StickyHeader alwaysVisible urgencyText="" />
+      <Navbar />
 
       {/* Dashboard Content */}
-      <Section padding="lg" className="pt-16">
+      <Section padding="md">
         <Container>
           {/* Welcome Section */}
           <div className="mb-8">

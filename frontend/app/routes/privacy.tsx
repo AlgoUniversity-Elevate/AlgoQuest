@@ -1,7 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { Link } from "react-router";
-import { BrandLogo } from "~/components/ui/BrandLogo";
+import { Navbar } from "~/components/layout";
 
 export function meta() {
   return [
@@ -13,12 +13,10 @@ export function meta() {
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-gray-300">
+      <Navbar />
       {/* Header */}
       <div className="bg-gradient-to-b from-black to-[#0a0a0a] border-b border-gray-800">
-        <div className="max-w-4xl mx-auto px-6 py-8">
-          <Link to="/" className="inline-block mb-8">
-            <BrandLogo size="auth" surface="dark" />
-          </Link>
+        <div className="max-w-4xl mx-auto px-6 py-10">
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">Privacy Policy</h1>
           <p className="text-gray-400">Effective Date: January 1, 2025</p>
         </div>

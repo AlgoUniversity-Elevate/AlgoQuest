@@ -347,27 +347,33 @@ export default function KnowledgeBasePage() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" activeTab="knowledge-base" />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center max-w-sm">
-          <BookOpen className="w-12 h-12 text-muted mx-auto mb-4" />
-          <h2 className="text-lg font-semibold text-foreground mb-2">
-            Knowledge Base Unavailable
-          </h2>
-          <p className="text-sm text-muted mb-6">{error}</p>
-          <Link
-            to={`/cohort/${slug}/hub`}
-            className="text-sm text-primary underline underline-offset-2"
-          >
-            Back to Course Hub
-          </Link>
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" activeTab="knowledge-base" />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center max-w-sm">
+            <BookOpen className="w-12 h-12 text-muted mx-auto mb-4" />
+            <h2 className="text-lg font-semibold text-foreground mb-2">
+              Knowledge Base Unavailable
+            </h2>
+            <p className="text-sm text-muted mb-6">{error}</p>
+            <Link
+              to={`/cohort/${slug}/hub`}
+              className="text-sm text-primary underline underline-offset-2"
+            >
+              Back to Course Hub
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -375,21 +381,24 @@ export default function KnowledgeBasePage() {
 
   if (!kb || kb.sections.length === 0) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center max-w-sm">
-          <FileText className="w-12 h-12 text-muted mx-auto mb-4" />
-          <h2 className="text-lg font-semibold text-foreground mb-2">
-            No articles yet
-          </h2>
-          <p className="text-sm text-muted mb-6">
-            The knowledge base is empty. Check back later.
-          </p>
-          <Link
-            to={`/cohort/${slug}/hub`}
-            className="text-sm text-primary underline underline-offset-2"
-          >
-            Back to Course Hub
-          </Link>
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName={cohortName} activeTab="knowledge-base" />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center max-w-sm">
+            <FileText className="w-12 h-12 text-muted mx-auto mb-4" />
+            <h2 className="text-lg font-semibold text-foreground mb-2">
+              No articles yet
+            </h2>
+            <p className="text-sm text-muted mb-6">
+              The knowledge base is empty. Check back later.
+            </p>
+            <Link
+              to={`/cohort/${slug}/hub`}
+              className="text-sm text-primary underline underline-offset-2"
+            >
+              Back to Course Hub
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -425,7 +434,7 @@ export default function KnowledgeBasePage() {
         <aside
           className={`
             fixed lg:relative z-30 lg:z-auto
-            top-14 lg:top-auto bottom-0 lg:bottom-auto
+            top-28 lg:top-auto bottom-0 lg:bottom-auto
             w-72 shrink-0
             bg-surface-1 border-r border-border
             flex flex-col
