@@ -12,6 +12,7 @@ export default [
   route("cohort/:slug/notes", "routes/cohort.$slug.notes.tsx"),
   route("cohort/:slug/bookmarks", "routes/cohort.$slug.bookmarks.tsx"),
   // User pages
+  route("business-analytics", "routes/business-analytics.tsx"),
   route("dashboard", "routes/dashboard.tsx"),
   route("profile", "routes/profile.tsx"),
   // Auth flows

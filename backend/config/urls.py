@@ -19,6 +19,7 @@ def serve_media(request, path):
     return response
 
 urlpatterns = [
+    path("api/analytics/", include("analytics.urls")),
     path('admin/', admin.site.urls),
     path('api/auth/', include('users.urls')),
     path('api/cohorts', include('cohorts.urls')),
