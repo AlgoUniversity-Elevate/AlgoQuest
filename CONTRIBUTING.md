@@ -289,4 +289,10 @@ If the answer to these questions is yes, you are on the right track.
 
 ## Licensing of contributions
 
-By submitting a contribution you agree that it is licensed under the [Apache License 2.0](https://github.com/AlgoUniversity-Elevate/AlgoQuest/blob/main/LICENSE), as described in Section 5 of that license. The AlgoUniversity name and logos are not licensed for reuse (see [TRADEMARKS.md](https://github.com/AlgoUniversity-Elevate/AlgoQuest/blob/main/TRADEMARKS.md)).
+By submitting a contribution you agree that it is licensed under the
+[Apache License 2.0](LICENSE), as described in Section 5 of that license.
+
+The AlgoUniversity name and logos are not licensed for reuse
+(see [TRADEMARKS.md](TRADEMARKS.md)).
+
+See [docs/LABELS.md](docs/LABELS.md) for labels and milestones.
