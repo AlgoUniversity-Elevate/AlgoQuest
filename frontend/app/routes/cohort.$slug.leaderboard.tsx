@@ -511,10 +511,14 @@ export default function CohortLeaderboard() {
     if (isAuthenticated && slug) fetchLeaderboard();
   }, [isAuthenticated, slug, fetchLeaderboard]);
 
-  // ── Loading ──
+   // ── Loading ──
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col">
+      <div
+        className="min-h-screen bg-background flex flex-col"
+        role="status"
+        aria-label="Loading leaderboard"
+      >
         <div className="h-14 border-b border-border/50 bg-background" />
         <div className="max-w-[1000px] mx-auto w-full px-4 sm:px-6 md:px-8 py-10">
           <LoadingSkeleton />
