@@ -136,6 +136,14 @@ else
     error "Gunicorn failed to start! Check: sudo journalctl -u gunicorn -n 50"
 fi
 
+# Check the backend readiness endpoint
+log "Checking backend readiness..."
+if curl --fail --silent --show-error http://127.0.0.1:8000/readyz > /dev/null; then
+    success "Backend is ready"
+else
+    error "Backend readiness check failed!"
+fi
+
 # Check PM2
 if pm2 show algoquest-frontend > /dev/null 2>&1; then
     PM2_STATUS=$(pm2 jlist | python3 -c "import sys,json; apps=json.load(sys.stdin); print(apps[0]['pm2_env']['status'] if apps else 'unknown')")

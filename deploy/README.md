@@ -301,6 +301,16 @@ npm run build
 pm2 restart algoquest-frontend
 ```
 
+## Health and Readiness Checks
+
+- `GET /healthz` confirms that the Django process is responding.
+- `GET /readyz` checks the configured database and Django cache. It returns
+  HTTP 200 when both are reachable, or HTTP 503 when either check fails. The
+  response reports `queue: not_configured` because this application does not
+  currently configure a background job queue.
+- `deploy/deploy.sh` requests `/readyz` after restarting Gunicorn and stops the
+  deployment if the endpoint does not return a successful HTTP status.
+
 ---
 
 ## Troubleshooting
