@@ -43,51 +43,29 @@ A browser talks to nginx, which serves the React Router 7 frontend and proxies `
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/AlgoUniversity-Elevate/AlgoQuest-LMS.git AlgoQuest
+git clone https://github.com/AlgoUniversity-Elevate/AlgoQuest.git
 cd AlgoQuest
 ```
 
-### 2. Backend Setup
+### 2. Install dependencies and configure local development
 
 ```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Setup environment (required: .env.example enables DEBUG and a dev SECRET_KEY
-# for local development; uses SQLite by default)
-cp .env.example .env
-
-# Run migrations
-python manage.py migrate
-
-# Seed data
-python manage.py seed_data           # Cohorts & pricing
-python manage.py seed_landing_content # Landing page content
-
-# Create admin user
-python manage.py createsuperuser
-
-# Start server
-python manage.py runserver
+make install
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+make db-migrate
+make db-seed
 ```
 
-### 3. Frontend Setup
+The local backend uses SQLite by default, so PostgreSQL is not required for development. To use PostgreSQL, set `DATABASE_URL` in `backend/.env` and create the database first with `make db-create`.
+
+### 3. Start the app
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start dev server
-npm run dev
+make dev
 ```
+
+This starts the Django backend and React Router frontend together. Press `Ctrl+C` to stop both servers.
 
 ### 4. Access the App
 
@@ -95,25 +73,17 @@ npm run dev
 - **Backend API**: http://localhost:8000/api
 - **Admin Panel**: http://localhost:8000/admin
 
+To use the admin panel, create a local admin account with `make superuser`.
+
 ## Using the Makefile
 
-For convenience, you can use the Makefile:
+The Makefile also provides individual development servers and common maintenance commands:
 
 ```bash
-# Start both backend and frontend
-make dev
-
-# Backend only
-make backend
-
-# Frontend only
-make frontend
-
-# Run migrations
-make migrate
-
-# Seed all data
-make seed
+make dev-backend   # Backend only
+make dev-frontend  # Frontend only
+make db-migrate    # Apply database migrations
+make db-seed       # Seed sample landing-page and cohort data
 ```
 
 ## Project Structure
