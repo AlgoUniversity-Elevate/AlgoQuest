@@ -81,23 +81,23 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link to="/">
-            <BrandLogo size="auth" surface="dark" className="mx-auto mb-4" />
+            <BrandLogo size="auth" className="mx-auto mb-4" />
           </Link>
-          <h1 className="text-2xl font-bold text-white mb-2">
+          <h1 className="text-2xl font-bold text-foreground mb-2">
             {step === "email" ? "Forgot your password?" : "Check your email"}
           </h1>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-muted">
             {step === "email"
               ? "Enter your email and we'll send you a reset code."
               : `We sent a 6-digit code to ${email}. Enter it below.`}
           </p>
         </div>
 
-        <div className="bg-[#1a1a1a] border border-gray-800 rounded-2xl p-8">
+        <div className="bg-surface-1 border border-border rounded-2xl p-8">
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
               {error}
@@ -107,7 +107,7 @@ export default function ForgotPassword() {
           {step === "email" ? (
             <form onSubmit={handleSendCode} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-gray-300">Email address</label>
+                <label className="block text-sm font-medium text-foreground">Email address</label>
                 <input
                   type="email"
                   required
@@ -115,9 +115,9 @@ export default function ForgotPassword() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   autoComplete="email"
-                  className="w-full px-4 py-2.5 rounded-lg bg-[#0f0f0f] border border-gray-700
-                             text-white placeholder-gray-600 text-sm
-                             focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full px-4 py-2.5 rounded-lg bg-surface-2 border border-border
+                             text-foreground placeholder:text-muted text-sm
+                             focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
                 />
               </div>
               <button
@@ -125,7 +125,7 @@ export default function ForgotPassword() {
                 disabled={isLoading}
                 className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover active:scale-[0.98]
                            disabled:opacity-60 disabled:cursor-not-allowed
-                           text-white text-sm font-semibold transition-colors"
+                           text-sm font-semibold transition-colors"
               >
                 {isLoading ? "Sending…" : "Send Reset Code"}
               </button>
@@ -133,7 +133,7 @@ export default function ForgotPassword() {
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-gray-300">6-digit code</label>
+                <label className="block text-sm font-medium text-foreground">6-digit code</label>
                 <input
                   type="text"
                   required
@@ -143,9 +143,9 @@ export default function ForgotPassword() {
                   autoComplete="one-time-code"
                   inputMode="numeric"
                   maxLength={6}
-                  className="w-full px-4 py-2.5 rounded-lg bg-[#0f0f0f] border border-gray-700
-                             text-white placeholder-gray-600 text-sm tracking-widest text-center
-                             focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full px-4 py-2.5 rounded-lg bg-surface-2 border border-border
+                             text-foreground placeholder:text-muted text-sm tracking-widest text-center
+                             focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
                 />
               </div>
               <button
@@ -153,7 +153,7 @@ export default function ForgotPassword() {
                 disabled={isLoading || otp.length < 6}
                 className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover active:scale-[0.98]
                            disabled:opacity-60 disabled:cursor-not-allowed
-                           text-white text-sm font-semibold transition-colors"
+                           text-sm font-semibold transition-colors"
               >
                 {isLoading ? "Verifying…" : "Verify Code"}
               </button>
@@ -161,14 +161,14 @@ export default function ForgotPassword() {
                 type="button"
                 onClick={handleResend}
                 disabled={cooldown > 0 || isLoading}
-                className="w-full text-center text-xs text-gray-500 hover:text-gray-300 transition-colors disabled:opacity-50"
+                className="w-full text-center text-xs text-muted hover:text-foreground transition-colors disabled:opacity-50"
               >
                 {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
               </button>
               <button
                 type="button"
                 onClick={() => { setStep("email"); setOtp(""); setError(""); }}
-                className="w-full text-center text-xs text-gray-500 hover:text-gray-300 transition-colors"
+                className="w-full text-center text-xs text-muted hover:text-foreground transition-colors"
               >
                 &larr; Change email
               </button>
@@ -176,8 +176,8 @@ export default function ForgotPassword() {
           )}
         </div>
 
-        <p className="mt-6 text-center text-sm text-gray-500">
-          <Link to="/" className="text-gray-400 hover:text-gray-200 transition-colors">
+        <p className="mt-6 text-center text-sm text-muted">
+          <Link to="/" className="text-muted hover:text-foreground transition-colors">
             &larr; Back to login
           </Link>
         </p>
