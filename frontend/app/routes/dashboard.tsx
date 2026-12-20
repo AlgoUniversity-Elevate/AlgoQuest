@@ -24,7 +24,9 @@ import {
   type Cohort,
   type BatchEnrollment,
   type ProfileData,
+  type Refund,
 } from "~/lib/api";
+import { RefundRequest } from "~/components/RefundRequest";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { formatRelativeTime } from "~/lib/utils";
 import { Play, FileText, HelpCircle, Layers } from "lucide-react";
@@ -93,6 +95,7 @@ export default function Dashboard() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [batches, setBatches] = useState<BatchEnrollment[]>([]);
+  const [refunds, setRefunds] = useState<Refund[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, ProgressInfo>>(
     {},
   );
@@ -124,6 +127,7 @@ export default function Dashboard() {
           api.fetchProfile().catch(() => null),
         ]);
         setEnrollments(enrollmentsResponse.enrollments);
+        api.getMyRefunds().then((r) => setRefunds(r.refunds)).catch(() => {});
         setCohorts(cohortsResponse.cohorts);
         setBatches(batchesResponse);
         if (profileData) {
@@ -414,15 +418,22 @@ export default function Dashboard() {
                         )}
 
                         {/* Full-width button */}
-                        <Link
-                          to={`/cohort/${enrollment.cohortSlug}/hub`}
-                          className="block w-full"
-                        >
-                          <Button className="w-full gap-1">
-                            Go to Course
-                            <ArrowRight className="w-3 h-3" />
-                          </Button>
-                        </Link>
+                        {enrollment.status !== "refunded" && (
+                          <Link
+                            to={`/cohort/${enrollment.cohortSlug}/hub`}
+                            className="block w-full"
+                          >
+                            <Button className="w-full gap-1">
+                              Go to Course
+                              <ArrowRight className="w-3 h-3" />
+                            </Button>
+                          </Link>
+                        )}
+                        <RefundRequest
+                          enrollment={enrollment}
+                          refund={refunds.find((r) => r.enrollmentId === enrollment.id)}
+                          onRequested={(r) => setRefunds((prev) => [r, ...prev])}
+                        />
                       </CardContent>
                     </Card>
                   );

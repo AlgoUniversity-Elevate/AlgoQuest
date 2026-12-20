@@ -227,6 +227,10 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = 'same-origin'
     X_FRAME_OPTIONS = 'SAMEORIGIN'
 
+# Razorpay (used to issue refunds for approved refund requests)
+RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '')
+RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '')
+
 # Email Configuration
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')

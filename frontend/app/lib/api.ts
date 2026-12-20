@@ -144,6 +144,31 @@ export interface Enrollment {
   expiresAt?: string;
 }
 
+export interface RefundEligibility {
+  eligible: boolean;
+  reason: string;
+  progressPercent: number;
+  daysLeft: number;
+  windowDays: number;
+  maxProgressPercent: number;
+}
+
+export interface Refund {
+  id: string;
+  enrollmentId: string;
+  cohortSlug: string;
+  cohortName: string;
+  userEmail: string;
+  reason: string;
+  amount: number;
+  progressPercent: number;
+  status: "pending" | "approved" | "rejected";
+  requestedAt: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  adminNote: string;
+}
+
 export interface EnrollmentsResponse {
   enrollments: Enrollment[];
 }
@@ -528,6 +553,41 @@ export const api = {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
+  },
+
+  /**
+   * Refund eligibility for one of the user's enrollments
+   */
+  async getRefundEligibility(enrollmentId: string): Promise<RefundEligibility> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<RefundEligibility>(`/api/enrollments/${enrollmentId}/refund`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  /**
+   * Request a refund for an enrollment
+   */
+  async requestRefund(enrollmentId: string, reason: string): Promise<{ refund: Refund }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ refund: Refund }>(`/api/enrollments/${enrollmentId}/refund`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  /**
+   * Current user's refund requests
+   */
+  async getMyRefunds(): Promise<{ refunds: Refund[] }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ refunds: Refund[] }>("/api/enrollments/refunds", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
   },
 
   /**
