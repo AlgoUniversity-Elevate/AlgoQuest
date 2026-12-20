@@ -38,6 +38,35 @@ A browser talks to nginx, which serves the React Router 7 frontend and proxies `
 - Node.js 20+
 - PostgreSQL 16+ (for production)
 
+## Run with Docker (Recommended)
+
+### Prerequisites
+- Docker Desktop with Docker Compose
+
+### Start the application
+
+```bash
+cp backend/.env.example backend/.env
+docker compose up --build
+```
+
+Docker Compose starts PostgreSQL and Redis, runs migrations and seed commands, and starts the backend and frontend.
+
+### Access the application
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:8000/api
+- Admin Panel: http://localhost:8000/admin/
+
+### Useful commands
+```bash
+docker compose ps
+docker compose logs -f
+docker compose down
+```
+
+To also delete database and Redis data, run `docker compose down -v`.
+
+
 ## Quick Start
 
 ### 1. Clone the Repository
