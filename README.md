@@ -40,81 +40,92 @@ A browser talks to nginx, which serves the React Router 7 frontend and proxies `
 
 ## Quick Start
 
+### Prerequisites
+
+- Python 3.12+
+- Node.js 20+
+- npm
+- GNU Make
+
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/AlgoUniversity-Elevate/AlgoQuest-LMS.git AlgoQuest
+git clone https://github.com/AlgoUniversity-Elevate/AlgoQuest.git
 cd AlgoQuest
 ```
 
-### 2. Backend Setup
+### 2. Install Dependencies
 
 ```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Setup environment (required: .env.example enables DEBUG and a dev SECRET_KEY
-# for local development; uses SQLite by default)
-cp .env.example .env
-
-# Run migrations
-python manage.py migrate
-
-# Seed data
-python manage.py seed_data           # Cohorts & pricing
-python manage.py seed_landing_content # Landing page content
-
-# Create admin user
-python manage.py createsuperuser
-
-# Start server
-python manage.py runserver
+make install
 ```
 
-### 3. Frontend Setup
+This creates the Python virtual environment, installs backend dependencies from `backend/requirements.txt` and `backend/requirements-test.txt`, and installs frontend dependencies using npm.
+
+### 3. Configure Environment
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start dev server
-npm run dev
+cp backend/.env.example backend/.env
 ```
 
-### 4. Access the App
+The example configuration uses SQLite for local development.
 
-- **Frontend**: http://localhost:5173
-- **Backend API**: http://localhost:8000/api
-- **Admin Panel**: http://localhost:8000/admin
+### 4. Initialize Database
+
+```bash
+make migrate
+```
+
+Optionally seed application data:
+
+```bash
+make seed
+```
+
+### 5. Start Development Servers
+
+Run:
+
+```bash
+make dev
+```
+
+The command displays instructions for starting the services in separate terminals.
+
+Terminal 1:
+
+```bash
+make backend
+```
+
+Terminal 2:
+
+```bash
+make frontend
+```
+
+### 6. Access the Application
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:8000
+- Django Admin: http://localhost:8000/admin/
 
 ## Using the Makefile
 
-For convenience, you can use the Makefile:
-
-```bash
-# Start both backend and frontend
-make dev
-
-# Backend only
-make backend
-
-# Frontend only
-make frontend
-
-# Run migrations
-make migrate
-
-# Seed all data
-make seed
-```
+| Command | Description |
+|---|---|
+| `make help` | Display available commands |
+| `make install` | Install all dependencies |
+| `make install-backend` | Install Python dependencies |
+| `make install-frontend` | Install frontend dependencies |
+| `make dev` | Display development instructions |
+| `make backend` | Start Django server |
+| `make frontend` | Start React Router server |
+| `make migrate` | Run database migrations |
+| `make seed` | Seed application data |
+| `make test` | Run all tests |
+| `make test-backend` | Run backend tests |
+| `make typecheck` | Run frontend type checking |
 
 ## Project Structure
 
