@@ -28,4 +28,7 @@ export default [
   // Legal pages
   route("privacy", "routes/privacy.tsx"),
   route("faq", "routes/faq.tsx"),
+  // Public learner profile / portfolio
+  route("u/:handle", "routes/u.$handle.tsx"),
+  route("settings/public-profile", "routes/settings.public-profile.tsx"),
 ] satisfies RouteConfig;
