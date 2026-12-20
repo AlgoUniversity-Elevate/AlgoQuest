@@ -890,6 +890,7 @@ function timeAgo(dateStr: string): string {
 }
 
 function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug: string }) {
+  const [searchParams] = useSearchParams();
   const [open, setOpen] = useState(true);
   const [posts, setPosts] = useState<LessonPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -913,6 +914,8 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
     | null
   >(null);
 
+  const postParam = searchParams.get("post");
+
   useEffect(() => {
     setLoading(true);
     api.getDiscussion(cohortSlug, lessonId)
@@ -920,6 +923,16 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [lessonId, cohortSlug]);
+
+  useEffect(() => {
+    const highlightedPostId = Number(postParam);
+    if (Number.isFinite(highlightedPostId) && highlightedPostId > 0) {
+      setExpandedReplies((prev) => {
+        if (prev.has(highlightedPostId)) return prev;
+        return new Set([...prev, highlightedPostId]);
+      });
+    }
+  }, [postParam]);
 
   const toggleReplies = (postId: number) => {
     setExpandedReplies((prev) => {
@@ -2408,7 +2421,9 @@ export default function CurriculumPage() {
         if (requestId !== lessonRequestRef.current) return;
         setCurrentLesson(data.lesson);
         track(AnalyticsEvent.LESSON_VIEWED, { lesson_id: lessonId, cohort_slug: cohortSlug, lesson_title: data.lesson.title, lesson_type: data.lesson.lessonType, is_free_preview: data.lesson.isFreePreview });
-        setSearchParams({ lesson: String(lessonId) }, { replace: true });
+        if (searchParams.get("lesson") !== String(lessonId)) {
+          setSearchParams({ lesson: String(lessonId) }, { replace: true });
+        }
       } catch {
         if (requestId !== lessonRequestRef.current) return;
         // Fall back to the lesson metadata we already have
@@ -2425,8 +2440,19 @@ export default function CurriculumPage() {
         }
       }
     },
-    [curriculum, setSearchParams],
+    [curriculum, searchParams, setSearchParams],
   );
+  useEffect(() => {
+    if (!curriculum || !slug || !lessonIdParam) return;
+    const requestedId = parseInt(lessonIdParam, 10);
+    if (!Number.isFinite(requestedId)) return;
+    if (currentLesson?.id === requestedId || pendingLessonId === requestedId) return;
+    const found = findLesson(curriculum.modules, requestedId);
+    if (found) {
+      loadLesson(slug, requestedId, curriculum);
+      setActiveView("lesson");
+    }
+  }, [lessonIdParam, curriculum, slug, currentLesson?.id, pendingLessonId, loadLesson]);
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [currentLesson?.id]);

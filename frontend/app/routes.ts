@@ -14,6 +14,7 @@ export default [
   // User pages
   route("dashboard", "routes/dashboard.tsx"),
   route("profile", "routes/profile.tsx"),
+  route("notifications/unsubscribe", "routes/notifications.unsubscribe.tsx"),
   // Auth flows
   route("signin", "routes/signin.tsx"),
   route("signup", "routes/signup.tsx"),

@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -44,6 +44,7 @@ import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
 import { StickyHeader } from "~/components/vsl";
+import { NotificationPreferencesSection } from "~/components/notifications";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 
 // ── Badge helpers ────────────────────────────────────────────────────────
@@ -1240,6 +1241,7 @@ function Settings({
           </div>
         </form>
       </div>
+      <NotificationPreferencesSection />
     </div>
   );
 }
@@ -1259,13 +1261,23 @@ const SEEN_BADGES_KEY = "algoquest_seen_badges";
 export default function Profile() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "settings">(
-    "overview",
+  const [activeTab, setActiveTab] = useState<"overview" | "settings">(() =>
+    searchParams.get("tab") === "settings" ? "settings" : "overview",
   );
   const [runConfetti, setRunConfetti] = useState(false);
+
+  useEffect(() => {
+    const requestedTab = searchParams.get("tab");
+    if (requestedTab === "settings") {
+      setActiveTab("settings");
+    } else if (requestedTab === "overview") {
+      setActiveTab("overview");
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) navigate("/signin?redirect=/profile");
@@ -1321,7 +1333,10 @@ export default function Profile() {
             {(["overview", "settings"] as const).map((tab) => (
               <button
                 key={tab}
-                onClick={() => setActiveTab(tab)}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setSearchParams(tab === "settings" ? { tab: "settings" } : {}, { replace: true });
+                }}
                 className={`px-5 py-1.5 rounded-md text-sm font-medium capitalize transition-all ${
                   activeTab === tab
                     ? "bg-surface-3 text-foreground shadow-sm"

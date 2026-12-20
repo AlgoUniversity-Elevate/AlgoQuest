@@ -53,6 +53,10 @@ vi.mock("~/components/auth/UserMenu", () => ({
   UserMenu: () => <div data-testid="user-menu" />,
 }));
 
+vi.mock("~/components/notifications", () => ({
+  NotificationBell: () => <div data-testid="notification-bell" />,
+}));
+
 import { api } from "~/lib/api";
 
 const mockUser = { id: "1", email: "user@example.com", name: "Alice", phone: "", avatar: "" };
