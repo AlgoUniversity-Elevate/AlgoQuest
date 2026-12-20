@@ -1,0 +1,8 @@
+node_modules/
+build/
+.react-router/
+.env
+.env.*
+!.env.example
+.git/
+npm-debug.log*
