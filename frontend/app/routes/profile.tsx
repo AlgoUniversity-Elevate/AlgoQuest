@@ -985,7 +985,7 @@ function Overview({
 }
 
 // ── Settings Tab ──────────────────────────────────────────────────────────────
-function Settings({
+export function Settings({
   profile,
   onSaved,
   onCancel,
@@ -1005,13 +1005,22 @@ function Settings({
     websiteUrl: profile.user.websiteUrl,
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmedName = form.name.trim();
+    if (!trimmedName) {
+      setNameError("Name cannot be blank.");
+      return;
+    }
+    setNameError(null);
+    const payload = { ...form, name: trimmedName };
+    setForm(payload);
     setIsSaving(true);
     try {
-      const result = await api.updateProfile(form);
-      track(AnalyticsEvent.PROFILE_UPDATED, { fields: Object.keys(form) });
+      const result = await api.updateProfile(payload);
+      track(AnalyticsEvent.PROFILE_UPDATED, { fields: Object.keys(payload) });
       onSaved(result.user);
       toast.success("Profile saved!");
     } catch (err) {
@@ -1070,13 +1079,21 @@ function Settings({
                 id="name-input"
                 type="text"
                 value={form.name}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, name: e.target.value }))
-                }
+                onChange={(e) => {
+                  if (nameError) setNameError(null);
+                  setForm((f) => ({ ...f, name: e.target.value }));
+                }}
                 placeholder="Your name"
                 required
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "name-error" : undefined}
                 className="w-full px-3 py-2.5 rounded-lg bg-surface-2 border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary placeholder:text-muted transition-colors"
               />
+              {nameError && (
+                <p id="name-error" role="alert" className="mt-1 text-xs text-red-500">
+                  {nameError}
+                </p>
+              )}
             </div>
 
             {/* Email — disabled */}
