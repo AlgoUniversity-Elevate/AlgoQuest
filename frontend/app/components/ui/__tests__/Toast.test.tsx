@@ -59,6 +59,23 @@ describe("Toaster Component", () => {
     expect(screen.getByTestId("alert-circle-icon")).toBeInTheDocument();
   });
 
+  it("announces toasts via a polite status live region", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <TestToastTrigger />
+      </ToastProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Trigger Success" }));
+
+    const container = screen.getByRole("status");
+    expect(container).toHaveAttribute("aria-live", "polite");
+    expect(container).toContainElement(
+      screen.getByText("Action completed successfully!")
+    );
+  });
+
   it("dismisses a toast when the dismiss button is clicked", async () => {
     const user = userEvent.setup();
     render(
