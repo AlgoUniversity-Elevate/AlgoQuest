@@ -41,13 +41,29 @@ const defaultLogosRow2: Logo[] = [
 
 // Optical normalisation: every logo gets the same visual "weight" (area),
 // so wide wordmarks and square icons look equally sized. Dimensions are
-// clamped so nothing gets too tall or too wide.
+// clamped so nothing gets too tall or too wide, while fitting comfortably
+// inside the LogoItem container (w-36 lg:w-44 h-16).
 const LOGO_AREA = 2400;
-const LOGO_MAX_H = 32;
-const LOGO_MAX_W = 120;
+const LOGO_MAX_H = 40;
+const LOGO_MAX_W = 132;
+const DEFAULT_LOGO_SIZE = {
+  width: Math.round(LOGO_MAX_W * 0.6),
+  height: Math.round(LOGO_MAX_H * 0.6),
+};
 
-function fitLogo(naturalW: number, naturalH: number) {
+export function fitLogo(naturalW: number, naturalH: number) {
+  if (
+    !Number.isFinite(naturalW) ||
+    !Number.isFinite(naturalH) ||
+    naturalW <= 0 ||
+    naturalH <= 0
+  ) {
+    return DEFAULT_LOGO_SIZE;
+  }
   const ratio = naturalW / naturalH;
+  if (!Number.isFinite(ratio) || ratio <= 0) {
+    return DEFAULT_LOGO_SIZE;
+  }
   let w = Math.sqrt(LOGO_AREA * ratio);
   let h = w / ratio;
   if (h > LOGO_MAX_H) {
@@ -58,19 +74,19 @@ function fitLogo(naturalW: number, naturalH: number) {
     w = LOGO_MAX_W;
     h = w / ratio;
   }
-  return { width: Math.round(w), height: Math.round(h) };
+  return { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) };
 }
 
 // Many logo files have transparent padding around the artwork, which makes
 // them look smaller than their neighbours. Crop to the visible pixels.
-const TRIM_RENDER_WIDTH = 480;
+const TRIM_RENDER_SIZE = 480;
 
 function trimTransparent(img: HTMLImageElement): { src: string; width: number; height: number } | null {
   const nw = img.naturalWidth;
   const nh = img.naturalHeight;
   if (!nw || !nh) return null;
-  const scale = TRIM_RENDER_WIDTH / nw;
-  const cw = TRIM_RENDER_WIDTH;
+  const scale = TRIM_RENDER_SIZE / Math.max(nw, nh);
+  const cw = Math.max(1, Math.round(nw * scale));
   const ch = Math.max(1, Math.round(nh * scale));
   const canvas = document.createElement("canvas");
   canvas.width = cw;
@@ -143,6 +159,8 @@ function LogoImage({ logo }: { logo: Logo }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    setState(null);
+    setFailed(false);
     if (!logo.logo) return;
     let cancelled = false;
     processLogo(logo.logo).then(
@@ -175,8 +193,8 @@ function LogoImage({ logo }: { logo: Logo }) {
       )}
       style={{
         filter: "invert(1) grayscale(1) brightness(1.5)",
-        width: size?.width ?? LOGO_MAX_W * 0.6,
-        height: size?.height ?? LOGO_MAX_H * 0.6,
+        width: size?.width ?? DEFAULT_LOGO_SIZE.width,
+        height: size?.height ?? DEFAULT_LOGO_SIZE.height,
       }}
     />
   );
