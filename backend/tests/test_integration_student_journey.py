@@ -4,13 +4,15 @@ exercise on their own: signup -> enrollment -> curriculum access -> progress
 -> profile/leaderboard aggregation.
 """
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from batches.models import Batch, BatchEnrollment
 from cohorts.models import Cohort
 from curriculum.models import MCQ, Lesson, Module
 from enrollments.models import Enrollment
-from progress.models import LessonProgress, UserStreak
+from progress.models import DailyActivity, LessonProgress, MCQAttempt, UserStreak
 from users.models import User
 
 
@@ -37,6 +39,18 @@ class StudentJourneyIntegrationTests(APITestCase):
         self.module = Module.objects.create(
             cohort=self.cohort, title="Module 1", order=1, is_published=True
         )
+        self.batch = Batch.objects.create(
+            cohort=self.cohort,
+            name="Foundation",
+            start_date=timezone.now().date(),
+        )
+        self.batch_module = Module.objects.create(
+            cohort=self.cohort,
+            title="Batch-only Module",
+            order=2,
+            is_published=True,
+        )
+        self.batch_module.batches.add(self.batch)
         self.video_lesson = Lesson.objects.create(
             module=self.module, title="Intro", order=1,
             lesson_type="video", is_published=True,
@@ -56,6 +70,11 @@ class StudentJourneyIntegrationTests(APITestCase):
             username="student@example.com",
             email="student@example.com",
             password="TestPass123!",
+        )
+        self.admin = User.objects.create_superuser(
+            username="admin@example.com",
+            email="admin@example.com",
+            password="AdminPass123!",
         )
         self.client.force_authenticate(user=self.user)
 
@@ -80,11 +99,15 @@ class StudentJourneyIntegrationTests(APITestCase):
 
     # -- enrollment unlocks curriculum -----------------------------------
 
-    def test_curriculum_locked_until_enrollment_created(self):
+    def test_enrollment_and_batch_assignment_unlock_batch_curriculum(self):
         url = reverse("curriculum-detail", args=[self.cohort.slug])
 
         before = self.client.get(url)
         self.assertFalse(before.data["isEnrolled"])
+        self.assertNotIn(
+            self.batch_module.id,
+            [module["id"] for module in before.data["modules"]],
+        )
 
         create_response = self.client.post(reverse("enrollments"), {
             "cohortId": self.cohort.slug,
@@ -98,6 +121,30 @@ class StudentJourneyIntegrationTests(APITestCase):
 
         after = self.client.get(url)
         self.assertTrue(after.data["isEnrolled"])
+        self.assertNotIn(
+            self.batch_module.id,
+            [module["id"] for module in after.data["modules"]],
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        assign_response = self.client.post(
+            reverse("admin-assign-student", args=[self.batch.id]),
+            {"email": self.user.email},
+            format="json",
+        )
+        self.assertEqual(assign_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            BatchEnrollment.objects.filter(
+                user=self.user, batch=self.batch
+            ).exists()
+        )
+
+        self.client.force_authenticate(user=self.user)
+        assigned = self.client.get(url)
+        self.assertIn(
+            self.batch_module.id,
+            [module["id"] for module in assigned.data["modules"]],
+        )
 
     def test_unenrolled_user_cannot_mark_lesson_complete(self):
         response = self.client.patch(
@@ -122,6 +169,11 @@ class StudentJourneyIntegrationTests(APITestCase):
         streak = UserStreak.objects.get(user=self.user)
         self.assertEqual(streak.current_streak, 1)
 
+        activity = DailyActivity.objects.get(
+            user=self.user, date=timezone.now().date()
+        )
+        self.assertEqual(activity.lessons_completed, 1)
+
         profile_response = self.client.get(reverse("profile"))
         self.assertEqual(profile_response.status_code, status.HTTP_200_OK)
         self.assertEqual(profile_response.data["stats"]["lessonsCompleted"], 1)
@@ -144,6 +196,49 @@ class StudentJourneyIntegrationTests(APITestCase):
         profile_response = self.client.get(reverse("profile"))
         self.assertEqual(profile_response.data["stats"]["totalMcqAttempts"], 1)
         self.assertEqual(profile_response.data["stats"]["mcqAccuracy"], 80.0)
+
+    def test_profile_badges_unlock_from_progress_and_streak(self):
+        self._enroll()
+        LessonProgress.objects.bulk_create([
+            LessonProgress(
+                user=self.user,
+                lesson=self.video_lesson,
+                completed=True,
+                completed_at=timezone.now(),
+            ),
+            LessonProgress(
+                user=self.user,
+                lesson=self.mcq_lesson,
+                completed=True,
+                completed_at=timezone.now(),
+            ),
+        ])
+        MCQAttempt.objects.bulk_create([
+            MCQAttempt(
+                user=self.user,
+                lesson=self.mcq_lesson,
+                score=9,
+                total=10,
+            )
+            for _ in range(10)
+        ])
+        UserStreak.objects.create(
+            user=self.user,
+            current_streak=7,
+            longest_streak=7,
+            total_active_days=50,
+        )
+
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        badges = {badge["id"]: badge for badge in response.data["badges"]}
+        self.assertTrue(badges["first_step"]["unlocked"])
+        self.assertTrue(badges["week_warrior"]["unlocked"])
+        self.assertTrue(badges["quiz_master"]["unlocked"])
+        self.assertTrue(badges["half_way"]["unlocked"])
+        self.assertTrue(badges["course_complete"]["unlocked"])
+        self.assertTrue(badges["dedicated_learner"]["unlocked"])
 
     # -- leaderboard combines enrollments + progress + streaks -----------
 
