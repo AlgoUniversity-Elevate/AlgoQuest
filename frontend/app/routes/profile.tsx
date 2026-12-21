@@ -1008,7 +1008,12 @@ function Settings({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
+    if (form.phone && !/^[0-9]{10}$/.test(form.phone)) {
+    toast.error("Phone number must be exactly 10 digits");
+    return;
+  }
+
+  setIsSaving(true);
     try {
       const result = await api.updateProfile(form);
       track(AnalyticsEvent.PROFILE_UPDATED, { fields: Object.keys(form) });
@@ -1112,7 +1117,8 @@ function Settings({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, phone: e.target.value }))
                 }
-                placeholder="+1 (555) 000-0000"
+                   maxLength={10}
+                  placeholder="9876543210"
                 className="w-full px-3 py-2.5 rounded-lg bg-surface-2 border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary placeholder:text-muted transition-colors"
               />
             </div>
