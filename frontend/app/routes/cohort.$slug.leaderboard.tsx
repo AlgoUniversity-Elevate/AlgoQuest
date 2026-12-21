@@ -27,10 +27,12 @@ export function meta() {
 // ─── User initials helper ─────────────────────────────────────────────────────
 function getInitials(name: string) {
   return name
-    .split(" ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
     .map((n) => n[0])
     .join("")
-    .slice(0, 2)
     .toUpperCase();
 }
 
