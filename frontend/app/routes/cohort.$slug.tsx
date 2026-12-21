@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useEffect } from "react";
 import { Link, useLoaderData } from "react-router";
-import { api, type Cohort, type PricingPlan, type Enrollment, type Instructor, type Testimonial, type FAQ, type PainPoint, type Transformation, type Achievement, type LandingPageContent } from "~/lib/api";
+import { api, type Cohort, type PricingPlan, type Enrollment, type Instructor, type Testimonial, type FAQ, type PainPoint, type Transformation } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { useTheme } from "~/lib/theme";
 import { AuthModal, UserMenu } from "~/components/auth";
@@ -116,7 +116,7 @@ export async function loader({ params }: { params: { slug: string } }) {
       pricingPlans: cohortResponse.pricingPlans,
       landingContent,
     };
-  } catch (error) {
+  } catch {
     throw new Response("Cohort not found", { status: 404 });
   }
 }
@@ -131,12 +131,11 @@ export default function CohortPage() {
   const [pendingEnroll, setPendingEnroll] = useState(false);
   const [showHeaderCTA, setShowHeaderCTA] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
-  const [isCheckingEnrollment, setIsCheckingEnrollment] = useState(false);
 
   useEffect(() => {
     track(AnalyticsEvent.COHORT_VIEWED, { cohort_id: cohort.id, cohort_slug: cohort.slug, plan_count: pricingPlans.length });
     setGroup("cohort", cohort.slug, { name: cohort.name });
-  }, [cohort.id]);
+  }, [cohort.id, cohort.name, cohort.slug, pricingPlans.length]);
 
   const selectedPlanData = pricingPlans.find(p => p.id === selectedPlan)!;
   const isEnrolled = !!enrollment;
@@ -154,7 +153,6 @@ export default function CohortPage() {
     const checkEnrollment = async () => {
       if (!cohort) return;
 
-      setIsCheckingEnrollment(true);
       try {
         const result = await api.checkEnrollment(cohort.id);
         if (result.enrolled && result.enrollment) {
@@ -166,7 +164,6 @@ export default function CohortPage() {
         console.error("Failed to check enrollment:", error);
         setEnrollment(null);
       } finally {
-        setIsCheckingEnrollment(false);
       }
     };
 

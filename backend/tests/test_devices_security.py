@@ -11,7 +11,6 @@ from rest_framework.test import APITestCase
 from devices.models import (
     Device,
     DeviceAuditLog,
-    DeviceTransferRequest,
     RefreshToken as DeviceRefreshToken,
     generate_opaque_token,
     hash_token,

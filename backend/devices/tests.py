@@ -266,7 +266,7 @@ class DeviceBindingEndToEndTests(TestCase):
         old_device = request_obj.old_device
         old_device.status = 'deactivated'
         old_device.save(update_fields=['status'])
-        new_device = Device.objects.create(user=self.user, device_uuid=request_obj.requested_device_uuid)
+        Device.objects.create(user=self.user, device_uuid=request_obj.requested_device_uuid)
         request_obj.status = 'approved'
         request_obj.reviewed_at = timezone.now()
         request_obj.save(update_fields=['status', 'reviewed_at'])

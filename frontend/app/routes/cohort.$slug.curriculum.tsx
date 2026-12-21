@@ -6,6 +6,7 @@ import { useParams, useNavigate, useSearchParams, Link } from "react-router";
 import { useAuth } from "~/lib/auth";
 import {
   api,
+  ApiError,
   type CurriculumModule,
   type CurriculumLesson,
   type CurriculumMCQ,
@@ -63,7 +64,6 @@ import {
   Lightbulb,
   Sparkles,
   Compass,
-  ThumbsUp as ThumbsUpIcon,
   Brain,
   PanelLeft,
   GraduationCap,
@@ -98,7 +98,6 @@ function Sidebar({
   currentLessonId,
   onSelectLesson,
   onCompleteLesson,
-  onMobileSidebarToggle,
   bookmarkedLessonIds,
   onToggleBookmark,
 }: {
@@ -256,14 +255,50 @@ function formatTimestamp(seconds: number): string {
 
 // Singleton promise so the YT API script is only injected once
 let ytApiPromise: Promise<void> | null = null;
+interface YouTubePlayer {
+  getCurrentTime(): number;
+  getDuration(): number;
+  seekTo(seconds: number, allowSeekAhead?: boolean): void;
+  playVideo(): void;
+  destroy(): void;
+}
+
+interface YouTubeEvent {
+  target: YouTubePlayer;
+}
+
+interface YouTubeStateEvent extends YouTubeEvent {
+  data: number;
+}
+
+interface YouTubeWindow extends Window {
+  YT?: {
+    Player: new (
+      container: HTMLDivElement,
+      options: {
+        videoId: string;
+        width: string;
+        height: string;
+        playerVars: Record<string, number>;
+        events: {
+          onReady: (event: YouTubeEvent) => void;
+          onStateChange: (event: YouTubeStateEvent) => void;
+        };
+      },
+    ) => YouTubePlayer;
+  };
+  onYouTubeIframeAPIReady?: () => void;
+}
+
 function loadYouTubeAPI(): Promise<void> {
   if (ytApiPromise) return ytApiPromise;
   ytApiPromise = new Promise((resolve) => {
-    if ((window as any).YT?.Player) { resolve(); return; }
+    const youtubeWindow = window as YouTubeWindow;
+    if (youtubeWindow.YT?.Player) { resolve(); return; }
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     document.head.appendChild(script);
-    (window as any).onYouTubeIframeAPIReady = resolve;
+    youtubeWindow.onYouTubeIframeAPIReady = resolve;
   });
   return ytApiPromise;
 }
@@ -283,8 +318,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const { user } = useAuth();
   const youtubeVideoId = extractYouTubeId(videoUrl);
   const ytContainerRef  = useRef<HTMLDivElement>(null);
-  const ytPlayerRef     = useRef<any>(null);
+  const ytPlayerRef     = useRef<YouTubePlayer | null>(null);
   const nativeVideoRef  = useRef<HTMLVideoElement>(null);
+  const videoContextRef = useRef({ cohortSlug, lessonId, currentDuration });
+  videoContextRef.current = { cohortSlug, lessonId, currentDuration };
   // Ref for the outermost wrapper — used by our custom fullscreen button
   const videoWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -338,7 +375,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     let videoStartedTracked = false;
     loadYouTubeAPI().then(() => {
       if (destroyed || !ytContainerRef.current) return;
-      ytPlayerRef.current = new (window as any).YT.Player(ytContainerRef.current, {
+      const youtubeApi = (window as YouTubeWindow).YT;
+      if (!youtubeApi) return;
+      ytPlayerRef.current = new youtubeApi.Player(ytContainerRef.current, {
         videoId: youtubeVideoId,
         width: "100%",
         height: "100%",
@@ -353,16 +392,25 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
                              //   stays visible in fullscreen
         },
         events: {
-          onReady: (event: any) => {
+          onReady: (event) => {
             setYtReady(true);
             const duration = event.target?.getDuration?.() ?? 0;
-            if (duration > 0 && cohortSlug && lessonId && Math.abs(duration - (currentDuration ?? 0)) > 5) {
-              api.syncVideoDuration(cohortSlug, lessonId, Math.round(duration)).catch(() => {});
+            const {
+              cohortSlug: currentCohortSlug,
+              lessonId: currentLessonId,
+              currentDuration: knownDuration,
+            } = videoContextRef.current;
+            if (duration > 0 && currentCohortSlug && currentLessonId && Math.abs(duration - (knownDuration ?? 0)) > 5) {
+              api.syncVideoDuration(currentCohortSlug, currentLessonId, Math.round(duration)).catch(() => {});
             }
           },
-          onStateChange: (event: any) => {
+          onStateChange: (event) => {
             // YT.PlayerState: ENDED 0, PLAYING 1, PAUSED 2
-            const videoProps = { lesson_id: lessonId, cohort_slug: cohortSlug, position_seconds: Math.round(event.target?.getCurrentTime?.() ?? 0), duration_seconds: Math.round(event.target?.getDuration?.() ?? 0) };
+            const {
+              cohortSlug: currentCohortSlug,
+              lessonId: currentLessonId,
+            } = videoContextRef.current;
+            const videoProps = { lesson_id: currentLessonId, cohort_slug: currentCohortSlug, position_seconds: Math.round(event.target?.getCurrentTime?.() ?? 0), duration_seconds: Math.round(event.target?.getDuration?.() ?? 0) };
             if (event.data === 1 && !videoStartedTracked) {
               videoStartedTracked = true;
               track(AnalyticsEvent.LESSON_VIDEO_STARTED, videoProps);
@@ -697,7 +745,6 @@ function MCQQuiz({
 }) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [sessionScore, setSessionScore] = useState<number | null>(null);
 
   useEffect(() => {
@@ -715,13 +762,10 @@ function MCQQuiz({
     const computed = mcqs.filter((q) => answers[q.id] === q.correctAnswer).length;
     setSessionScore(computed);
     setSubmitted(true);
-    setSubmitting(true);
     try {
       await api.submitLessonMCQScore(cohortSlug, lessonId, computed, mcqs.length);
     } catch {
       // Non-blocking — UI already shows result
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -942,11 +986,6 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
     }
   };
 
-  const handleDeletePost = async (postId: number) => {
-    await api.deletePost(cohortSlug, lessonId, postId);
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
-  };
-
   const handleUpvote = async (postId: number) => {
     const { upvoted, upvoteCount } = await api.upvotePost(cohortSlug, lessonId, postId);
     setPosts((prev) =>
@@ -972,17 +1011,6 @@ function LectureThread({ lessonId, cohortSlug }: { lessonId: number; cohortSlug:
     } finally {
       setReplying(false);
     }
-  };
-
-  const handleDeleteReply = async (postId: number, replyId: number) => {
-    await api.deleteReply(cohortSlug, lessonId, postId, replyId);
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? { ...p, replies: p.replies.filter((r) => r.id !== replyId), replyCount: p.replyCount - 1 }
-          : p
-      )
-    );
   };
 
   const handleStartEditPost = (post: LessonPost) => {
@@ -1447,9 +1475,15 @@ function AIQuizSection({
       setResults(null);
       setAnswers({});
       setCurrentIndex(0);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err?.data?.error || "Unable to generate quiz. Please try again.");
+      const errorMessage =
+        err instanceof ApiError && typeof err.data.error === "string"
+          ? err.data.error
+          : err instanceof Error
+            ? err.message
+            : "Unable to generate quiz. Please try again.";
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -1754,8 +1788,8 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
       setFlashcards(res.flashcards);
       setCurrentIndex(0);
       setIsFlipped(false);
-    } catch (err: any) {
-      setError(err.message || "Failed to generate flashcards");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate flashcards");
     } finally {
       setIsGenerating(false);
     }
@@ -1873,7 +1907,6 @@ function FlashcardsViewer({ lesson }: { lesson: CurriculumLesson }) {
 function LessonContent({
   lesson,
   cohortSlug,
-  onLessonComplete,
   isBookmarked,
   onToggleBookmark,
   focusMode = false,
@@ -2259,6 +2292,17 @@ function FocusPrepOverlay({
   );
 }
 
+function findLesson(
+  modules: CurriculumModule[],
+  lessonId: number,
+): CurriculumLesson | undefined {
+  for (const mod of modules) {
+    const found = mod.lessons.find((lesson) => lesson.id === lessonId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export default function CurriculumPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -2267,6 +2311,8 @@ export default function CurriculumPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [curriculum, setCurriculum] = useState<CurriculumResponse | null>(null);
+  const curriculumRef = useRef(curriculum);
+  curriculumRef.current = curriculum;
   const [currentLesson, setCurrentLesson] = useState<CurriculumLesson | null>(
     null,
   );
@@ -2293,7 +2339,7 @@ export default function CurriculumPage() {
         moduleId,
       });
     }
-  }, [currentLesson?.id]);
+  }, [currentLesson, curriculum, slug, addRecentLesson]);
 
 
   const { isBlackedOut } = useScreenProtection({
@@ -2332,7 +2378,7 @@ export default function CurriculumPage() {
     setFocusMode(true);
   };
 
-  const lessonIdParam = searchParams.get("lesson");
+  const initialLessonIdParam = useRef(searchParams.get("lesson")).current;
 
   // Redirect unauthenticated users to signin, preserving destination
   useEffect(() => {
@@ -2340,59 +2386,6 @@ export default function CurriculumPage() {
       navigate(`/signin?redirect=/cohort/${slug}/curriculum`);
     }
   }, [authLoading, isAuthenticated, navigate, slug]);
-
-  // Fetch curriculum
-  useEffect(() => {
-    if (!isAuthenticated || !slug) return;
-    // Kick off YouTube API load immediately — runs in parallel with the
-    // curriculum fetch so the player is ready before the user clicks a lesson.
-    loadYouTubeAPI();
-    const load = async () => {
-      try {
-        const [data, bookmarksRes] = await Promise.all([
-          api.getCurriculum(slug),
-          api.getBookmarks().catch(() => ({ bookmarks: [] }))
-        ]);
-        setBookmarkedLessonIds(new Set(bookmarksRes.bookmarks.map(b => b.lessonId)));
-
-        if (!data.isEnrolled) {
-          navigate(`/cohort/${slug}?enroll=true`);
-          return;
-        }
-        setCurriculum(data);
-
-        // Determine initial lesson
-        const requestedId = lessonIdParam ? parseInt(lessonIdParam, 10) : null;
-        const firstLesson = data.modules[0]?.lessons[0];
-        const initialLesson = requestedId
-          ? (findLesson(data.modules, requestedId) ?? firstLesson)
-          : firstLesson;
-
-        if (initialLesson) {
-          loadLesson(slug, initialLesson.id, data);
-        } else {
-          setIsLoading(false);
-        }
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load curriculum",
-        );
-        setIsLoading(false);
-      }
-    };
-    load();
-  }, [isAuthenticated, slug]);
-
-  const findLesson = (
-    modules: CurriculumModule[],
-    lessonId: number,
-  ): CurriculumLesson | undefined => {
-    for (const mod of modules) {
-      const found = mod.lessons.find((l) => l.id === lessonId);
-      if (found) return found;
-    }
-    return undefined;
-  };
 
   const loadLesson = useCallback(
     async (
@@ -2413,7 +2406,7 @@ export default function CurriculumPage() {
         if (requestId !== lessonRequestRef.current) return;
         // Fall back to the lesson metadata we already have
         const meta = findLesson(
-          (curriculumData ?? curriculum)?.modules ?? [],
+          (curriculumData ?? curriculumRef.current)?.modules ?? [],
           lessonId,
         );
         if (meta) setCurrentLesson(meta);
@@ -2425,8 +2418,52 @@ export default function CurriculumPage() {
         }
       }
     },
-    [curriculum, setSearchParams],
+    [setSearchParams],
   );
+
+  // Fetch curriculum once for the route's initial lesson; later search-param
+  // changes are handled by loadLesson from the lesson controls.
+  useEffect(() => {
+    if (!isAuthenticated || !slug) return;
+    loadYouTubeAPI();
+    const load = async () => {
+      try {
+        const [data, bookmarksRes] = await Promise.all([
+          api.getCurriculum(slug),
+          api.getBookmarks().catch(() => ({ bookmarks: [] })),
+        ]);
+        setBookmarkedLessonIds(
+          new Set(bookmarksRes.bookmarks.map((bookmark) => bookmark.lessonId)),
+        );
+
+        if (!data.isEnrolled) {
+          navigate(`/cohort/${slug}?enroll=true`);
+          return;
+        }
+        setCurriculum(data);
+
+        const requestedId = initialLessonIdParam
+          ? parseInt(initialLessonIdParam, 10)
+          : null;
+        const firstLesson = data.modules[0]?.lessons[0];
+        const initialLesson = requestedId
+          ? findLesson(data.modules, requestedId) ?? firstLesson
+          : firstLesson;
+
+        if (initialLesson) {
+          loadLesson(slug, initialLesson.id, data);
+        } else {
+          setIsLoading(false);
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load curriculum",
+        );
+        setIsLoading(false);
+      }
+    };
+    load();
+  }, [isAuthenticated, slug, navigate, initialLessonIdParam, loadLesson]);
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [currentLesson?.id]);
@@ -2531,14 +2568,6 @@ export default function CurriculumPage() {
   }
 
   if (!curriculum) return null;
-
-  const handleMobileLessonSelect = (lessonId: number) => {
-    handleSelectLesson(lessonId);
-    setMobileSidebarOpen(false);
-  };
-
-  const userName = user?.name ?? "Student";
-  const userEmail = user?.email ?? "";
 
   // Course/Roadmap/Focus are local activeView/Focus Mode controls, not navigation — hidden from CohortPageNav's own list and rendered via pageControls instead.
   const { base: viewTabBase, active: viewTabActive, inactive: viewTabInactive } = COHORT_TAB_CLASS;

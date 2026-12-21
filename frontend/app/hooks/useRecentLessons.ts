@@ -1,18 +1,8 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useEffect, useCallback } from "react";
-import { api } from "../lib/api";
-
-export interface RecentLesson {
-  lessonId: number;
-  lessonTitle: string;
-  lessonUrl: string;
-  moduleId?: number;
-  cohortSlug: string;
-  cohortName: string;
-  type: string;
-  viewedAt: number;
-}
+import { api, type RecentLesson } from "../lib/api";
+export type { RecentLesson } from "../lib/api";
 
 const STORAGE_KEY = "algoquest_recent_lessons_v1";
 const MAX_LESSONS = 5;

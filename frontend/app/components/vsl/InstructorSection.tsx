@@ -26,7 +26,6 @@ interface InstructorSectionProps {
 
 export function InstructorSection({
   instructors,
-  title = "Meet your Mentors",
   subtitle = "Learn from industry veterans who have built systems at the world's top companies",
 }: InstructorSectionProps) {
   const ref = useRef<HTMLDivElement>(null);

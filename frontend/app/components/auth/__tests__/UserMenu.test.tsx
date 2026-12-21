@@ -183,7 +183,7 @@ describe("UserMenu", () => {
 
   it("closes dropdown when clicking outside", async () => {
     const user = userEvent.setup();
-    const { container } = render(
+    render(
       <div>
         <div data-testid="outside">Outside</div>
         <Wrapper />

@@ -22,7 +22,7 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalP
 
   useEffect(() => {
     if (isOpen) track(AnalyticsEvent.AUTH_MODAL_OPENED, { initial_mode: initialMode });
-  }, [isOpen]);
+  }, [isOpen, initialMode]);
 
   const handleSuccess = () => {
     onClose();

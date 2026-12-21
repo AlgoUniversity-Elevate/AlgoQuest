@@ -51,7 +51,7 @@ class FakeFile:
 # CSV Parser tests
 # ---------------------------------------------------------------------------
 
-from batches.bulk_enrollment.csv_parser import parse_csv, CSVParseError
+from batches.bulk_enrollment.csv_parser import parse_csv, CSVParseError  # noqa: E402
 
 print("\n=== CSV Parser ===")
 
@@ -141,8 +141,8 @@ except Exception as e:
 # services.py tests
 # ---------------------------------------------------------------------------
 
-from batches.services import can_assign_students
-from django.contrib.auth import get_user_model
+from batches.services import can_assign_students  # noqa: E402
+from django.contrib.auth import get_user_model  # noqa: E402
 
 User = get_user_model()
 print("\n=== Services ===")
@@ -176,7 +176,7 @@ else:
 # Validator tests (DB required)
 # ---------------------------------------------------------------------------
 
-from batches.bulk_enrollment.validators import validate_rows
+from batches.bulk_enrollment.validators import validate_rows  # noqa: E402
 
 print("\n=== Validator ===")
 

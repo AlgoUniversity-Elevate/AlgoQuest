@@ -32,7 +32,7 @@ export function DeviceBlockedModal({
 
   useEffect(() => {
     if (isOpen) track(AnalyticsEvent.DEVICE_BLOCKED_SHOWN, { can_submit_transfer: canSubmitTransferRequest });
-  }, [isOpen]);
+  }, [isOpen, canSubmitTransferRequest]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

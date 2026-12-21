@@ -75,7 +75,7 @@ function MiniCard({ project }: { project: ShowcaseProject }) {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function ShowcaseDetailPage() {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<ShowcaseProject | null>(null);
@@ -100,7 +100,7 @@ export default function ShowcaseDetailPage() {
       const picks = sameCohort.length >= 3 ? sameCohort : others;
       setRelated(picks.slice(0, 4));
     }).catch(() => navigate("/showcase")).finally(() => setLoading(false));
-  }, [id]);
+  }, [id, navigate]);
 
   async function submitFeedback(e: React.FormEvent) {
     e.preventDefault();

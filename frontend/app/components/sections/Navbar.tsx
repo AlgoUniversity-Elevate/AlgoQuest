@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router";
-import { Sun, Moon, Menu, X, LogIn, LayoutDashboard, Layers, Settings, LogOut, User } from "lucide-react";
+import { Sun, Moon, Menu, X, LogIn, LogOut, User } from "lucide-react";
 import { useTheme } from "~/lib/theme";
 import { useAuth } from "~/lib/auth";
 import { UserMenu } from "~/components/auth/UserMenu";

@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const response = await api.getCurrentUser();
         setUser(response.user);
-      } catch (error) {
+      } catch {
         // Token is invalid or expired
         localStorage.removeItem(AUTH_TOKEN_KEY);
       } finally {
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await api.logout();
-    } catch (error) {
+    } catch {
       // Ignore logout errors - we'll clear local state anyway
     } finally {
       localStorage.removeItem(AUTH_TOKEN_KEY);

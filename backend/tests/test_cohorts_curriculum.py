@@ -8,8 +8,6 @@ from cohorts.models import Cohort, PricingPlan
 from curriculum.models import (
     HTMLEmbed,
     Lesson,
-    LessonPost,
-    LessonReply,
     MCQ,
     Module,
     Notes,

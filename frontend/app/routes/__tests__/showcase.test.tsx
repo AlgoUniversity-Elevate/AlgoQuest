@@ -6,16 +6,12 @@ import { api } from "~/lib/api";
 
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({
-      children,
-      initial: _initial,
-      animate: _animate,
-      whileHover: _whileHover,
-      transition: _transition,
-      ...props
-    }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => (
-      <div {...props}>{children}</div>
-    ),
+    div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => {
+      for (const prop of ["initial", "animate", "whileHover", "transition"]) {
+        delete props[prop];
+      }
+      return <div {...props}>{children}</div>;
+    },
   },
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

@@ -67,7 +67,6 @@ export function CurriculumSection({
               >
                 <ModuleCard
                   module={module}
-                  index={index}
                   isExpanded={expandedIndex === index}
                   onToggle={() =>
                     setExpandedIndex(expandedIndex === index ? null : index)
@@ -110,12 +109,10 @@ export function CurriculumSection({
 
 function ModuleCard({
   module,
-  index,
   isExpanded,
   onToggle,
 }: {
   module: Module;
-  index: number;
   isExpanded: boolean;
   onToggle: () => void;
 }) {

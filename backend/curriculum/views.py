@@ -943,7 +943,7 @@ def evaluate_quiz(request, lesson_id):
     total_questions = len(questions)
     
     # Save attempt
-    attempt = GeneratedQuizAttempt.objects.create(
+    GeneratedQuizAttempt.objects.create(
         user=request.user,
         lesson=lesson,
         score=score,

@@ -6,7 +6,6 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, X } from "lucide-react";
 import { Button } from "~/components/ui";
-import { cn } from "~/lib/utils";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 
 interface FloatingCTAProps {

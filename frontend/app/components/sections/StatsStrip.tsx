@@ -16,7 +16,7 @@ interface StatsStripProps {
   stats?: StatsData | null;
 }
 
-export function StatsStrip({ stats }: StatsStripProps) {
+export function StatsStrip({}: StatsStripProps) {
   const items = [
     {
       value: 1000,

@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 
 vi.mock("~/hooks/useCanvasWatermark", () => ({
-  useCanvasWatermark: vi.fn(({ userName, userEmail }) => ({
+  useCanvasWatermark: vi.fn(() => ({
     containerRef: { current: null },
   })),
 }));
