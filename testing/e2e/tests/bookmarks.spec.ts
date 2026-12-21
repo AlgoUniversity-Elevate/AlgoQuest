@@ -53,6 +53,7 @@ test.describe("Lesson bookmarks", () => {
 
     await page.goto(`/cohort/${COHORT_SLUG}/bookmarks`);
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Saved lessons \| AlgoUniversity$/, { timeout: 12000 });
     await expect(page.getByText(lesson.title).first()).toBeVisible({ timeout: 12000 });
 
     // cleanup

@@ -29,9 +29,13 @@ import {
   Layers,
 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 
 export function meta() {
-  return [{ title: "Knowledge Base — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Knowledge base") }];
 }
 
 function escHtml(s: string): string {
@@ -290,6 +294,10 @@ export default function KnowledgeBasePage() {
       .then((res) => setCohortName(res.cohort.name))
       .catch(() => {});
   }, [isAuthenticated, slug]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(cohortName, "Knowledge base");
+  }, [cohortName]);
 
   useEffect(() => {
     if (!isAuthenticated || !slug) return;

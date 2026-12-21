@@ -6,9 +6,13 @@ import { useAuth } from "~/lib/auth";
 import { api, type BookmarkedLesson } from "~/lib/api";
 import { ArrowLeft, Bookmark, Loader2, PlayCircle, ArrowRight } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 
 export function meta() {
-  return [{ title: "Saved Lessons — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Saved lessons") }];
 }
 
 export default function BookmarksPage() {
@@ -45,6 +49,10 @@ export default function BookmarksPage() {
     };
     load();
   }, [isAuthenticated, slug]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(cohortName, "Saved lessons");
+  }, [cohortName]);
 
   if (authLoading || isLoading) {
     return (

@@ -6,9 +6,13 @@ import { useAuth } from "~/lib/auth";
 import { api, type VideoNote } from "~/lib/api";
 import { ArrowLeft, BookOpen, Loader2, StickyNote, Trash2 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 
 export function meta() {
-  return [{ title: "My Notes — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Notes") }];
 }
 
 function formatTimestamp(seconds: number): string {
@@ -64,6 +68,10 @@ export default function NotesDiaryPage() {
     };
     load();
   }, [isAuthenticated, slug]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(cohortName, "Notes");
+  }, [cohortName]);
 
   const handleDelete = async (note: VideoNote) => {
     await api.deleteLessonNote(slug!, note.lessonId, note.id);

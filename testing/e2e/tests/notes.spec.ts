@@ -54,6 +54,7 @@ test.describe("Lesson notes diary", () => {
   test("notes diary page loads without redirecting to signin", async ({ page }) => {
     await page.goto(`/cohort/${COHORT_SLUG}/notes`);
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Notes \| AlgoUniversity$/, { timeout: 15000 });
     await expect(page.locator("body")).not.toBeEmpty();
   });
 });

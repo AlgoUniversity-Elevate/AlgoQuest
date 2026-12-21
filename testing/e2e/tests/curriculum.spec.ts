@@ -16,12 +16,14 @@ test.describe("Curriculum — enrolled user", () => {
     await page.goto(`/cohort/${COHORT_SLUG}/curriculum`);
     // Should stay in the cohort area (either curriculum or cohort landing — both are valid if no lessons published)
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Course \| AlgoUniversity$/, { timeout: 12000 });
     await expect(page.locator("body")).not.toBeEmpty();
   });
 
   test("cohort hub page is accessible", async ({ page }) => {
     await page.goto(`/cohort/${COHORT_SLUG}/hub`);
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Course hub \| AlgoUniversity$/, { timeout: 12000 });
     await expect(page.locator("body")).not.toBeEmpty();
   });
 });
