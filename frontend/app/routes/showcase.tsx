@@ -34,6 +34,16 @@ function getSize(id: number) {
   return SIZE_CYCLE[id % SIZE_CYCLE.length];
 }
 
+function getSizeClass(size: { cols: number; rows: number }) {
+  if (size.cols === 2 && size.rows === 2) {
+    return "sm:col-span-2 sm:row-span-2 lg:col-span-2 lg:row-span-2";
+  }
+  if (size.cols === 2) {
+    return "sm:col-span-2 lg:col-span-2";
+  }
+  return size.rows === 2 ? "lg:row-span-2" : "";
+}
+
 // ── Creative textures ─────────────────────────────────────────────────────────
 
 type TextureDef = {
@@ -465,10 +475,9 @@ export default function ShowcasePage() {
           </div>
         ) : (
           <div
-            className="grid gap-3"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
             style={{
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gridAutoRows: "180px",
+              gridAutoRows: "minmax(180px, auto)",
               gridAutoFlow: "dense",
             }}
           >
@@ -477,10 +486,7 @@ export default function ShowcasePage() {
               return (
                 <div
                   key={project.id}
-                  style={{
-                    gridColumn: `span ${size.cols}`,
-                    gridRow: `span ${size.rows}`,
-                  }}
+                  className={getSizeClass(size)}
                 >
                   <ProjectCard project={project} cols={size.cols} rows={size.rows} />
                 </div>

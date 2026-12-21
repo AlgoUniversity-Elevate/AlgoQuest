@@ -71,7 +71,7 @@ export function CourseCalendar({ events, cohortSlug }: Props) {
   return (
     <div className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+      <div className="flex items-center justify-between px-3 sm:px-5 py-4 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">Calendar</h3>
         <div className="flex items-center gap-1">
           <button
@@ -80,7 +80,7 @@ export function CourseCalendar({ events, cohortSlug }: Props) {
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="text-sm font-medium text-foreground min-w-[130px] text-center">
+          <span className="text-xs sm:text-sm font-medium text-foreground min-w-[7rem] sm:min-w-[130px] text-center">
             {MONTHS[month]} {year}
           </span>
           <button

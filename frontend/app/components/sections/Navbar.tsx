@@ -51,7 +51,7 @@ export function Navbar() {
       aria-label="Main navigation"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14 md:h-16 gap-4">
+        <div className="flex items-center justify-between h-14 md:h-16 gap-2 sm:gap-4">
           
           {/* ── Left: AlgoQuest mark + divider + AlgoUniversity logo image ONLY ── */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
@@ -82,7 +82,7 @@ export function Navbar() {
           </div>
 
           {/* ── Right: Search + Theme toggle + Authentication State (Log in / UserMenu) ── */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             
             {/* Global Search button (Cmd+K / Modal) */}
             <GlobalSearch />
@@ -106,12 +106,14 @@ export function Navbar() {
             {isLoading ? (
               <div className="w-20 h-9 rounded-xl bg-surface-2 animate-pulse" />
             ) : isAuthenticated && user ? (
-              <UserMenu />
+              <div className="hidden sm:block">
+                <UserMenu />
+              </div>
             ) : (
               <Link
                 to="/signin"
                 className={cn(
-                  "inline-flex items-center gap-2 px-3.5 py-1.5 sm:py-2 rounded-xl text-sm font-semibold",
+                  "hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 sm:py-2 rounded-xl text-sm font-semibold",
                   "bg-surface-2 hover:bg-surface-3 border border-border text-foreground",
                   "transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary shadow-sm"
                 )}
