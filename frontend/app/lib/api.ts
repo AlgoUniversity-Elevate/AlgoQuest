@@ -1173,6 +1173,139 @@ export const api = {
       body: JSON.stringify({ duration_seconds: durationSeconds }),
     });
   },
+
+  // ── Mentorship 1:1 Sessions ───────────────────────────────────────────────
+
+  async getMentors(cohortSlug?: string): Promise<MentorsListResponse> {
+    const query = cohortSlug ? `?cohort=${encodeURIComponent(cohortSlug)}` : "";
+    return apiFetch<MentorsListResponse>(`/api/mentorship/mentors${query}`);
+  },
+
+  async getMentorSlots(mentorId: number, fromDate: string, toDate: string): Promise<MentorSlotsResponse> {
+    return apiFetch<MentorSlotsResponse>(
+      `/api/mentorship/mentors/${mentorId}/slots?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
+    );
+  },
+
+  async getMentorSessions(params?: { role?: "student" | "mentor" | "all"; status?: string; cohort?: string }): Promise<{ sessions: MentorSession[] }> {
+    const search = new URLSearchParams();
+    if (params?.role) search.set("role", params.role);
+    if (params?.status) search.set("status", params.status);
+    if (params?.cohort) search.set("cohort", params.cohort);
+    const qs = search.toString() ? `?${search.toString()}` : "";
+    return apiFetch<{ sessions: MentorSession[] }>(`/api/mentorship/sessions${qs}`);
+  },
+
+  async bookMentorSession(payload: {
+    mentor_id: number;
+    cohort_slug: string;
+    start_time: string;
+    end_time: string;
+    topic: string;
+    student_agenda?: string;
+  }): Promise<{ session: MentorSession; invites_sent: number }> {
+    return apiFetch<{ session: MentorSession; invites_sent: number }>("/api/mentorship/sessions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async rescheduleMentorSession(
+    sessionId: number,
+    payload: { start_time: string; end_time: string },
+  ): Promise<{ session: MentorSession; invites_sent: number }> {
+    return apiFetch<{ session: MentorSession; invites_sent: number }>(`/api/mentorship/sessions/${sessionId}/reschedule`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async cancelMentorSession(sessionId: number, reason = ""): Promise<{ session: MentorSession; invites_sent: number }> {
+    return apiFetch<{ session: MentorSession; invites_sent: number }>(`/api/mentorship/sessions/${sessionId}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  async updateMentorSessionNotes(
+    sessionId: number,
+    payload: {
+      student_notes?: string;
+      mentor_notes?: string;
+      action_items?: string[];
+      status?: "scheduled" | "completed" | "no_show";
+    },
+  ): Promise<{ session: MentorSession }> {
+    return apiFetch<{ session: MentorSession }>(`/api/mentorship/sessions/${sessionId}/notes`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async submitMentorSessionFeedback(
+    sessionId: number,
+    payload: { rating: number; feedback?: string },
+  ): Promise<{ session: MentorSession }> {
+    return apiFetch<{ session: MentorSession }>(`/api/mentorship/sessions/${sessionId}/feedback`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async downloadSessionIcs(sessionId: number): Promise<void> {
+    const token = typeof window !== "undefined" ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+    const res = await fetch(`${API_BASE_URL}/api/mentorship/sessions/${sessionId}/ics`, {
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new ApiError("Failed to download calendar invite", res.status);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mentorship-session-${sessionId}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  async getMentorAvailability(): Promise<MentorAvailabilityResponse> {
+    return apiFetch<MentorAvailabilityResponse>("/api/mentorship/mentor/availability");
+  },
+
+  async updateMentorAvailability(payload: {
+    timezone?: string;
+    meeting_url?: string;
+    buffer_minutes?: number;
+    default_session_duration_minutes?: number;
+    rules?: Array<{
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      slot_duration_minutes: number;
+      is_active: boolean;
+    }>;
+  }): Promise<{ mentor: MentorProfile; rules: MentorAvailabilityRule[] }> {
+    return apiFetch<{ mentor: MentorProfile; rules: MentorAvailabilityRule[] }>("/api/mentorship/mentor/availability", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async createMentorOverride(payload: {
+    date: string;
+    is_unavailable: boolean;
+    start_time?: string | null;
+    end_time?: string | null;
+    reason?: string;
+  }): Promise<{ override: MentorAvailabilityOverride }> {
+    return apiFetch<{ override: MentorAvailabilityOverride }>("/api/mentorship/mentor/overrides", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteMentorOverride(overrideId: number): Promise<void> {
+    await apiFetch<void>(`/api/mentorship/mentor/overrides/${overrideId}`, { method: "DELETE" });
+  },
 };
 
 
@@ -1693,4 +1826,106 @@ export interface CtfScoreboard {
 export interface CtfGlobalLeaderboard {
   rows: { rank: number; name: string; score: number; solved: number }[];
   me: { score: number; solved: number; by_category: Record<string, number> } | null;
+}
+
+// ── Mentorship 1:1 types ────────────────────────────────────────────────────
+
+export type MentorSessionStatus = "scheduled" | "completed" | "cancelled" | "no_show";
+
+export interface MentorAvailabilityRule {
+  id?: number;
+  day_of_week: number;
+  day_label?: string;
+  start_time: string;
+  end_time: string;
+  slot_duration_minutes: number;
+  is_active: boolean;
+}
+
+export interface MentorAvailabilityOverride {
+  id: number;
+  date: string;
+  is_unavailable: boolean;
+  start_time: string | null;
+  end_time: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export interface MentorProfile {
+  id: number;
+  name: string;
+  email: string;
+  avatar: string;
+  headline: string;
+  bio: string;
+  expertise_tags: string[];
+  timezone: string;
+  default_session_duration_minutes: number;
+  buffer_minutes: number;
+  meeting_url: string;
+  cohort_slugs: string[];
+  availability_rules: MentorAvailabilityRule[];
+  is_active: boolean;
+}
+
+export interface MentorsListResponse {
+  mentors: MentorProfile[];
+  is_mentor: boolean;
+  student_calendar_feed_url: string;
+  mentor_calendar_feed_url: string | null;
+}
+
+export interface MentorSlot {
+  start_time: string;
+  end_time: string;
+  duration_minutes: number;
+}
+
+export interface MentorSlotsResponse {
+  mentor_id: number;
+  timezone: string;
+  from: string;
+  to: string;
+  slots: MentorSlot[];
+}
+
+export interface MentorSession {
+  id: number;
+  mentor_id: number;
+  mentor_name: string;
+  mentor_email: string;
+  mentor_avatar: string;
+  mentor_headline: string;
+  student_id: number;
+  student_name: string;
+  student_email: string;
+  cohort_slug: string;
+  cohort_name: string;
+  start_time: string;
+  end_time: string;
+  status: MentorSessionStatus;
+  topic: string;
+  student_agenda: string;
+  meeting_url: string;
+  calendar_uid: string;
+  ics_sequence: number;
+  mentor_notes: string;
+  student_notes: string;
+  action_items: string[];
+  student_rating: number | null;
+  student_feedback: string;
+  feedback_submitted_at: string | null;
+  cancellation_reason: string;
+  rescheduled_from: number | null;
+  google_calendar_url: string;
+  ics_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MentorAvailabilityResponse {
+  mentor: MentorProfile;
+  rules: MentorAvailabilityRule[];
+  overrides: MentorAvailabilityOverride[];
 }

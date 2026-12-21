@@ -11,6 +11,7 @@ export default [
   route("cohort/:slug/leaderboard", "routes/cohort.$slug.leaderboard.tsx"),
   route("cohort/:slug/notes", "routes/cohort.$slug.notes.tsx"),
   route("cohort/:slug/bookmarks", "routes/cohort.$slug.bookmarks.tsx"),
+  route("cohort/:slug/mentors", "routes/cohort.$slug.mentors.tsx"),
   // User pages
   route("dashboard", "routes/dashboard.tsx"),
   route("profile", "routes/profile.tsx"),

@@ -21,6 +21,7 @@ import {
   Clock,
   Users,
   Bookmark,
+  CalendarCheck,
 } from "lucide-react";
 import { CourseCalendar } from "~/components/CourseCalendar";
 import { CohortPageNav } from "~/components/CohortPageNav";
@@ -269,6 +270,52 @@ export default function CohortHub() {
                   <p className="text-sm text-muted mb-4">
                     Access all your video lectures, reading materials, and
                     practice problems.
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                    <Lock className="w-3.5 h-3.5" /> Enroll to unlock
+                  </span>
+                </div>
+              )}
+            </section>
+
+            {/* 1:1 Mentorship Card */}
+            <section id="mentorship">
+              {isEnrolled ? (
+                <div className="rounded-2xl border border-emerald-500/30 bg-surface-1 px-6 py-6">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <CalendarCheck className="w-5 h-5 text-emerald-400" />
+                        <h3 className="font-bold text-foreground text-lg">
+                          1:1 Mentor Sessions
+                        </h3>
+                      </div>
+                      <p className="text-sm text-muted mb-5">
+                        Book 1:1 sessions with cohort mentors with automatic calendar invites, session notes, and feedback.
+                      </p>
+                      <Link
+                        to={`/cohort/${slug}/mentors`}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 px-4 py-2.5 rounded-lg transition-colors"
+                      >
+                        Book a 1:1 Session
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                    <div className="shrink-0 hidden sm:block">
+                      <CalendarCheck className="w-24 h-24 text-emerald-500/10" />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-border bg-surface-1 px-6 py-6 opacity-60">
+                  <div className="flex items-center gap-3 mb-2">
+                    <CalendarCheck className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-bold text-foreground text-lg">
+                      1:1 Mentor Sessions
+                    </h3>
+                  </div>
+                  <p className="text-sm text-muted mb-4">
+                    Book 1:1 sessions with cohort mentors with automatic calendar invites, session notes, and feedback.
                   </p>
                   <span className="inline-flex items-center gap-1.5 text-xs text-muted">
                     <Lock className="w-3.5 h-3.5" /> Enroll to unlock

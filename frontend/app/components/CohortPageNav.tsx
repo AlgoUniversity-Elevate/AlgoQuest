@@ -15,6 +15,7 @@ import {
   Sun,
   Moon,
   Bookmark,
+  CalendarCheck,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "~/lib/theme";
@@ -26,6 +27,7 @@ export type CohortNavTab =
   | "curriculum"
   | "roadmap"
   | "leaderboard"
+  | "mentors"
   | "knowledge-base"
   | "notes"
   | "bookmarks";
@@ -41,6 +43,7 @@ interface CohortNavItem {
 const NAV_ITEMS: CohortNavItem[] = [
   { tab: "curriculum", label: "Course", to: (slug) => `/cohort/${slug}/curriculum`, icon: GraduationCap },
   { tab: "roadmap", label: "Roadmap", to: (slug) => `/cohort/${slug}/curriculum?view=roadmap`, icon: MapIcon },
+  { tab: "mentors", label: "1:1 Mentors", to: (slug) => `/cohort/${slug}/mentors`, icon: CalendarCheck },
   { tab: "leaderboard", label: "Leaderboard", to: (slug) => `/cohort/${slug}/leaderboard`, icon: Trophy },
 ];
 
