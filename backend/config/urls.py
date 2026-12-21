@@ -30,6 +30,8 @@ urlpatterns = [
     # Curriculum routes
     path('api/curriculum', include('curriculum.urls')),
     path('api/admin/curriculum', include('curriculum.admin_urls')),
+    # AI Gateway admin metrics & quota config routes
+    path('api/admin/ai', include('ai_gateway.admin_urls')),
     # Progress & Profile routes
     path('api/progress', include('progress.urls')),
     path('api/profile', progress_views.profile_view, name='profile'),

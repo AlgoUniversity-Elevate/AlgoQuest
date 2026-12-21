@@ -1128,26 +1128,40 @@ export const api = {
       // Fail silently for background sync
     }
   },
-  async generateFlashcards(lessonId: number): Promise<{ flashcards: Flashcard[] }> {
+  async generateFlashcards(
+    lessonId: number,
+    options?: { force?: boolean },
+  ): Promise<{ flashcards: Flashcard[]; cached?: boolean }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    return apiFetch<{ flashcards: Flashcard[] }>(`/api/curriculum/lessons/${lessonId}/generate-flashcards`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    return apiFetch<{ flashcards: Flashcard[]; cached?: boolean }>(
+      `/api/curriculum/lessons/${lessonId}/generate-flashcards`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        ...(options?.force ? { body: JSON.stringify({ force: true }) } : {}),
+      },
+    );
   },
 
   /**
    * Triggers AI quiz generation for a specific lesson or returns existing quiz.
    * Answers/explanations remain hidden on backend until student submits.
    */
-  async generateQuiz(lessonId: number): Promise<{ questions: GeneratedQuizQuestion[] }> {
+  async generateQuiz(
+    lessonId: number,
+    options?: { force?: boolean },
+  ): Promise<{ questions: GeneratedQuizQuestion[]; cached?: boolean }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    return apiFetch<{ questions: GeneratedQuizQuestion[] }>(`/api/curriculum/lessons/${lessonId}/generate-quiz`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    return apiFetch<{ questions: GeneratedQuizQuestion[]; cached?: boolean }>(
+      `/api/curriculum/lessons/${lessonId}/generate-quiz`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        ...(options?.force ? { body: JSON.stringify({ force: true }) } : {}),
+      },
+    );
   },
 
   /**

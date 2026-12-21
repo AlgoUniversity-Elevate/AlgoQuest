@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
+import threading
 import time
 from dataclasses import dataclass
 
@@ -48,6 +49,15 @@ class ChatCompletionClient:
     def __init__(self, config: ProviderConfig, pool: KeyPool):
         self._config = config
         self._pool = pool
+        self._local = threading.local()
+
+    @property
+    def last_key_fingerprint(self) -> str:
+        return getattr(self._local, "last_key_fingerprint", "")
+
+    @property
+    def last_model(self) -> str:
+        return getattr(self._local, "last_model", self._config.default_model)
 
     def chat_completion(self, messages, model=None, **kwargs) -> dict:
         """Run a chat completion, returning the provider's raw JSON response."""
@@ -92,11 +102,14 @@ class ChatCompletionClient:
 
             self._pool.mark_success(key)
             served_model = payload["model"]
+            fp = key_fingerprint(key)
+            self._local.last_key_fingerprint = fp
+            self._local.last_model = served_model
             logger.info(
                 "%s served the request (model=%s, key=%s).",
-                cfg.display_name, served_model, key_fingerprint(key),
+                cfg.display_name, served_model, fp,
             )
-            return result, key_fingerprint(key)
+            return result, fp
 
         raise AllKeysExhaustedError(
             f"All configured {cfg.display_name} API keys failed for this request."
