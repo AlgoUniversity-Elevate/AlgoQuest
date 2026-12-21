@@ -43,6 +43,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # CTF arena & competitions
     path('api/ctf', include('ctf.urls')),
+    # Mentor 1:1 session booking & calendar sync
+    path('api/mentorship', include('mentorship.urls')),
 ]
 
 if settings.DEBUG:
