@@ -459,9 +459,18 @@ export default function ShowcasePage() {
             <p className="text-muted text-sm mb-6">
               {projects.length === 0 ? "Be the first to submit your project to the showcase!" : "Try a different search term."}
             </p>
-            {projects.length === 0 && (
+            {projects.length === 0 ? (
               <Button onClick={() => setShowModal(true)}><Plus className="w-4 h-4 mr-1.5" /> Submit Your Project</Button>
-            )}
+            ) : (
+              <Button
+                onClick={() => {
+                  setSearch("");
+                  setFilterCohort("");
+                }}
+              >
+                Clear filters
+              </Button>
+             )}
           </div>
         ) : (
           <div
