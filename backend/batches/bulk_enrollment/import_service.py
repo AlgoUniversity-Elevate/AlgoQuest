@@ -104,18 +104,10 @@ def run_import(job):
             ignore_conflicts=True,
         )
 
-        # Determine which (user_id, batch_id) pairs were actually inserted
-        # by re-querying for the set we attempted to create.
+        # Determine which (user_id, batch_id) pairs were actually inserted.
         attempted_keys = set(row_lookup.keys())
-        now_existing = set(
-            BatchEnrollment.objects.filter(
-                user_id__in={k[0] for k in attempted_keys},
-                batch_id__in={k[1] for k in attempted_keys},
-            ).values_list("user_id", "batch_id")
-        )
 
-        # Keys that existed before + keys we just created = now_existing.
-        # Keys that were already in DB before our bulk_create are skips.
+        # Keys not inserted were already enrolled or conflicted with a concurrent insert.
         pre_existing_keys = attempted_keys - {
             (e.user_id, e.batch_id) for e in created_objects
         }

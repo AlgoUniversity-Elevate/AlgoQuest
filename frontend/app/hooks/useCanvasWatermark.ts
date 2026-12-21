@@ -79,7 +79,6 @@ export function useCanvasWatermark({
   const line1 = `${userName}  ·  ${userEmail}  ·  AlgoQuest  ·  ${date}`;
   // Line 2: phone number only (empty string = not rendered)
   const line2 = userPhone ? `📞 ${userPhone}` : "";
-  const lines = [line1, line2];
   // ── render ─────────────────────────────────────────────────────────────────
   const render = useCallback(() => {
     const canvas = canvasRef.current;
@@ -94,8 +93,8 @@ export function useCanvasWatermark({
       canvas.width  = w;
       canvas.height = h;
     }
-    drawWatermark(canvas, lines, opacity);
-  }, [lines, opacity]);
+    drawWatermark(canvas, [line1, line2], opacity);
+  }, [line1, line2, opacity]);
   // ── attachTo ───────────────────────────────────────────────────────────────
   const attachTo = useCallback(
     (target: Element) => {
@@ -156,7 +155,8 @@ export function useCanvasWatermark({
   const handleFullscreenChange = useCallback(() => {
     const fsEl =
       document.fullscreenElement ||
-      (document as any).webkitFullscreenElement ||
+      (document as Document & { webkitFullscreenElement?: Element | null })
+        .webkitFullscreenElement ||
       null;
     const container = containerRef.current;
     if (!container) return;

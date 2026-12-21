@@ -82,7 +82,7 @@ export function GlobalSearch({
       track(AnalyticsEvent.SEARCH_PERFORMED, { query: q.slice(0, 100), result_count: filteredItems.length, cohort_slug: cohortSlug });
     }, 800);
     return () => clearTimeout(t);
-  }, [query, isOpen, hasFetched]);
+  }, [query, isOpen, hasFetched, cohortSlug, filteredItems.length]);
 
   const getIcon = (type: string) => {
     if (type === "video") return <PlayCircle className="w-4 h-4 text-primary" />;

@@ -13,7 +13,6 @@ import {
 import { Link, useNavigate } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  BookOpen,
   Flame,
   Calendar,
   Target,
@@ -26,19 +25,12 @@ import {
   Check,
   ChevronDown,
   Loader2,
-  Camera,
-  Mail,
-  Layers,
   Trophy,
   CheckCircle2,
   Plus,
   ExternalLink,
   Code2,
-  LayoutDashboard,
-  User,
-  LogOut,
 } from "lucide-react";
-import { Button, Card, CardContent, Badge, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
 import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
@@ -49,13 +41,6 @@ import { AnalyticsEvent, track } from "~/lib/analytics";
 // ── Badge helpers ────────────────────────────────────────────────────────
 // Convert badge name to the slug used in /badges/*.svg filenames.
 // "First Step" → "first-step" | "Half Way There" → "half-way-there"
-function badgeNameToSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "");
-}
-
 // All maps keyed by name slug (always consistent, unlike badge.id from API)
 const BADGE_SVG: Record<string, string> = {
   first_step: "/public/badges/first-step.png",
@@ -248,9 +233,6 @@ function BadgeCard({
     unlockedAt: string | null;
   };
 }) {
-  const isNew = badge.unlockedAt
-    ? Date.now() - new Date(badge.unlockedAt).getTime() < 7 * 86400000
-    : false;
   // Use name slug for consistent glow/ring lookup (badge.id is unreliable)
   const ringColor = BADGE_RING[badge.id] ?? "#10b981";
   const glowColor = BADGE_GLOW[badge.id] ?? "rgba(16,185,129,0.4)";
@@ -508,7 +490,6 @@ function ActivityHeatmap({
                     month: "short",
                     day: "numeric",
                   });
-                  const dateStr = day.date.toISOString().split("T")[0];
                   return (
                     <div
                       key={di}

@@ -82,6 +82,10 @@ Make sure to deploy the output of `npm run build`
 
 This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
 
+## Responsive layouts
+
+The project showcase uses one column by default, two columns at the `sm` breakpoint, and four at `lg`. Card spans are enabled from tablet sizes upward so feature cards do not compress the mobile layout.
+
 ---
 
 Built with ❤️ using React Router.

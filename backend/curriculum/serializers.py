@@ -200,7 +200,11 @@ class ModuleSerializer(serializers.ModelSerializer):
         fields = ('id', 'title', 'description', 'order', 'isPublished', 'durationSeconds', 'batches', 'lessons')
 
     def get_durationSeconds(self, obj):
-        return sum(l.estimated_duration_seconds for l in obj.lessons.all() if l.is_published)
+        return sum(
+            lesson.estimated_duration_seconds
+            for lesson in obj.lessons.all()
+            if lesson.is_published
+        )
 
     def get_batches(self, obj):
         return [{'id': b.id, 'name': b.name} for b in obj.batches.all()]

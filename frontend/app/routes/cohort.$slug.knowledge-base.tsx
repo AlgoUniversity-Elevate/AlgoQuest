@@ -22,7 +22,6 @@ import {
   ChevronDown,
   Loader2,
   Menu,
-  X as XIcon,
   FileText,
   Clock,
   Search,

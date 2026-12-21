@@ -1,8 +1,8 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
-import { formatDuration } from "~/lib/utils";
 "use client";
 
+import { formatDuration } from "~/lib/utils";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -23,7 +23,6 @@ import {
   type Enrollment,
   type Cohort,
   type BatchEnrollment,
-  type ProfileData,
 } from "~/lib/api";
 import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { formatRelativeTime } from "~/lib/utils";

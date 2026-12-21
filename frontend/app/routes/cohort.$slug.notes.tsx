@@ -33,7 +33,7 @@ function groupByLesson(notes: VideoNote[]): { lessonId: number; lessonTitle: str
 export default function NotesDiaryPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [notes, setNotes] = useState<VideoNote[]>([]);
   const [isLoading, setIsLoading] = useState(true);

@@ -18,10 +18,10 @@ install: install-backend install-frontend ## Install all dependencies
 
 install-backend: ## Install Python dependencies
 	@echo "$(BLUE)Installing backend dependencies...$(NC)"
-	cd backend && python -m venv venv && \
+	cd backend && python3 -m venv venv && \
 		. venv/bin/activate && \
 		pip install --upgrade pip && \
-		pip install -r requirements/development.txt
+		pip install -r requirements.txt -r requirements-test.txt
 
 install-frontend: ## Install Node dependencies
 	@echo "$(BLUE)Installing frontend dependencies...$(NC)"
@@ -89,12 +89,12 @@ typecheck: ## Run type checking
 # Testing
 test: ## Run all tests
 	@echo "$(BLUE)Running tests...$(NC)"
-	cd backend && . venv/bin/activate && pytest
+	cd backend && . venv/bin/activate && DEBUG=True pytest
 	cd frontend && npm test
 
 test-backend: ## Run backend tests only
 	@echo "$(BLUE)Running backend tests...$(NC)"
-	cd backend && . venv/bin/activate && pytest
+	cd backend && . venv/bin/activate && DEBUG=True pytest
 
 # Cleanup
 clean: ## Clean up generated files

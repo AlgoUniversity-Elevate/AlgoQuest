@@ -15,7 +15,7 @@ interface EditorialHeroProps {
   } | null;
 }
 
-export function EditorialHero({ stats }: EditorialHeroProps) {
+export function EditorialHero({}: EditorialHeroProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-80px" });
 

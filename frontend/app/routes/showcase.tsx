@@ -3,7 +3,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useTheme } from "~/lib/theme";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -32,6 +32,16 @@ const SIZE_CYCLE = [
 
 function getSize(id: number) {
   return SIZE_CYCLE[id % SIZE_CYCLE.length];
+}
+
+function getSizeClass(size: { cols: number; rows: number }) {
+  if (size.cols === 2 && size.rows === 2) {
+    return "sm:col-span-2 sm:row-span-2 lg:col-span-2 lg:row-span-2";
+  }
+  if (size.cols === 2) {
+    return "sm:col-span-2 lg:col-span-2";
+  }
+  return size.rows === 2 ? "lg:row-span-2" : "";
 }
 
 // ── Creative textures ─────────────────────────────────────────────────────────
@@ -212,7 +222,6 @@ function ProjectCard({ project, cols, rows }: { project: ShowcaseProject; cols: 
   const initials = project.name.split(" ").map((p) => p[0]).join("").toUpperCase().slice(0, 2);
   const isLarge = cols >= 2 && rows >= 2;
   const isWide = cols >= 2 && rows === 1;
-  const isTall = cols === 1 && rows >= 2;
 
   return (
     <Link to={`/showcase/${project.id}`} className="block h-full group">
@@ -281,10 +290,9 @@ function ProjectCard({ project, cols, rows }: { project: ShowcaseProject; cols: 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function ShowcasePage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { colorMode } = useTheme();
   const isLight = colorMode === 'light';
-  const navigate = useNavigate();
   const [projects, setProjects] = useState<ShowcaseProject[]>([]);
   const [mySubmission, setMySubmission] = useState<MyShowcaseSubmission | null>(null);
   const [loading, setLoading] = useState(true);
@@ -465,10 +473,9 @@ export default function ShowcasePage() {
           </div>
         ) : (
           <div
-            className="grid gap-3"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
             style={{
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gridAutoRows: "180px",
+              gridAutoRows: "minmax(180px, auto)",
               gridAutoFlow: "dense",
             }}
           >
@@ -477,10 +484,7 @@ export default function ShowcasePage() {
               return (
                 <div
                   key={project.id}
-                  style={{
-                    gridColumn: `span ${size.cols}`,
-                    gridRow: `span ${size.rows}`,
-                  }}
+                  className={getSizeClass(size)}
                 >
                   <ProjectCard project={project} cols={size.cols} rows={size.rows} />
                 </div>

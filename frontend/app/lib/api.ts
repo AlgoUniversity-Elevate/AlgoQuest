@@ -113,6 +113,17 @@ export interface AuthError {
   error: string;
 }
 
+export interface RecentLesson {
+  lessonId: number;
+  lessonTitle: string;
+  lessonUrl: string;
+  moduleId?: number;
+  cohortSlug: string;
+  cohortName: string;
+  type: string;
+  viewedAt: number;
+}
+
 /**
  * Thrown by apiFetch on any non-OK response. Carries the structured error body
  * (code, support_email, transfer_ticket, etc.) instead of collapsing everything
@@ -646,9 +657,9 @@ export const api = {
     _mcqId: number,
     selectedAnswer: number,
     correctAnswer: number,
-    totalQuestions: number,
-
+    _totalQuestions: number,
   ): Promise<{ correct: boolean; correctAnswer: number; explanation: string }> {
+    void _totalQuestions;
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
 
@@ -1103,11 +1114,11 @@ export const api = {
     );
   },
 
-  async getRecentLessons(): Promise<any[]> {
+  async getRecentLessons(): Promise<RecentLesson[]> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) return [];
     try {
-      return await apiFetch<any[]>("/api/progress/recent-lessons", {
+      return await apiFetch<RecentLesson[]>("/api/progress/recent-lessons", {
         headers: { Authorization: `Bearer ${token}` },
       });
     } catch {

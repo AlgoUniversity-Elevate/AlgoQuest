@@ -1,4 +1,3 @@
-import datetime
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.urls import reverse
@@ -7,7 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from cohorts.models import Cohort
-from curriculum.models import Lesson, Module
+from curriculum.models import Lesson, Module, Video
 from enrollments.models import Enrollment
 from progress.models import (
     BookmarkedLesson,
@@ -250,6 +249,30 @@ class ProgressModelsAndViewsTests(APITestCase):
         # UserStreak updated
         streak = UserStreak.objects.get(user=self.user)
         self.assertEqual(streak.current_streak, 1)
+
+    def test_checklist_completion_updates_lesson_progress_and_streak(self):
+        self.client.force_authenticate(user=self.user)
+        Enrollment.objects.create(
+            user=self.user,
+            cohort=self.cohort,
+            amount=500,
+            status="active",
+        )
+        Video.objects.create(lesson=self.lesson1, title="Array Basics")
+
+        response = self.client.patch(
+            reverse("lesson-checklist", args=[self.lesson1.id]),
+            {"type": "video", "completed": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["completed"])
+        self.assertEqual(response.data["streakDay"], 1)
+        progress = LessonProgress.objects.get(user=self.user, lesson=self.lesson1)
+        self.assertTrue(progress.completed)
+        self.assertIsNotNone(progress.completed_at)
+        self.assertEqual(UserStreak.objects.get(user=self.user).current_streak, 1)
 
     def test_submit_mcq_view(self):
         self.client.force_authenticate(user=self.user)

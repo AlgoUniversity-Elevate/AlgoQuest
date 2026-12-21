@@ -1,7 +1,7 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
 from rest_framework import serializers
-from .models import LessonProgress, MCQAttempt, UserStreak, DailyActivity
+from .models import LessonProgress, MCQAttempt, UserStreak
 
 class LessonProgressSerializer(serializers.ModelSerializer):
     class Meta:

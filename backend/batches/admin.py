@@ -11,7 +11,7 @@ from django.shortcuts import render
 from django.urls import path, reverse
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 
-from .models import Batch, BatchEnrollment, BulkEnrollmentJob, BulkEnrollmentRow
+from .models import Batch, BatchEnrollment
 from . import admin_bulk_views
 
 User = get_user_model()

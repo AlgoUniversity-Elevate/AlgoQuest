@@ -108,11 +108,9 @@ export function CountdownTimer({
   // Initialize with static value for SSR hydration compatibility
   const [timeLeft, setTimeLeft] = useState<TimeLeft>(INITIAL_TIME);
   const [isComplete, setIsComplete] = useState(false);
-  const [hasMounted, setHasMounted] = useState(false);
 
   // Calculate time only on client after mount
   useEffect(() => {
-    setHasMounted(true);
     // Immediately calculate on mount
     const initialTime = calculateTimeLeft(targetDate);
     setTimeLeft(initialTime);

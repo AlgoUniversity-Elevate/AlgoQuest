@@ -3,9 +3,8 @@
 from datetime import date, timedelta
 
 from django.db.models import (
-    Count, Q, Sum, Max, FloatField, IntegerField, Value, Case, When
+    Count, Q, Max
 )
-from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -55,7 +54,10 @@ def continue_learning_view(request, cohort_slug):
 
     modules = _modules_for_user(cohort, user)
     lesson_ids = [
-        l.id for module in modules for l in module.lessons.all() if l.is_published
+        lesson.id
+        for module in modules
+        for lesson in module.lessons.all()
+        if lesson.is_published
     ]
 
     completed_ids = set(
@@ -182,21 +184,6 @@ def security_log(request):
     )
     return Response({'logged': True})
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def security_log(request):
-    """POST /api/security/log — silently log security events."""
-    import logging
-    logger = logging.getLogger('security')
-    logger.info(
-        'Security event | user=%s type=%s lesson=%s cohort=%s',
-        request.user.email,
-        request.data.get('event_type', 'unknown'),
-        request.data.get('lesson_id'),
-        request.data.get('cohort_slug'),
-    )
-    return Response({'logged': True})
-
 
 @api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
@@ -271,10 +258,16 @@ def lesson_checklist(request, lesson_id):
     total_count     = len(applicable)
     lesson_complete = (total_count > 0 and completed_count == total_count)
 
+    if request.method == 'PATCH':
+        progress.completed = lesson_complete
+        progress.completed_at = timezone.now() if lesson_complete else None
+        progress.save(update_fields=['completed', 'completed_at'])
+
     # Update streak — only once per calendar day
     streak, _ = UserStreak.objects.get_or_create(user=request.user)
     current_streak = streak.current_streak
-    if completed and streak.last_active_date != today:
+    today = timezone.localdate()
+    if request.method == 'PATCH' and lesson_complete and streak.last_active_date != today:
         if streak.last_active_date == today - timedelta(days=1):
             streak.current_streak += 1
         else:
@@ -389,12 +382,16 @@ def _get_profile(request):
         cohort_completed_duration = 0
 
         for module in modules:
-            lessons = [l for l in module.lessons.all() if l.is_published]
+            lessons = [lesson for lesson in module.lessons.all() if lesson.is_published]
             m_total = len(lessons)
-            m_completed = sum(1 for l in lessons if l.id in completed_lesson_ids)
+            m_completed = sum(1 for lesson in lessons if lesson.id in completed_lesson_ids)
             
-            m_total_duration = sum(l.estimated_duration_seconds for l in lessons)
-            m_completed_duration = sum(l.estimated_duration_seconds for l in lessons if l.id in completed_lesson_ids)
+            m_total_duration = sum(lesson.estimated_duration_seconds for lesson in lessons)
+            m_completed_duration = sum(
+                lesson.estimated_duration_seconds
+                for lesson in lessons
+                if lesson.id in completed_lesson_ids
+            )
             
             cohort_total += m_total
             cohort_completed_count += m_completed
@@ -412,20 +409,20 @@ def _get_profile(request):
                 'remainingDuration': m_total_duration - m_completed_duration,
                 'lessons': [
                     {
-                        'id': l.id,
-                        'title': l.title,
-                        'lessonType': l.lesson_type,
-                        'completed': l.id in completed_lesson_ids,
+                        'id': lesson.id,
+                        'title': lesson.title,
+                        'lessonType': lesson.lesson_type,
+                        'completed': lesson.id in completed_lesson_ids,
                         'completedAt': next(
                             (
                                 lp.completed_at.isoformat()
                                 for lp in completed_progress
-                                if lp.lesson_id == l.id and lp.completed_at
+                                if lp.lesson_id == lesson.id and lp.completed_at
                             ),
                             None,
                         ),
                     }
-                    for l in lessons
+                    for lesson in lessons
                 ],
             })
 

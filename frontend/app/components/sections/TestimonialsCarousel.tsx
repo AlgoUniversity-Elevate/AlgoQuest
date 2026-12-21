@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ScrollReveal } from "~/components/animations";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 

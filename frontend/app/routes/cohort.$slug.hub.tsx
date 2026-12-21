@@ -120,13 +120,6 @@ export default function CohortHub() {
     );
   }
 
-  const levelBadgeColor =
-    cohort.level === "Advanced"
-      ? "bg-red-500/15 text-red-400"
-      : cohort.level === "Intermediate"
-        ? "bg-primary/15 text-primary"
-        : "bg-green-500/15 text-green-400";
-
   return (
     <div className="min-h-screen bg-background">
       <CohortPageNav slug={slug!} cohortName={cohort.name} showPageNav={false} />

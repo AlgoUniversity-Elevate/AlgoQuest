@@ -16,11 +16,8 @@ from users.models import (
     MAX_LOGIN_ATTEMPTS,
 )
 from users.serializers import (
-    LoginSerializer,
-    RequestOTPSerializer,
     SignupSerializer,
     UserSerializer,
-    VerifyOTPSerializer,
 )
 
 User = get_user_model()

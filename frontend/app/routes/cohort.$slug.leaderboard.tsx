@@ -6,16 +6,10 @@ import { useAuth } from "~/lib/auth";
 import { api, type LeaderboardEntry, type LeaderboardResponse } from "~/lib/api";
 import {
   Trophy,
-  Medal,
   Flame,
   BookOpen,
-  Brain,
-  ChevronRight,
-  Loader2,
   Users,
-  Star,
   Crown,
-  Zap,
   Target,
 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
@@ -184,10 +178,8 @@ function PodiumCard({
 // ─── Your Performance Card ────────────────────────────────────────────────────
 function PerformanceCard({
   entry,
-  totalMembers,
 }: {
   entry: LeaderboardEntry;
-  totalMembers: number;
 }) {
   const topPercent =
     entry.percentile !== null ? (100 - entry.percentile).toFixed(0) : null;
@@ -632,7 +624,7 @@ export default function CohortLeaderboard() {
         {/* ── Your Performance Card (always shown) ── */}
         {currentUserEntry && (
           <div className="mb-12">
-            <PerformanceCard entry={currentUserEntry} totalMembers={data.totalMembers} />
+            <PerformanceCard entry={currentUserEntry} />
           </div>
         )}
 

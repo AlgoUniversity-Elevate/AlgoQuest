@@ -5,7 +5,6 @@
 import { useRef } from "react";
 import { motion, useInView } from "motion/react";
 import { Gift, Sparkles, Check } from "lucide-react";
-import { cn } from "~/lib/utils";
 import { Badge } from "~/components/ui";
 
 interface Bonus {

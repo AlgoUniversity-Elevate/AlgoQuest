@@ -167,7 +167,7 @@ export function CohortPageNav({
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
       {/* Row 1 — logo, cohort name, global actions. h-12 logo matches StickyHeader's canonical size. */}
       <div
-        className={`w-full px-4 sm:px-6 h-14 flex items-center gap-4 ${
+        className={`w-full px-4 sm:px-6 h-14 flex items-center gap-2 sm:gap-4 ${
           showPageNav ? "border-b border-border" : ""
         }`}
       >
@@ -185,8 +185,10 @@ export function CohortPageNav({
 
         <div className="flex-1" />
 
-        <div className="flex items-center gap-2 shrink-0">
-          <GlobalSearch cohortSlug={slug} />
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="hidden sm:block">
+            <GlobalSearch cohortSlug={slug} />
+          </div>
 
           <button
             onClick={toggleColorMode}
