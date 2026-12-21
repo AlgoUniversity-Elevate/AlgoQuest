@@ -76,8 +76,10 @@ export default function BookmarksPage() {
               <Bookmark className="w-6 h-6 text-primary" />
               Saved Lessons
             </h1>
-            <p className="text-muted">
-              Quickly revisit lessons you've bookmarked for later.
+                       <p className="text-muted">
+              {bookmarks.length > 0
+                ? `${bookmarks.length} saved lesson${bookmarks.length === 1 ? "" : "s"}`
+                : "Quickly revisit lessons you've bookmarked for later."}
             </p>
           </div>
 
