@@ -6,6 +6,7 @@ test.describe("Knowledge base — enrolled user", () => {
   test("knowledge base page loads without redirecting to signin", async ({ page }) => {
     await page.goto(`/cohort/${COHORT_SLUG}/knowledge-base`);
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Knowledge base \| AlgoUniversity$/, { timeout: 12000 });
     await expect(page.locator("body")).not.toBeEmpty();
   });
 

@@ -19,9 +19,13 @@ import {
   Target,
 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 
 export function meta() {
-  return [{ title: "Leaderboard — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Leaderboard") }];
 }
 
 // ─── User initials helper ─────────────────────────────────────────────────────
@@ -510,6 +514,10 @@ export default function CohortLeaderboard() {
   useEffect(() => {
     if (isAuthenticated && slug) fetchLeaderboard();
   }, [isAuthenticated, slug, fetchLeaderboard]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(data?.cohort?.name ?? "", "Leaderboard");
+  }, [data]);
 
   // ── Loading ──
   if (authLoading || isLoading) {

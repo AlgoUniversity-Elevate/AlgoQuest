@@ -25,6 +25,10 @@ import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 import { Button } from "~/components/ui";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -71,7 +75,7 @@ import {
 } from "lucide-react";
 
 export function meta() {
-  return [{ title: "Course — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Course") }];
 }
 
 function LessonIcon({
@@ -2382,6 +2386,10 @@ export default function CurriculumPage() {
     };
     load();
   }, [isAuthenticated, slug]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(curriculum?.cohort?.name ?? "", "Course");
+  }, [curriculum]);
 
   const findLesson = (
     modules: CurriculumModule[],

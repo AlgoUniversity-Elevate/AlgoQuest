@@ -24,9 +24,13 @@ import {
 } from "lucide-react";
 import { CourseCalendar } from "~/components/CourseCalendar";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import {
+  getCohortPageTitleFallback,
+  setCohortPageDocumentTitle,
+} from "~/lib/documentTitle";
 
 export function meta() {
-  return [{ title: "Course Hub — AlgoUniversity" }];
+  return [{ title: getCohortPageTitleFallback("Course hub") }];
 }
 
 export default function CohortHub() {
@@ -98,6 +102,10 @@ export default function CohortHub() {
 
     load();
   }, [isAuthenticated, slug]);
+
+  useEffect(() => {
+    setCohortPageDocumentTitle(cohort?.name ?? "", "Course hub");
+  }, [cohort]);
 
   if (authLoading || isLoading) {
     return (

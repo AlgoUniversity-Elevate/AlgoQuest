@@ -12,6 +12,7 @@ test.describe("Leaderboard — enrolled user", () => {
   test("leaderboard page loads without redirecting to signin", async ({ page }) => {
     await page.goto(`/cohort/${COHORT_SLUG}/leaderboard`);
     await expect(page).not.toHaveURL(/signin/);
+    await expect(page).toHaveTitle(/.+ \| Leaderboard \| AlgoUniversity$/, { timeout: 12000 });
     await expect(page.locator("body")).not.toBeEmpty();
     await expect(page.getByText("Leaderboard", { exact: true }).first()).toBeVisible({
       timeout: 12000,
