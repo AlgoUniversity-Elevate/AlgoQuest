@@ -99,3 +99,4 @@ describe("formatDuration()", () => {
     expect(formatDuration(5400)).toBe("1h 30m");
   });
 });
+"in the future"
