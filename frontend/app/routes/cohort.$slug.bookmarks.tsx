@@ -6,6 +6,7 @@ import { useAuth } from "~/lib/auth";
 import { api, type BookmarkedLesson } from "~/lib/api";
 import { ArrowLeft, Bookmark, Loader2, PlayCircle, ArrowRight } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import { Button } from "~/components/ui";
 
 export function meta() {
   return [{ title: "Saved Lessons — AlgoUniversity" }];
@@ -58,6 +59,7 @@ export default function BookmarksPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-red-500">{error}</p>
+        <Button onClick={() => window.location.reload()}>Try again</Button>
         <Link to={`/cohort/${slug}/hub`} className="text-sm text-primary hover:underline flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Back to Hub
         </Link>

@@ -6,6 +6,7 @@ import { useAuth } from "~/lib/auth";
 import { api, type VideoNote } from "~/lib/api";
 import { ArrowLeft, BookOpen, Loader2, StickyNote, Trash2 } from "lucide-react";
 import { CohortPageNav } from "~/components/CohortPageNav";
+import { Button } from "~/components/ui";
 
 export function meta() {
   return [{ title: "My Notes — AlgoUniversity" }];
@@ -82,6 +83,7 @@ export default function NotesDiaryPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-red-500">{error}</p>
+        <Button onClick={() => window.location.reload()}>Try again</Button>
         <Link to={`/cohort/${slug}/curriculum`} className="text-sm text-primary hover:underline flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Back to Curriculum
         </Link>
