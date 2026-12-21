@@ -12,16 +12,124 @@ from cohorts.models import Cohort
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
 from progress.models import DailyActivity
-from ai_gateway.services import generate_completion
+from ai_gateway.services import generate_completion, generate_completion_with_metadata
 from ai_gateway.exceptions import AiGatewayError
+from .ai_schemas import FlashcardsResponse, QuizResponse
 from config.throttling import AiRateThrottle
 import json
 import logging
+import re
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
 from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
 
 logger = logging.getLogger(__name__)
+
+def _validate_llm_output(
+    reply,
+    response_schema,
+    feature,
+    provider=None,
+    model=None,
+    user=None,
+    request=None,
+):
+    """
+    Parse and validate LLM JSON output.
+    If validation fails, request one repair attempt.
+    """
+
+    def parse_and_validate(raw_reply):
+        cleaned = raw_reply.strip()
+
+        match = re.search(
+            r"```(?:json)?\\s*(.*?)\\s*```",
+            cleaned,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if match:
+            cleaned = match.group(1).strip()
+
+        parsed = json.loads(cleaned, strict=False)
+        validated = response_schema.model_validate(parsed)
+        return validated.model_dump()
+
+    def validate_attempt(raw_reply, attempt_provider, attempt_model, attempt):
+        try:
+            result = parse_and_validate(raw_reply)
+            track(
+                events.AI_OUTPUT_VALIDATION,
+                user=user,
+                request=request,
+                properties={
+                    "feature": feature,
+                    "provider": attempt_provider,
+                    "model": attempt_model,
+                    "attempt": attempt,
+                    "is_valid": True,
+                },
+            )
+            return result
+        except (ValueError, TypeError) as error:
+            track(
+                events.AI_OUTPUT_VALIDATION,
+                user=user,
+                request=request,
+                properties={
+                    "feature": feature,
+                    "provider": attempt_provider,
+                    "model": attempt_model,
+                    "attempt": attempt,
+                    "is_valid": False,
+                },
+            )
+            raise error
+
+    try:
+        return validate_attempt(reply, provider, model, "initial")
+    except (ValueError, TypeError) as first_error:
+        logger.warning(
+            "Invalid %s output. Attempting one repair: %s",
+            feature,
+            first_error,
+        )
+
+    repair_completion = generate_completion_with_metadata([
+        {
+            "role": "system",
+            "content": (
+                "You repair invalid JSON responses. Return ONLY a valid JSON "
+                "object matching the supplied JSON schema. Do not add "
+                "Markdown, explanations, or extra fields. Preserve the "
+                "original meaning while correcting all validation errors."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"Required JSON schema:\n"
+                f"{json.dumps(response_schema.model_json_schema())}\n\n"
+                f"Invalid original response:\n{reply}\n\n"
+                "Return the corrected JSON only."
+            ),
+        },
+    ])
+
+    try:
+        return validate_attempt(
+            repair_completion.text,
+            repair_completion.provider,
+            repair_completion.model,
+            "repair",
+        )
+    except (ValueError, TypeError) as repair_error:
+        logger.exception(
+            "LLM output validation failed after one repair for %s.",
+            feature,
+        )
+        raise ValueError(
+            f"Invalid {feature} response after one repair attempt."
+        ) from repair_error
 
 
 def _get_lesson_transcript(lesson) -> str:
@@ -602,77 +710,50 @@ def generate_flashcards(request, lesson_id):
 
     # 3. Call AI Gateway
     try:
-        reply = generate_completion([
+        completion = generate_completion_with_metadata([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Lesson Content:\n{context_text}"}
         ])
+
+        reply = completion.text
+        provider = completion.provider
+        model = completion.model
+
+
     except AiGatewayError:
         logger.exception("Flashcard generation failed for lesson %s", lesson_id)
         return Response({'error': 'AI generation failed'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     # 4. Parse and Validate AI output
-    try:
-        import re
-        cleaned_reply = reply.strip()
-        
-        # First try to extract from a markdown code block
-        match = re.search(r'```(?:json)?\s*(.*?)\s*```', cleaned_reply, re.DOTALL)
-        if match:
-            cleaned_reply = match.group(1).strip()
-        else:
-            # Fallback: strip any conversational text before { or [ and after } or ]
-            start = -1
-            for i, c in enumerate(cleaned_reply):
-                if c in '{[':
-                    start = i
-                    break
-            if start != -1:
-                end = -1
-                for i in range(len(cleaned_reply)-1, -1, -1):
-                    if cleaned_reply[i] in '}]':
-                        end = i + 1
-                        break
-                if end != -1 and end > start:
-                    cleaned_reply = cleaned_reply[start:end]
 
-        # Use strict=False to allow raw unescaped newlines inside strings
-        data = json.loads(cleaned_reply, strict=False)
-        if isinstance(data, list):
-            flashcards_data = data
-        elif isinstance(data, dict):
-            flashcards_data = data.get('flashcards', [])
-        else:
-            flashcards_data = []
-        
-        if not isinstance(flashcards_data, list):
-            raise ValueError("Expected 'flashcards' to be a list")
-            
-        if not (5 <= len(flashcards_data) <= 10):
-            raise ValueError(f"Expected 5 to 10 flashcards, got {len(flashcards_data)}")
-            
-        valid_flashcards = []
-        for item in flashcards_data:
-            front = item.get('front', '')
-            if isinstance(front, list):
-                front = '\n'.join([str(f) for f in front])
-            front = str(front).strip()
-            
-            back = item.get('back', '')
-            if isinstance(back, list):
-                back = '\n'.join([str(b) for b in back])
-            back = str(back).strip()
-            
-            if not front or not back:
-                raise ValueError("Flashcard missing front or back text")
-            valid_flashcards.append({'front': front, 'back': back})
-            
+    try:
+
+        validated_data = _validate_llm_output(
+            reply,
+            FlashcardsResponse,
+            "flashcards",
+            provider=provider,
+            model=model,
+            user=request.user,
+            request=request,
+        )
+        valid_flashcards = validated_data["flashcards"]
+
+    except AiGatewayError:
+        logger.exception("Flashcard repair failed for lesson %s.", lesson_id)
+        return Response(
+            {'error': 'AI generation failed. Please try again.'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     except Exception:
         logger.exception(
-            "Malformed AI response for flashcards on lesson %s. Raw reply: %r",
-            lesson_id, reply,
+            "Flashcard validation failed for lesson %s.",
+            lesson_id,
         )
-        return Response({'error': 'Malformed AI response'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+        return Response(
+            {'error': 'Unable to generate valid flashcards. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+       )
     # 5. Save and Return
     created_flashcards = []
     for idx, card in enumerate(valid_flashcards):
@@ -775,10 +856,14 @@ def generate_quiz(request, lesson_id):
     )
 
     try:
-        reply = generate_completion([
+        completion = generate_completion_with_metadata([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Here is the lesson content:\n\n{context_text}"}
         ])
+
+        reply = completion.text
+        provider = completion.provider
+        model = completion.model
     except AiGatewayError:
         logger.exception("Quiz generation failed for lesson %s", lesson_id)
         return Response(
@@ -787,84 +872,30 @@ def generate_quiz(request, lesson_id):
         )
 
     # 4. Parse & Validate
-    cleaned_reply = reply.strip()
-    if cleaned_reply.startswith("```json"):
-        cleaned_reply = cleaned_reply[7:]
-    if cleaned_reply.startswith("```"):
-        cleaned_reply = cleaned_reply[3:]
-    if cleaned_reply.endswith("```"):
-        cleaned_reply = cleaned_reply[:-3]
-    cleaned_reply = cleaned_reply.strip()
-
     try:
-        parsed = json.loads(cleaned_reply, strict=False)
-        questions_data = parsed.get("questions", [])
-        if not questions_data or len(questions_data) == 0:
-            raise ValueError("No questions found in AI response")
-            
-        valid_questions = []
-        for idx, q in enumerate(questions_data):
-            if not isinstance(q, dict):
-                continue
-                
-            question_text = q.get("question") or q.get("title") or q.get("prompt")
-            if not question_text:
-                continue
+        validated_data = _validate_llm_output(
+            reply,
+            QuizResponse,
+            "quiz",
+        )
+        valid_questions = validated_data["questions"]
 
-            q_type = str(q.get("question_type", "")).lower()
-            options = q.get("options")
-            if not isinstance(options, list):
-                options = []
-            options = [str(o) for o in options]
+    except AiGatewayError:
+        logger.exception("Quiz repair failed for lesson %s.", lesson_id)
+        return Response(
+            {'error': 'AI generation failed. Please try again.'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
-            if q_type in ["true_false", "true/false", "tf", "boolean"]:
-                q_type = "true_false"
-                if len(options) != 2:
-                    options = ["True", "False"]
-            else:
-                q_type = "mcq"
-                if len(options) < 2:
-                    continue
-
-            correct = q.get("correct_answer")
-            correct_idx = 0
-            if isinstance(correct, int):
-                correct_idx = correct
-            elif isinstance(correct, str):
-                if correct.isdigit():
-                    correct_idx = int(correct)
-                else:
-                    matched = False
-                    for o_idx, opt in enumerate(options):
-                        if opt.strip().lower() == correct.strip().lower():
-                            correct_idx = o_idx
-                            matched = True
-                            break
-                    if not matched:
-                        correct_idx = 0
-            
-            if correct_idx < 0 or correct_idx >= len(options):
-                correct_idx = 0
-
-            explanation = q.get("explanation") or "Based on lecture content."
-
-            valid_questions.append({
-                "question": question_text,
-                "question_type": q_type,
-                "options": options,
-                "correct_answer": correct_idx,
-                "explanation": explanation
-            })
-            
-        if not valid_questions:
-            raise ValueError("No valid questions could be extracted from AI response")
-            
     except Exception:
         logger.exception(
-            "Malformed AI response for quiz on lesson %s. Raw reply: %r",
-            lesson_id, reply,
+            "Quiz validation failed for lesson %s.",
+            lesson_id,
         )
-        return Response({'error': 'Unable to generate quiz. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response(
+            {'error': 'Unable to generate a valid quiz. Please try again.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
     # 5. Save and Return
     created_questions = []
