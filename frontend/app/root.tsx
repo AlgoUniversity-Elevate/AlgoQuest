@@ -15,7 +15,9 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import { ThemeProvider } from "~/lib/theme";
 import { AuthProvider } from "~/lib/auth";
+import { ConsentProvider } from "~/lib/consent";
 import { AnalyticsProvider } from "~/components/AnalyticsProvider";
+import { CookieConsentBanner } from "~/components/consent/CookieConsentBanner";
 import { captureError } from "~/lib/analytics";
 import { ToastProvider } from "~/lib/toast";
 import { MotionProvider } from "~/components/animations";
@@ -67,14 +69,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <ThemeProvider>
           <AuthProvider>
-            <AnalyticsProvider>
-              <ToastProvider>
-                <MotionProvider>
-                  {children}
-                </MotionProvider>
-                <Toaster />
-              </ToastProvider>
-            </AnalyticsProvider>
+            <ConsentProvider>
+              <AnalyticsProvider>
+                <ToastProvider>
+                  <MotionProvider>
+                    {children}
+                    <CookieConsentBanner />
+                  </MotionProvider>
+                  <Toaster />
+                </ToastProvider>
+              </AnalyticsProvider>
+            </ConsentProvider>
           </AuthProvider>
         </ThemeProvider>
         <ScrollRestoration />

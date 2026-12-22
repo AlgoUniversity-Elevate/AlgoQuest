@@ -32,6 +32,8 @@ describe("Footer Component", () => {
     expect(screen.getByText("contact@example.com")).toBeInTheDocument();
 
     expect(screen.getByText(/2026 AlgoQuest/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("button", { name: "Cookie settings" })).toBeInTheDocument();
     expect(screen.getByText("Learn with purpose. Build with people.")).toBeInTheDocument();
   });
 
@@ -39,6 +41,8 @@ describe("Footer Component", () => {
     renderFooter({ variant: "minimal" });
 
     expect(screen.getByText(/2026 AlgoQuest/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("button", { name: "Cookie settings" })).toBeInTheDocument();
     expect(screen.queryByText("Explore")).not.toBeInTheDocument();
     expect(screen.queryByText("Contact")).not.toBeInTheDocument();
   });

@@ -14,9 +14,20 @@ resolves; the backend uses the same id. Every API request carries `X-POSTHOG-DIS
 `X-POSTHOG-SESSION-ID`, so anonymous server events (failed login, enrollment) and session
 replays line up with the browser. `reset()` runs on logout.
 
-**Privacy.** Passwords, OTPs, tokens and phone numbers are never sent. Email/name are set on the
-person profile only (`POSTHOG_IDENTIFY_PII=False` turns that off). Replay masks all inputs;
-add `data-ph-mask` / `data-ph-block` to hide other elements. `respect_dnt` is on.
+**Privacy & Consent.** Browser analytics (`posthog-js`) is **consent-gated**: it is not imported or
+initialised until the user explicitly opts in via the cookie consent banner or preferences modal
+(`frontend/app/lib/consent.tsx`, `frontend/app/components/consent/CookieConsentBanner.tsx`).
+Zero PostHog network requests are sent before consent. Users can inspect, customize (analytics vs.
+masked session replay), or revoke their consent at any time via the footer "Cookie settings" link,
+`/privacy`, or Profile → Settings. When revoked, session recording stops, PostHog persistence is
+reset, and capturing opts out immediately.
+
+Passwords, OTPs, tokens and phone numbers are never sent. On the frontend, `identify()` sends
+only the opaque `user.pk` unless `VITE_POSTHOG_IDENTIFY_PII=true`; on the backend, `email`/`name`
+are set only when `POSTHOG_IDENTIFY_PII=True`. Replay masks all inputs (`maskAllInputs: true`),
+redacts `[data-ph-mask]` / `.ph-mask` / `[data-pii]` elements, blocks `[data-ph-block]` /
+`.ph-no-capture`, and disables recording network headers/bodies. `respect_dnt` and URL personal-data
+masking (`mask_personal_data_properties`) are enabled.
 
 ## Setup steps
 
@@ -87,5 +98,4 @@ Frontend: `AnalyticsEvent` in `frontend/app/lib/analytics.ts`.
 - Backend events are queued on a background thread and flushed on process exit. If you run
   gunicorn with `preload_app = True`, initialise per-worker (`post_fork`) — current config doesn't preload.
 - Tests never send events (`POSTHOG_ENABLED` is false when running `manage.py test`).
-- If you need EU/consent gating, call `posthog.opt_out_capturing()` from a consent banner; the wrapper
-  needs no changes.
+- Consent gating is built into `initAnalytics()` / `syncAnalyticsConsent()` via `frontend/app/lib/consent.tsx`.
