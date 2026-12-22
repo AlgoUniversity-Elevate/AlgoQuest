@@ -20,5 +20,6 @@ urlpatterns = [
     path('/lessons/<int:lesson_id>/generate-flashcards', views.generate_flashcards, name='generate-flashcards'),
     path('/lessons/<int:lesson_id>/generate-quiz', views.generate_quiz, name='generate-quiz'),
     path('/lessons/<int:lesson_id>/evaluate-quiz', views.evaluate_quiz, name='evaluate-quiz'),
+    path('/tasks/<str:task_id>', views.ai_task_status, name='ai-task-status'),
     path('/<slug:cohort_slug>/lesson/<int:lesson_id>/sync-duration', views.sync_lesson_video_duration, name='sync-lesson-video-duration'),
 ]

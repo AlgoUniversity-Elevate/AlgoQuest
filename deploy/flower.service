@@ -1,0 +1,41 @@
+# AlgoQuest - Flower Monitoring Dashboard Systemd Service
+# Location: /etc/systemd/system/flower.service
+#
+# Requires FLOWER_BASIC_AUTH="user:strong-password" in .env.backend.
+# Binds strictly to localhost; expose through Nginx HTTPS reverse proxy at /flower/.
+#
+# Commands:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable flower
+#   sudo systemctl start flower
+#   sudo systemctl status flower
+#   sudo systemctl restart flower
+#   sudo journalctl -u flower -f
+
+[Unit]
+Description=AlgoQuest Celery Flower Dashboard
+After=network.target celery.service
+Wants=celery.service
+
+[Service]
+Type=simple
+User=appuser
+Group=www-data
+WorkingDirectory=/home/appuser/AlgoQuest-LMS/backend
+Environment="PATH=/home/appuser/AlgoQuest-LMS/backend/venv/bin"
+Environment="FLOWER_URL_PREFIX=flower"
+EnvironmentFile=/home/appuser/AlgoQuest-LMS/.env.backend
+ExecStartPre=/bin/sh -c 'test -n "$$FLOWER_BASIC_AUTH" || { echo "FLOWER_BASIC_AUTH must be set in .env.backend" >&2; exit 1; }'
+ExecStart=/home/appuser/AlgoQuest-LMS/backend/venv/bin/celery \
+    -A config flower \
+    --address=127.0.0.1 \
+    --port=5555 \
+    "--url_prefix=${FLOWER_URL_PREFIX}" \
+    "--basic_auth=${FLOWER_BASIC_AUTH}"
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/appuser/AlgoQuest-LMS/logs/flower-stdout.log
+StandardError=append:/home/appuser/AlgoQuest-LMS/logs/flower-stderr.log
+
+[Install]
+WantedBy=multi-user.target

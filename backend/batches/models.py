@@ -71,11 +71,31 @@ class BulkEnrollmentJob(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    STATUS_PENDING = 'pending'
+    STATUS_QUEUED = 'queued'
+    STATUS_PROCESSING = 'processing'
+    STATUS_COMPLETED = 'completed'
+    STATUS_FAILED = 'failed'
+    STATUS_CHOICES = [
+        (STATUS_PENDING, 'Pending'),
+        (STATUS_QUEUED, 'Queued'),
+        (STATUS_PROCESSING, 'Processing'),
+        (STATUS_COMPLETED, 'Completed'),
+        (STATUS_FAILED, 'Failed'),
+    ]
+
     # Populated after import_service runs
     enrolled_count = models.IntegerField(default=0)
     skipped_count = models.IntegerField(default=0)
     failed_count = models.IntegerField(default=0)
     is_imported = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    task_id = models.CharField(max_length=255, blank=True, default='')
+    error_message = models.TextField(blank=True, default='')
 
     class Meta:
         ordering = ['-created_at']

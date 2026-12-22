@@ -60,12 +60,16 @@ def track(
         if resolved is None:
             # No way to attribute the event to a person; don't create a junk profile.
             props['$process_person_profile'] = False
-        kwargs: dict = {'distinct_id': resolved, 'properties': props}
-        if groups:
-            kwargs['groups'] = groups
-        posthog.capture(event, **kwargs)
+        from .tasks import capture_event_task
+
+        capture_event_task.delay(
+            event,
+            distinct_id=resolved,
+            properties=props,
+            groups=groups,
+        )
     except Exception:  # noqa: BLE001 - analytics must never break a request
-        logger.debug('PostHog capture failed for %s', event, exc_info=True)
+        logger.debug('PostHog capture dispatch failed for %s', event, exc_info=True)
 
 
 def identify(user: Any, extra: Optional[dict] = None) -> None:
@@ -81,7 +85,9 @@ def identify(user: Any, extra: Optional[dict] = None) -> None:
             props['email'] = user.email
             props['name'] = user.get_full_name() or user.username
         props.update(extra or {})
-        posthog.set(distinct_id=str(user.pk), properties=props)
+        from .tasks import identify_user_task
+
+        identify_user_task.delay(str(user.pk), props)
     except Exception:  # noqa: BLE001
-        logger.debug('PostHog identify failed', exc_info=True)
+        logger.debug('PostHog identify dispatch failed', exc_info=True)
 

@@ -1,6 +1,6 @@
 # AlgoQuest - Development Commands
 
-.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis db-create db-migrate db-seed lint test clean
+.PHONY: help install install-backend install-frontend dev dev-backend dev-frontend redis redis-stop celery flower db-create db-migrate db-seed lint test clean
 
 # Colors for output
 BLUE := \033[0;34m
@@ -28,12 +28,14 @@ install-frontend: ## Install Node dependencies
 	cd frontend && npm install
 
 # Development servers
-dev: ## Run all services (Redis + Django + Remix)
+dev: ## Run all services (Redis + Django + Celery + Remix)
 	@echo "$(BLUE)Starting all services...$(NC)"
 	@echo "$(YELLOW)Run in separate terminals:$(NC)"
 	@echo "  1. make redis"
 	@echo "  2. make dev-backend"
-	@echo "  3. make dev-frontend"
+	@echo "  3. make celery"
+	@echo "  4. make dev-frontend"
+	@echo "  5. make flower (optional, requires FLOWER_BASIC_AUTH)"
 
 dev-backend: ## Run Django development server
 	@echo "$(BLUE)Starting Django server on http://localhost:8000$(NC)"
@@ -51,6 +53,14 @@ redis: ## Start Redis (install via brew install redis)
 redis-stop: ## Stop Redis
 	@echo "$(BLUE)Stopping Redis...$(NC)"
 	redis-cli shutdown || true
+
+celery: ## Run Celery worker consuming all AlgoQuest queues
+	@echo "$(BLUE)Starting Celery worker...$(NC)"
+	cd backend && . venv/bin/activate && celery -A config worker --loglevel=INFO --queues=default,emails,ai,imports,media
+
+flower: ## Run Flower monitoring dashboard on 127.0.0.1:5555 (set FLOWER_BASIC_AUTH=user:pass)
+	@echo "$(BLUE)Starting Flower dashboard on http://127.0.0.1:5555/flower/...$(NC)"
+	cd backend && . venv/bin/activate && celery -A config flower --address=127.0.0.1 --port=5555 --url_prefix=flower --basic_auth=$${FLOWER_BASIC_AUTH:?Set FLOWER_BASIC_AUTH=user:password}
 
 # Database
 db-create: ## Create PostgreSQL database

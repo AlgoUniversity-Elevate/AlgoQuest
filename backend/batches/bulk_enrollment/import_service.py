@@ -174,4 +174,15 @@ def _finalise_job(job, enrolled, skipped):
     job.skipped_count = skipped
     job.failed_count = failed
     job.is_imported = True
-    job.save(update_fields=["enrolled_count", "skipped_count", "failed_count", "is_imported"])
+    job.status = job.STATUS_COMPLETED
+    job.error_message = ""
+    job.save(
+        update_fields=[
+            "enrolled_count",
+            "skipped_count",
+            "failed_count",
+            "is_imported",
+            "status",
+            "error_message",
+        ]
+    )

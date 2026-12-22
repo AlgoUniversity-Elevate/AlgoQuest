@@ -1,0 +1,39 @@
+# AlgoQuest - Celery Worker Systemd Service
+# Location: /etc/systemd/system/celery.service
+#
+# Commands:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable celery
+#   sudo systemctl start celery
+#   sudo systemctl status celery
+#   sudo systemctl restart celery
+#   sudo journalctl -u celery -f
+
+[Unit]
+Description=AlgoQuest Celery Worker
+After=network.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=appuser
+Group=www-data
+WorkingDirectory=/home/appuser/AlgoQuest-LMS/backend
+Environment="PATH=/home/appuser/AlgoQuest-LMS/backend/venv/bin"
+Environment="CELERY_CONCURRENCY=2"
+Environment="CELERY_QUEUES=default,emails,ai,imports,media"
+EnvironmentFile=/home/appuser/AlgoQuest-LMS/.env.backend
+ExecStart=/home/appuser/AlgoQuest-LMS/backend/venv/bin/celery \
+    -A config worker \
+    --loglevel=INFO \
+    --concurrency=${CELERY_CONCURRENCY} \
+    --queues=${CELERY_QUEUES}
+ExecStop=/bin/kill -s TERM $MAINPID
+TimeoutStopSec=300
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/appuser/AlgoQuest-LMS/logs/celery-stdout.log
+StandardError=append:/home/appuser/AlgoQuest-LMS/logs/celery-stderr.log
+
+[Install]
+WantedBy=multi-user.target

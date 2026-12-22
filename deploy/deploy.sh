@@ -89,9 +89,15 @@ if [ "$FRONTEND_ONLY" = false ]; then
 
     deactivate
 
-    # Restart Gunicorn
+    # Restart Gunicorn, Celery worker, and Flower dashboard
     log "Restarting Gunicorn..."
     sudo systemctl restart gunicorn
+
+    log "Restarting Celery worker..."
+    sudo systemctl restart celery
+
+    log "Restarting Flower dashboard..."
+    sudo systemctl restart flower
 
     success "Backend deployment complete"
 fi
@@ -136,6 +142,20 @@ else
     error "Gunicorn failed to start! Check: sudo journalctl -u gunicorn -n 50"
 fi
 
+# Check Celery worker
+if sudo systemctl is-active --quiet celery; then
+    success "Celery worker is running"
+else
+    error "Celery worker failed to start! Check: sudo journalctl -u celery -n 50"
+fi
+
+# Check Flower dashboard
+if sudo systemctl is-active --quiet flower; then
+    success "Flower dashboard is running"
+else
+    error "Flower failed to start! Check: sudo journalctl -u flower -n 50"
+fi
+
 # Check PM2
 if pm2 show algoquest-frontend > /dev/null 2>&1; then
     PM2_STATUS=$(pm2 jlist | python3 -c "import sys,json; apps=json.load(sys.stdin); print(apps[0]['pm2_env']['status'] if apps else 'unknown')")
@@ -162,6 +182,8 @@ echo "=========================================="
 echo ""
 echo "Useful commands:"
 echo "  View backend logs:  sudo journalctl -u gunicorn -f"
+echo "  View celery logs:   sudo journalctl -u celery -f"
+echo "  View flower logs:   sudo journalctl -u flower -f"
 echo "  View frontend logs: pm2 logs algoquest-frontend"
 echo "  View nginx logs:    sudo tail -f /var/log/nginx/algoquest.error.log"
 echo ""
