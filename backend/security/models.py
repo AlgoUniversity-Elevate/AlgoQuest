@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from django.conf import settings
 from django.db import models
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 
 
 class SecurityEvent(models.Model):
@@ -37,3 +39,43 @@ class SecurityEvent(models.Model):
 
     def __str__(self):
         return f"{self.user.email} — {self.event_type} at {self.timestamp:%Y-%m-%d %H:%M:%S}"
+class AdminAuditLog(models.Model):
+    """Records changes made to important application records by admins."""
+
+    ACTION_CHOICES = [
+        ('CREATE', 'Created'),
+        ('UPDATE', 'Updated'),
+        ('DELETE', 'Deleted'),
+    ]
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='admin_audit_logs',
+    )
+
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.PROTECT,
+    )
+
+    object_id = models.CharField(max_length=64)
+    content_object = GenericForeignKey('content_type', 'object_id')
+    object_repr = models.CharField(max_length=255)
+    changes = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'admin_audit_logs'
+        ordering = ['-created_at']
+        verbose_name = 'Admin Audit Log'
+        verbose_name_plural = 'Admin Audit Logs'
+
+    def __str__(self):
+        actor_name = self.actor.email if self.actor else 'Unknown'
+        return f'{actor_name} — {self.action} — {self.object_repr}'
