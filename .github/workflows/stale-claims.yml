@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         env:
           CLAIM_DAYS: '4'
           CLAIM_LABEL: claimed
