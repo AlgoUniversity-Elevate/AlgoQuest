@@ -1128,12 +1128,12 @@ export const api = {
       // Fail silently for background sync
     }
   },
-  async pollAiTask<T>(taskId: string, token: string, maxAttempts = 60, intervalMs = 1500): Promise<T> {
+  async pollAiTask<T>(taskId: string, maxAttempts = 60, intervalMs = 1500): Promise<T> {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const res = await apiFetch<{ status: string; error?: string } & T>(`/api/curriculum/tasks/${taskId}`, {
-        method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch<{ status: string; error?: string } & T>(
+        `/api/curriculum/tasks/${encodeURIComponent(taskId)}`,
+        { method: "GET" }
+      );
       if (res.status === "completed") {
         return res;
       }
@@ -1158,7 +1158,7 @@ export const api = {
       return { flashcards: res.flashcards };
     }
     if (res.task_id) {
-      return this.pollAiTask<{ flashcards: Flashcard[] }>(res.task_id, token);
+      return api.pollAiTask<{ flashcards: Flashcard[] }>(res.task_id);
     }
     throw new Error("Unexpected response from flashcard generation.");
   },
@@ -1181,7 +1181,7 @@ export const api = {
       return { questions: res.questions };
     }
     if (res.task_id) {
-      return this.pollAiTask<{ questions: GeneratedQuizQuestion[] }>(res.task_id, token);
+      return api.pollAiTask<{ questions: GeneratedQuizQuestion[] }>(res.task_id);
     }
     throw new Error("Unexpected response from quiz generation.");
   },

@@ -12,6 +12,7 @@ from celery import shared_task
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ai_gateway.exceptions import AiGatewayError
@@ -319,14 +320,23 @@ def generate_flashcards_task(self, user_id: int, lesson_id: int) -> dict:
         )
         for idx, card in enumerate(valid_flashcards)
     ]
-    Flashcard.objects.bulk_create(created)
+    with transaction.atomic():
+        User.objects.select_for_update().filter(pk=user.pk).exists()
+        existing = Flashcard.objects.filter(user=user, lesson=lesson).order_by('order')
+        if existing.exists():
+            saved = existing
+            was_created = False
+        else:
+            Flashcard.objects.bulk_create(created)
+            saved = Flashcard.objects.filter(user=user, lesson=lesson).order_by('order')
+            was_created = True
 
-    saved = Flashcard.objects.filter(user=user, lesson=lesson).order_by('order')
-    track(
-        events.AI_FLASHCARDS_GENERATED,
-        user=user,
-        properties={'lesson_id': lesson.id, 'count': len(created)},
-    )
+    if was_created:
+        track(
+            events.AI_FLASHCARDS_GENERATED,
+            user=user,
+            properties={'lesson_id': lesson.id, 'count': len(created)},
+        )
     state = {
         **base_state,
         'status': 'completed',
@@ -539,14 +549,25 @@ def generate_quiz_task(self, user_id: int, lesson_id: int) -> dict:
         )
         for idx, q_data in enumerate(valid_questions)
     ]
-    GeneratedQuizQuestion.objects.bulk_create(created)
+    try:
+        with transaction.atomic():
+            GeneratedQuizQuestion.objects.bulk_create(created)
+        was_created = True
+    except IntegrityError:
+        logger.info(
+            'Concurrent quiz generation detected for user_id=%s lesson_id=%s; returning existing questions',
+            user.pk,
+            lesson.id,
+        )
+        was_created = False
 
     saved = GeneratedQuizQuestion.objects.filter(user=user, lesson=lesson).order_by('order')
-    track(
-        events.AI_QUIZ_GENERATED,
-        user=user,
-        properties={'lesson_id': lesson.id, 'count': len(created)},
-    )
+    if was_created:
+        track(
+            events.AI_QUIZ_GENERATED,
+            user=user,
+            properties={'lesson_id': lesson.id, 'count': len(created)},
+        )
     state = {
         **base_state,
         'status': 'completed',

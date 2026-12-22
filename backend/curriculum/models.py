@@ -180,7 +180,11 @@ class Video(models.Model):
         if self.lesson:
             self.lesson.update_estimated_duration(save=True)
         # Extract missing duration asynchronously so admin/API saves never block
-        if (not self.duration_seconds or self.duration_seconds == 0) and (
+        update_fields = kwargs.get('update_fields')
+        duration_fields_touched = update_fields is None or bool(
+            {'video_file', 'video_url', 'duration_seconds'}.intersection(update_fields)
+        )
+        if duration_fields_touched and (not self.duration_seconds or self.duration_seconds == 0) and (
             self.video_file or is_youtube_url(self.video_url)
         ):
             video_id = self.pk

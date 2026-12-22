@@ -25,13 +25,13 @@ WorkingDirectory=/home/appuser/AlgoQuest-LMS/backend
 Environment="PATH=/home/appuser/AlgoQuest-LMS/backend/venv/bin"
 Environment="FLOWER_URL_PREFIX=flower"
 EnvironmentFile=/home/appuser/AlgoQuest-LMS/.env.backend
-ExecStartPre=/bin/sh -c 'test -n "${FLOWER_BASIC_AUTH}" || { echo "FLOWER_BASIC_AUTH must be set in .env.backend" >&2; exit 1; }'
+ExecStartPre=/bin/sh -c 'test -n "$$FLOWER_BASIC_AUTH" || { echo "FLOWER_BASIC_AUTH must be set in .env.backend" >&2; exit 1; }'
 ExecStart=/home/appuser/AlgoQuest-LMS/backend/venv/bin/celery \
     -A config flower \
     --address=127.0.0.1 \
     --port=5555 \
-    --url_prefix=${FLOWER_URL_PREFIX} \
-    --basic_auth=${FLOWER_BASIC_AUTH}
+    "--url_prefix=${FLOWER_URL_PREFIX}" \
+    "--basic_auth=${FLOWER_BASIC_AUTH}"
 Restart=always
 RestartSec=5
 StandardOutput=append:/home/appuser/AlgoQuest-LMS/logs/flower-stdout.log

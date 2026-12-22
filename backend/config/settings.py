@@ -324,13 +324,14 @@ _REDIS_SSL_OPTS = {
 } if REDIS_URL.startswith('rediss://') else {}
 
 if REDIS_URL and not _TESTING:
-    CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-            'LOCATION': REDIS_URL,
-            'TIMEOUT': int(os.getenv('CACHE_DEFAULT_TIMEOUT', '300')),
-        }
+    _cache_cfg = {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': REDIS_URL,
+        'TIMEOUT': int(os.getenv('CACHE_DEFAULT_TIMEOUT', '300')),
     }
+    if _REDIS_SSL_OPTS:
+        _cache_cfg['OPTIONS'] = dict(_REDIS_SSL_OPTS)
+    CACHES = {'default': _cache_cfg}
 else:
     CACHES = {
         'default': {

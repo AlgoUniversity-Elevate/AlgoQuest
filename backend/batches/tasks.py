@@ -5,6 +5,7 @@
 import logging
 
 from celery import shared_task
+from django.core.exceptions import ValidationError
 from django.db import InterfaceError, OperationalError
 
 from config.celery import AlgoQuestTask
@@ -23,10 +24,16 @@ class BulkImportTask(AlgoQuestTask):
     def on_failure(self, exc, task_id, args, kwargs, einfo):
         job_id = args[0] if args else kwargs.get('job_id')
         if job_id:
-            BulkEnrollmentJob.objects.filter(id=job_id, is_imported=False).update(
-                status=BulkEnrollmentJob.STATUS_FAILED,
-                error_message=str(exc)[:1000],
-            )
+            try:
+                BulkEnrollmentJob.objects.filter(id=job_id, is_imported=False).update(
+                    status=BulkEnrollmentJob.STATUS_FAILED,
+                    error_message=str(exc)[:1000],
+                )
+            except (ValidationError, ValueError, OperationalError, InterfaceError):
+                logger.exception(
+                    'Failed to record failure state on BulkEnrollmentJob %r',
+                    job_id,
+                )
         super().on_failure(exc, task_id, args, kwargs, einfo)
 
 

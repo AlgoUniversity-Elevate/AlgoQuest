@@ -12,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
@@ -183,6 +184,11 @@ class CurriculumMediaAndAiTasksTests(APITestCase):
         )
         mock_delay.assert_called_once_with(video.pk)
 
+        mock_delay.reset_mock()
+        video.title = 'YT Video Renamed'
+        video.save(update_fields=['title'])
+        mock_delay.assert_not_called()
+
     @patch('curriculum.tasks.yt_dlp.YoutubeDL')
     def test_extract_video_duration_task_updates_video_and_lesson(self, mock_ydl_cls):
         mock_ydl = MagicMock()
@@ -294,6 +300,46 @@ class CurriculumMediaAndAiTasksTests(APITestCase):
         self.assertTrue(result.failed())
         self.assertIn('task_dead_letter', cm.output[0])
 
+    @patch('curriculum.tasks.generate_completion')
+    def test_generate_quiz_handles_concurrent_integrity_error(self, mock_generate):
+        GeneratedQuizQuestion.objects.create(
+            user=self.user,
+            lesson=self.lesson,
+            question='Existing?',
+            question_type='mcq',
+            options=['A', 'B', 'C', 'D'],
+            correct_answer=0,
+            explanation='Already saved',
+            order=0,
+        )
+        mock_generate.return_value = json.dumps({
+            'questions': [
+                {
+                    'question': 'Race question?',
+                    'question_type': 'mcq',
+                    'options': ['1', '2', '3', '4'],
+                    'correct_answer': 0,
+                    'explanation': 'Race',
+                }
+            ]
+        })
+        orig_filter = GeneratedQuizQuestion.objects.filter
+        calls = {'count': 0}
+
+        def _fake_filter(*args, **kwargs):
+            calls['count'] += 1
+            if calls['count'] == 1:
+                return orig_filter(pk=-1)
+            return orig_filter(*args, **kwargs)
+
+        with patch.object(GeneratedQuizQuestion.objects, 'filter', side_effect=_fake_filter), \
+             patch.object(GeneratedQuizQuestion.objects, 'bulk_create', side_effect=IntegrityError('duplicate')):
+            state = generate_quiz_task(self.user.id, self.lesson.id)
+
+        self.assertEqual(state['status'], 'completed')
+        self.assertEqual(len(state['questions']), 1)
+        self.assertEqual(state['questions'][0]['question'], 'Existing?')
+
 
 class BulkEnrollmentTaskTests(TestCase):
     def setUp(self):
@@ -359,6 +405,17 @@ class BulkEnrollmentTaskTests(TestCase):
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, BulkEnrollmentJob.STATUS_FAILED)
         self.assertEqual(self.job.error_message, 'boom')
+
+    def test_bulk_import_on_failure_logs_dead_letter_for_invalid_job_id(self):
+        with self.assertLogs('dead_letter', level='ERROR') as cm:
+            run_bulk_enrollment_import_task.on_failure(
+                RuntimeError('bad id'),
+                'tid-2',
+                ('not-a-uuid',),
+                {},
+                None,
+            )
+        self.assertIn('task_dead_letter', cm.output[0])
 
     def test_admin_bulk_confirm_enqueues_task(self):
         self.client.force_login(self.admin)
