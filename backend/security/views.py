@@ -3,13 +3,14 @@
 import logging
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.db import transaction
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from rest_framework import status
 
 from .models import SecurityEvent
+from .tasks import send_security_alert_email_task
 
 logger = logging.getLogger(__name__)
 
@@ -26,25 +27,15 @@ ADMIN_NOTIFY_EVENT_TYPES = {
 def _notify_admins(event: SecurityEvent) -> None:
     if not settings.SECURITY_ADMIN_EMAILS:
         return
-    try:
-        send_mail(
-            subject=f"[Security Alert] {event.get_event_type_display()} — {event.user.email}",
-            message=(
-                f"User: {event.user.email}\n"
-                f"Event: {event.get_event_type_display()} ({event.event_type})\n"
-                f"Cohort: {event.cohort_slug or '—'}\n"
-                f"Lesson ID: {event.lesson_id or '—'}\n"
-                f"IP address: {event.ip_address or 'unknown'}\n"
-                f"User agent: {event.user_agent or 'unknown'}\n"
-                f"Timestamp: {event.timestamp:%Y-%m-%d %H:%M:%S %Z}\n"
-                f"Metadata: {event.metadata}\n"
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=settings.SECURITY_ADMIN_EMAILS,
-            fail_silently=False,
-        )
-    except Exception:
-        logger.exception("Failed to send security alert email for event %s", event.id)
+    event_id = event.id
+
+    def _enqueue():
+        try:
+            send_security_alert_email_task.delay(event_id)
+        except Exception:
+            logger.exception('Failed to enqueue security alert email for event %s', event_id)
+
+    transaction.on_commit(_enqueue)
 
 
 @api_view(['POST'])

@@ -5,6 +5,7 @@ Django settings for AlgoQuest.
 """
 
 import os
+import ssl
 import sys
 from pathlib import Path
 from datetime import timedelta
@@ -315,6 +316,67 @@ def POSTHOG_MW_TAG_MAP(tags):
     return tags
 
 
+# Redis / Shared Cache Configuration
+REDIS_URL = os.getenv('REDIS_URL', '')
+REDIS_SSL_CERT_REQS = os.getenv('REDIS_SSL_CERT_REQS', 'CERT_REQUIRED').upper()
+_REDIS_SSL_OPTS = {
+    'ssl_cert_reqs': getattr(ssl, REDIS_SSL_CERT_REQS, ssl.CERT_REQUIRED),
+} if REDIS_URL.startswith('rediss://') else {}
+
+if REDIS_URL and not _TESTING:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'TIMEOUT': int(os.getenv('CACHE_DEFAULT_TIMEOUT', '300')),
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'algoquest-local',
+        }
+    }
+
+# Celery / Background Job Configuration
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL') or REDIS_URL or 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND') or REDIS_URL or 'redis://localhost:6379/0'
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_TRANSPORT_OPTIONS = {'visibility_timeout': 3600}
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_SOFT_TIME_LIMIT = int(os.getenv('CELERY_TASK_SOFT_TIME_LIMIT', '240'))
+CELERY_TASK_TIME_LIMIT = int(os.getenv('CELERY_TASK_TIME_LIMIT', '300'))
+CELERY_RESULT_EXPIRES = int(os.getenv('CELERY_RESULT_EXPIRES', '3600'))
+CELERY_TASK_DEFAULT_QUEUE = 'default'
+CELERY_TASK_ROUTES = {
+    'users.tasks.*': {'queue': 'emails'},
+    'security.tasks.*': {'queue': 'emails'},
+    'curriculum.tasks.generate_*': {'queue': 'ai'},
+    'curriculum.tasks.extract_video_duration_task': {'queue': 'media'},
+    'curriculum.tasks.sync_lesson_duration_task': {'queue': 'media'},
+    'batches.tasks.*': {'queue': 'imports'},
+    'analytics.tasks.*': {'queue': 'default'},
+}
+if CELERY_BROKER_URL.startswith('rediss://'):
+    CELERY_BROKER_USE_SSL = _REDIS_SSL_OPTS or {'ssl_cert_reqs': ssl.CERT_REQUIRED}
+if CELERY_RESULT_BACKEND.startswith('rediss://'):
+    CELERY_REDIS_BACKEND_USE_SSL = _REDIS_SSL_OPTS or {'ssl_cert_reqs': ssl.CERT_REQUIRED}
+
+CELERY_TASK_ALWAYS_EAGER = (
+    os.getenv('CELERY_TASK_ALWAYS_EAGER', 'True' if _TESTING else 'False').lower() == 'true'
+)
+CELERY_TASK_EAGER_PROPAGATES = (
+    os.getenv('CELERY_TASK_EAGER_PROPAGATES', 'False').lower() == 'true'
+)
+TASK_STATUS_TTL_SECONDS = int(os.getenv('TASK_STATUS_TTL_SECONDS', '3600'))
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -343,6 +405,16 @@ LOGGING = {
         'ai_gateway': {
             'handlers': ['console'],
             'level': 'INFO',
+            'propagate': False,
+        },
+        'celery': {
+            'handlers': ['console'],
+            'level': os.getenv('CELERY_LOG_LEVEL', 'INFO'),
+            'propagate': False,
+        },
+        'dead_letter': {
+            'handlers': ['console'],
+            'level': 'ERROR',
             'propagate': False,
         },
     },

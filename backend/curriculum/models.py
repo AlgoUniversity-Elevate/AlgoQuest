@@ -1,11 +1,11 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
-import mutagen
-import yt_dlp
 import datetime
 import logging
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
+
+from .transcripts import is_youtube_url
 
 logger = logging.getLogger(__name__)
 
@@ -175,30 +175,28 @@ class Video(models.Model):
 
 
     def save(self, *args, **kwargs):
-        # Extract duration before saving if it is 0
-        if not self.duration_seconds or self.duration_seconds == 0:
-            try:
-                # 1. Check local file upload
-                if self.video_file:
-                    self.video_file.open()
-                    audio_info = mutagen.File(self.video_file, easy=True)
-                    if audio_info and audio_info.info:
-                        self.duration_seconds = int(audio_info.info.length)
-                # 2. Check YouTube URL
-                elif self.video_url and ('youtube.com' in self.video_url or 'youtu.be' in self.video_url):
-                    ydl_opts = {'quiet': True, 'no_warnings': True}
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        info_dict = ydl.extract_info(self.video_url, download=False)
-                        if info_dict and 'duration' in info_dict:
-                            self.duration_seconds = int(info_dict['duration'])
-            except Exception as e:
-                logger.warning(f"Failed to extract video duration for {self.video_url or self.video_file}: {e}")
-                
-
         super().save(*args, **kwargs)
-        # Sync duration back to the lesson
+        # Sync duration back to the lesson using whatever value is currently stored
         if self.lesson:
             self.lesson.update_estimated_duration(save=True)
+        # Extract missing duration asynchronously so admin/API saves never block
+        if (not self.duration_seconds or self.duration_seconds == 0) and (
+            self.video_file or is_youtube_url(self.video_url)
+        ):
+            video_id = self.pk
+
+            def _enqueue_duration_extraction():
+                try:
+                    from .tasks import extract_video_duration_task
+                    extract_video_duration_task.delay(video_id)
+                except Exception as exc:
+                    logger.warning(
+                        'Failed to enqueue video duration extraction for video %s: %s',
+                        video_id,
+                        exc,
+                    )
+
+            transaction.on_commit(_enqueue_duration_extraction)
 
     @property
     def effective_video_url(self):

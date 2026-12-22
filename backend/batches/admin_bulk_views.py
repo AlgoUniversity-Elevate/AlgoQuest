@@ -20,8 +20,11 @@ URL namespace: all registered under admin:batches_batchenrollment_*
 """
 
 import csv
+import logging
+import uuid
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,8 +33,10 @@ from django.views.decorators.http import require_POST
 from .bulk_enrollment.csv_parser import CSVParseError, parse_csv
 from .bulk_enrollment.forms import BulkEnrollCSVForm
 from .bulk_enrollment.validators import validate_rows
-from .bulk_enrollment.import_service import run_import
 from .models import BulkEnrollmentJob, BulkEnrollmentRow
+from .tasks import run_bulk_enrollment_import_task
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -142,7 +147,11 @@ def bulk_enroll_preview(request, admin_site, job_id):
 
     job = get_object_or_404(BulkEnrollmentJob, id=job_id, created_by=request.user)
 
-    if job.is_imported:
+    if job.is_imported or job.status in (
+        BulkEnrollmentJob.STATUS_QUEUED,
+        BulkEnrollmentJob.STATUS_PROCESSING,
+        BulkEnrollmentJob.STATUS_COMPLETED,
+    ):
         return redirect(
             reverse("admin:batches_bulk_enroll_result", kwargs={"job_id": job.id})
         )
@@ -189,17 +198,50 @@ def bulk_enroll_confirm(request, admin_site, job_id):
 
     job = get_object_or_404(BulkEnrollmentJob, id=job_id, created_by=request.user)
 
-    if not job.is_imported:
-        try:
-            run_import(job)
-        except Exception as exc:
-            messages.error(
+    if not job.is_imported and job.status not in (
+        BulkEnrollmentJob.STATUS_QUEUED,
+        BulkEnrollmentJob.STATUS_PROCESSING,
+        BulkEnrollmentJob.STATUS_COMPLETED,
+    ):
+        task_id = str(uuid.uuid4())
+        updated = BulkEnrollmentJob.objects.filter(
+            id=job.id,
+            is_imported=False,
+            status__in=(
+                BulkEnrollmentJob.STATUS_PENDING,
+                BulkEnrollmentJob.STATUS_FAILED,
+            ),
+        ).update(
+            status=BulkEnrollmentJob.STATUS_QUEUED,
+            task_id=task_id,
+            error_message="",
+        )
+        if updated:
+            job_id_str = str(job.id)
+
+            def _enqueue_import():
+                try:
+                    run_bulk_enrollment_import_task.apply_async(
+                        args=(job_id_str,),
+                        task_id=task_id,
+                    )
+                except Exception as exc:
+                    logger.exception(
+                        "Failed to enqueue bulk enrollment import for job %s",
+                        job_id_str,
+                    )
+                    BulkEnrollmentJob.objects.filter(
+                        id=job_id_str,
+                        is_imported=False,
+                    ).update(
+                        status=BulkEnrollmentJob.STATUS_FAILED,
+                        error_message=f"Could not queue background import: {exc}"[:1000],
+                    )
+
+            transaction.on_commit(_enqueue_import)
+            messages.info(
                 request,
-                f"Import failed with an unexpected error: {exc}. "
-                "No records were written. Please try again or contact support.",
-            )
-            return redirect(
-                reverse("admin:batches_bulk_enroll_preview", kwargs={"job_id": job.id})
+                "Bulk enrollment import has been queued and is running in the background.",
             )
 
     return redirect(
@@ -219,11 +261,28 @@ def bulk_enroll_result(request, admin_site, job_id):
 
     job = get_object_or_404(BulkEnrollmentJob, id=job_id, created_by=request.user)
 
-    ctx = _base_context(request, admin_site, "Bulk Enroll Students — Import Complete")
+    title_by_status = {
+        BulkEnrollmentJob.STATUS_QUEUED: "Bulk Enroll Students — Import Queued",
+        BulkEnrollmentJob.STATUS_PROCESSING: "Bulk Enroll Students — Import In Progress",
+        BulkEnrollmentJob.STATUS_FAILED: "Bulk Enroll Students — Import Failed",
+    }
+    ctx = _base_context(
+        request,
+        admin_site,
+        title_by_status.get(job.status, "Bulk Enroll Students — Import Complete"),
+    )
+    in_progress = job.status in (
+        BulkEnrollmentJob.STATUS_QUEUED,
+        BulkEnrollmentJob.STATUS_PROCESSING,
+    )
     ctx.update(
         {
             "job": job,
+            "in_progress": in_progress,
             "changelist_url": reverse("admin:batches_batchenrollment_changelist"),
+            "preview_url": reverse(
+                "admin:batches_bulk_enroll_preview", kwargs={"job_id": job.id}
+            ),
             "error_report_url": reverse(
                 "admin:batches_bulk_enroll_error_report", kwargs={"job_id": job.id}
             ),

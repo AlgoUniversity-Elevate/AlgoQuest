@@ -13,11 +13,13 @@ Complete guide for deploying to Azure VM with Nginx, Gunicorn, and PM2.
                     │                                          │
 Internet ──────────►│  Nginx (443/80)                         │
                     │    │                                     │
-                    │    ├── /api/*  ──► Gunicorn (8000)       │
-                    │    ├── /admin/* ──► Gunicorn (8000)      │
+                    │    ├── /api/*    ──► Gunicorn (8000)     │
+                    │    ├── /admin/*  ──► Gunicorn (8000)     │
+                    │    ├── /flower/* ──► Flower (5555, auth) │
                     │    ├── /static/* ──► Static Files        │
                     │    └── /*  ──────► PM2/Node (3000)       │
                     │                                          │
+                    │  Celery Worker (celery.service)          │
                     └─────────────────────────────────────────┘
                               │                    │
                               ▼                    ▼
@@ -54,15 +56,21 @@ cd /home/appuser/AlgoQuest-LMS
 # Check status
 sudo systemctl status nginx
 sudo systemctl status gunicorn
+sudo systemctl status celery
+sudo systemctl status flower
 pm2 status
 
 # Restart services
 sudo systemctl restart nginx
 sudo systemctl restart gunicorn
+sudo systemctl restart celery
+sudo systemctl restart flower
 pm2 restart algoquest-frontend
 
 # View logs
 sudo journalctl -u gunicorn -f
+sudo journalctl -u celery -f
+sudo journalctl -u flower -f
 pm2 logs algoquest-frontend
 sudo tail -f /var/log/nginx/error.log
 ```
@@ -198,14 +206,20 @@ ln -sf /home/appuser/AlgoQuest-LMS/.env.frontend .env
 npm run build
 ```
 
-### 8. Configure Gunicorn Service
+### 8. Configure Gunicorn, Celery Worker, and Flower Services
+
+Apply the same service setup in both **staging** and **production** environments (with separate `REDIS_URL` databases/instances and unique `FLOWER_BASIC_AUTH` credentials).
 
 ```bash
 sudo cp /home/appuser/AlgoQuest-LMS/deploy/gunicorn.service /etc/systemd/system/gunicorn.service
+sudo cp /home/appuser/AlgoQuest-LMS/deploy/celery.service /etc/systemd/system/celery.service
+sudo cp /home/appuser/AlgoQuest-LMS/deploy/flower.service /etc/systemd/system/flower.service
 sudo systemctl daemon-reload
-sudo systemctl enable gunicorn
-sudo systemctl start gunicorn
+sudo systemctl enable gunicorn celery flower
+sudo systemctl start gunicorn celery flower
 ```
+
+> **Security:** Set `FLOWER_BASIC_AUTH="user:strong-password"` in `.env.backend`. `flower.service` refuses to start without it and binds strictly to `127.0.0.1:5555` behind Nginx HTTPS (`/flower/`). Consider adding IP allowlist rules to `location /flower/` in production.
 
 ### 9. Configure PM2
 
@@ -292,7 +306,7 @@ pip install -r requirements.txt
 python manage.py migrate
 python manage.py collectstatic --noinput
 deactivate
-sudo systemctl restart gunicorn
+sudo systemctl restart gunicorn celery flower
 
 # Frontend
 cd ../frontend
@@ -308,6 +322,8 @@ pm2 restart algoquest-frontend
 ### Check Service Status
 ```bash
 sudo systemctl status gunicorn
+sudo systemctl status celery
+sudo systemctl status flower
 sudo systemctl status nginx
 pm2 status
 ```
@@ -317,6 +333,13 @@ pm2 status
 # Gunicorn/Django logs
 sudo journalctl -u gunicorn -f
 sudo journalctl -u gunicorn --since "1 hour ago"
+
+# Celery worker & dead-letter logs
+sudo journalctl -u celery -f
+grep "task_dead_letter" /home/appuser/AlgoQuest-LMS/logs/celery-stderr.log
+
+# Flower dashboard logs
+sudo journalctl -u flower -f
 
 # PM2/Frontend logs
 pm2 logs algoquest-frontend --lines 100

@@ -1128,13 +1128,39 @@ export const api = {
       // Fail silently for background sync
     }
   },
+  async pollAiTask<T>(taskId: string, token: string, maxAttempts = 60, intervalMs = 1500): Promise<T> {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await apiFetch<{ status: string; error?: string } & T>(`/api/curriculum/tasks/${taskId}`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === "completed") {
+        return res;
+      }
+      if (res.status === "failed") {
+        throw new Error(res.error || "AI generation failed");
+      }
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+    throw new Error("AI generation timed out. Please try again.");
+  },
   async generateFlashcards(lessonId: number): Promise<{ flashcards: Flashcard[] }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    return apiFetch<{ flashcards: Flashcard[] }>(`/api/curriculum/lessons/${lessonId}/generate-flashcards`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await apiFetch<{ flashcards?: Flashcard[]; task_id?: string; status?: string }>(
+      `/api/curriculum/lessons/${lessonId}/generate-flashcards`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    if (res.flashcards) {
+      return { flashcards: res.flashcards };
+    }
+    if (res.task_id) {
+      return this.pollAiTask<{ flashcards: Flashcard[] }>(res.task_id, token);
+    }
+    throw new Error("Unexpected response from flashcard generation.");
   },
 
   /**
@@ -1144,10 +1170,20 @@ export const api = {
   async generateQuiz(lessonId: number): Promise<{ questions: GeneratedQuizQuestion[] }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
-    return apiFetch<{ questions: GeneratedQuizQuestion[] }>(`/api/curriculum/lessons/${lessonId}/generate-quiz`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await apiFetch<{ questions?: GeneratedQuizQuestion[]; task_id?: string; status?: string }>(
+      `/api/curriculum/lessons/${lessonId}/generate-quiz`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    if (res.questions) {
+      return { questions: res.questions };
+    }
+    if (res.task_id) {
+      return this.pollAiTask<{ questions: GeneratedQuizQuestion[] }>(res.task_id, token);
+    }
+    throw new Error("Unexpected response from quiz generation.");
   },
 
   /**

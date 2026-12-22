@@ -1,17 +1,39 @@
 {% extends "admin/base_site.html" %}
 {% load i18n %}
 
-{% block title %}Bulk Enroll Students — Import Complete | {{ site_title|default:_('Django site admin') }}{% endblock %}
+{% block extrahead %}{{ block.super }}{% if in_progress %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
 
 {% block breadcrumbs %}
 <div class="breadcrumbs">
   <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
   &rsaquo; <a href="{{ changelist_url }}">{% trans 'Batch Enrollments' %}</a>
-  &rsaquo; {% trans 'Import Complete' %}
+  &rsaquo; {% if in_progress %}{% trans 'Import Status' %}{% elif job.status == 'failed' %}{% trans 'Import Failed' %}{% else %}{% trans 'Import Complete' %}{% endif %}
 </div>
 {% endblock %}
 
 {% block content %}
+{% if in_progress %}
+<h1>{% trans 'Import In Progress' %}</h1>
+<p>{% trans 'Status:' %} <strong>{{ job.get_status_display }}</strong>. {% trans 'This page refreshes automatically every 3 seconds.' %}</p>
+<div class="submit-row">
+  <a href="{{ request.path }}" class="button default">{% trans 'Refresh Status' %}</a>
+  &nbsp;
+  <a href="{{ changelist_url }}">{% trans 'Back to Batch Enrollments' %}</a>
+</div>
+{% elif job.status == 'failed' %}
+<h1>{% trans 'Import Failed' %}</h1>
+<p>{% trans 'The background import failed after retrying.' %}</p>
+{% if job.error_message %}
+<pre style="white-space:pre-wrap;">{{ job.error_message }}</pre>
+{% endif %}
+<div class="submit-row">
+  <a href="{{ preview_url }}" class="button default">{% trans 'Review &amp; Retry' %}</a>
+  &nbsp;
+  <a href="{{ changelist_url }}">{% trans 'Back to Batch Enrollments' %}</a>
+</div>
+{% else %}
 <h1>{% trans 'Import Complete' %}</h1>
 
 <div class="module aligned">
@@ -45,4 +67,5 @@
   </a>
   {% endif %}
 </div>
+{% endif %}
 {% endblock %}

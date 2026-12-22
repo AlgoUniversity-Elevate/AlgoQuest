@@ -18,3 +18,6 @@ gunicorn==23.0.0
 mutagen==1.48.1
 yt-dlp==2026.7.4
 posthog==7.61.0
+celery==5.7.0
+redis==8.2.1
+flower==2.2.0

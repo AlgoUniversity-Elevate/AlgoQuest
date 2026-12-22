@@ -1,5 +1,6 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
@@ -12,46 +13,20 @@ from cohorts.models import Cohort
 from enrollments.models import Enrollment
 from batches.models import BatchEnrollment
 from progress.models import DailyActivity
-from ai_gateway.services import generate_completion
-from ai_gateway.exceptions import AiGatewayError
 from config.throttling import AiRateThrottle
-import json
 import logging
+import uuid
 from .models import Module, Lesson, ContentEvent, VideoNote, LessonPost, LessonReply, Flashcard, GeneratedQuizQuestion, GeneratedQuizAttempt
 from .serializers import ModuleSerializer, ModuleAdminSerializer, LessonSerializer, VideoNoteSerializer, LessonPostSerializer, LessonReplySerializer, FlashcardSerializer, GeneratedQuizQuestionSerializer
-from .transcripts import TranscriptFetchError, fetch_youtube_transcript, is_youtube_url, truncate_transcript
+from .tasks import (
+    generate_flashcards_task,
+    generate_quiz_task,
+    get_ai_task_state,
+    set_ai_task_state,
+    sync_lesson_duration_task,
+)
 
 logger = logging.getLogger(__name__)
-
-
-def _get_lesson_transcript(lesson) -> str:
-
-    video = getattr(lesson, 'video', None)
-    if video is None:
-        return ''
-    if video.transcript:
-        return video.transcript
-    if video.transcript_fetched_at is not None:
-        return ''
-    if not is_youtube_url(video.video_url):
-        return ''
-
-    try:
-        transcript = fetch_youtube_transcript(video.video_url) or ''
-    except TranscriptFetchError as exc:
-
-        logger.warning("Transcript fetch failed for lesson %s, will retry later: %s", lesson.id, exc)
-        return ''
-
-    logger.info(
-        "Fetched and cached YouTube transcript for lesson %s (%d chars).",
-        lesson.id, len(transcript),
-    )
-
-    video.transcript = transcript
-    video.transcript_fetched_at = timezone.now()
-    video.save(update_fields=['transcript', 'transcript_fetched_at'])
-    return transcript
 
 
 def _is_enrolled(user, cohort):
@@ -548,147 +523,45 @@ def generate_flashcards(request, lesson_id):
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Check if flashcards already exist for this user
     existing_flashcards = Flashcard.objects.filter(lesson=lesson, user=request.user).order_by('order')
     if existing_flashcards.exists():
         return Response({'flashcards': FlashcardSerializer(existing_flashcards, many=True).data})
 
-    context_parts = [f"Title: {lesson.title}"]
-    if lesson.description:
-        context_parts.append(f"Description: {lesson.description}")
-
-    for note in lesson.notes.all():
-        context_parts.append(f"Notes attached: {note.title}")
-    
-    for mcq in lesson.mcqs.all():
-        context_parts.append(f"MCQ Question: {mcq.question}\nAnswer Explanation: {mcq.explanation}")
-
-    video = getattr(lesson, 'video', None)
-    content_notes = (video.content_notes.strip() if video and video.content_notes else '')
-    if content_notes:
-        context_parts.append(f"Video Content Notes:\n{content_notes}")
-
-    transcript = _get_lesson_transcript(lesson)
-    if transcript:
-        context_parts.append(f"Video Transcript:\n{truncate_transcript(transcript)}")
-
-    context_text = "\n\n".join(context_parts)
-
-    has_real_content = bool(
-        (lesson.description and lesson.description.strip())
-        or lesson.notes.exists()
-        or lesson.mcqs.exists()
-        or content_notes
-        or transcript
+    task_id = str(uuid.uuid4())
+    set_ai_task_state(
+        task_id,
+        {
+            'status': 'queued',
+            'task_type': 'flashcards',
+            'user_id': request.user.id,
+            'lesson_id': lesson.id,
+        },
     )
-    if not has_real_content:
-        return Response(
-            {'error': "This lesson doesn't have enough content yet to generate flashcards."},
-            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        )
-
-    system_prompt = (
-        "You are an expert teaching assistant. Based on the lesson content provided below, "
-        "generate 5 to 10 high-yield flashcards. IMPORTANT: DO NOT just generate questions. "
-        "I need core concepts, principles, and bullet-point summaries.\n\n"
-        "Ensure the flashcards strictly follow these types:\n"
-        "1. Concept Breakdown (Front: Name of concept, Back: A detailed bulleted list of 3-4 key points)\n"
-        "2. Architecture/Flow (Front: How does X work?, Back: Step-by-step 3-4 bullet points)\n"
-        "3. Technology Definition (Front: Term, Back: 1 sentence definition + 3-4 bullet point use-cases or features)\n"
-        "4. Interview Question (Front: Question, Back: Direct answer with 3-4 supporting bullet points)\n\n"
-        "CRITICAL INSTRUCTION: You MUST use at least 3 to 4 bullet points (`-`) on the back of EVERY card. Do not return a single bullet point.\n"
-        "Return strictly a JSON object with a single 'flashcards' array, where each item has a 'front' and a 'back' property."
-    )
-
-    # 3. Call AI Gateway
     try:
-        reply = generate_completion([
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Lesson Content:\n{context_text}"}
-        ])
-    except AiGatewayError:
-        logger.exception("Flashcard generation failed for lesson %s", lesson_id)
+        generate_flashcards_task.apply_async(
+            args=(request.user.id, lesson.id),
+            task_id=task_id,
+        )
+    except Exception:
+        logger.exception('Failed to enqueue flashcard generation for lesson %s', lesson_id)
+        set_ai_task_state(
+            task_id,
+            {
+                'status': 'failed',
+                'task_type': 'flashcards',
+                'user_id': request.user.id,
+                'lesson_id': lesson.id,
+                'error': 'AI generation could not be queued',
+                'status_code': status.HTTP_503_SERVICE_UNAVAILABLE,
+            },
+        )
         return Response({'error': 'AI generation failed'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    # 4. Parse and Validate AI output
-    try:
-        import re
-        cleaned_reply = reply.strip()
-        
-        # First try to extract from a markdown code block
-        match = re.search(r'```(?:json)?\s*(.*?)\s*```', cleaned_reply, re.DOTALL)
-        if match:
-            cleaned_reply = match.group(1).strip()
-        else:
-            # Fallback: strip any conversational text before { or [ and after } or ]
-            start = -1
-            for i, c in enumerate(cleaned_reply):
-                if c in '{[':
-                    start = i
-                    break
-            if start != -1:
-                end = -1
-                for i in range(len(cleaned_reply)-1, -1, -1):
-                    if cleaned_reply[i] in '}]':
-                        end = i + 1
-                        break
-                if end != -1 and end > start:
-                    cleaned_reply = cleaned_reply[start:end]
-
-        # Use strict=False to allow raw unescaped newlines inside strings
-        data = json.loads(cleaned_reply, strict=False)
-        if isinstance(data, list):
-            flashcards_data = data
-        elif isinstance(data, dict):
-            flashcards_data = data.get('flashcards', [])
-        else:
-            flashcards_data = []
-        
-        if not isinstance(flashcards_data, list):
-            raise ValueError("Expected 'flashcards' to be a list")
-            
-        if not (5 <= len(flashcards_data) <= 10):
-            raise ValueError(f"Expected 5 to 10 flashcards, got {len(flashcards_data)}")
-            
-        valid_flashcards = []
-        for item in flashcards_data:
-            front = item.get('front', '')
-            if isinstance(front, list):
-                front = '\n'.join([str(f) for f in front])
-            front = str(front).strip()
-            
-            back = item.get('back', '')
-            if isinstance(back, list):
-                back = '\n'.join([str(b) for b in back])
-            back = str(back).strip()
-            
-            if not front or not back:
-                raise ValueError("Flashcard missing front or back text")
-            valid_flashcards.append({'front': front, 'back': back})
-            
-    except Exception:
-        logger.exception(
-            "Malformed AI response for flashcards on lesson %s. Raw reply: %r",
-            lesson_id, reply,
-        )
-        return Response({'error': 'Malformed AI response'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    # 5. Save and Return
-    created_flashcards = []
-    for idx, card in enumerate(valid_flashcards):
-        created_flashcards.append(Flashcard(
-            user=request.user,
-            lesson=lesson,
-            front=card['front'],
-            back=card['back'],
-            order=idx
-        ))
-        
-    Flashcard.objects.bulk_create(created_flashcards)
-    
-    saved_flashcards = Flashcard.objects.filter(lesson=lesson).order_by('order')
-    track(events.AI_FLASHCARDS_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_flashcards)})
-    return Response({'flashcards': FlashcardSerializer(saved_flashcards, many=True).data})
+    state = get_ai_task_state(task_id) or {}
+    return Response(
+        {'task_id': task_id, 'status': state.get('status', 'queued')},
+        status=status.HTTP_202_ACCEPTED,
+    )
 
 
 # ==============================================================================
@@ -701,14 +574,10 @@ def generate_flashcards(request, lesson_id):
 def generate_quiz(request, lesson_id):
     """
     POST /api/curriculum/lessons/<lesson_id>/generate-quiz
-    
-    Flow:
-    1. Deduplication Check: Checks if a quiz already exists for (user, lesson).
-       If found, returns the existing quiz questions without re-calling AI.
-    2. Context Gathering: Compiles lesson title, description, notes, and transcript.
-    3. AI Gateway Request: Prompt Nvidia NIM LLM to generate 10 quiz questions (MCQ + True/False).
-    4. Robust Parsing & Normalization: Sanitizes LLM output variations (string vs int indices, option text matching).
-    5. Persistence: Saves questions to database and returns serialized questions (with correct_answer hidden).
+
+    Returns existing quiz questions immediately if already generated for
+    (user, lesson). Otherwise enqueues a background Celery task and responds
+    with 202 Accepted and a task_id to poll via GET /api/curriculum/tasks/<task_id>.
     """
     try:
         lesson = Lesson.objects.get(id=lesson_id)
@@ -718,174 +587,84 @@ def generate_quiz(request, lesson_id):
     if not _is_enrolled(request.user, lesson.module.cohort):
         return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
 
-    # 1. Deduplication: Return existing generated quiz for this user and lesson if available
     existing_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
     if existing_questions.exists():
         return Response({'questions': GeneratedQuizQuestionSerializer(existing_questions, many=True).data})
 
-    # 2. Gather context — everything available (notes, MCQs) is fed to the AI;
-    # for a video-only lesson with none of that, description + transcript carry it.
-    context_text = f"Lesson Title: {lesson.title}\n"
-    if lesson.description:
-        context_text += f"Description: {lesson.description}\n"
-    for note in lesson.notes.all():
-        context_text += f"Notes Title: {note.title}\n"
-    for mcq in lesson.mcqs.all():
-        context_text += f"MCQ Question: {mcq.question}\nAnswer Explanation: {mcq.explanation}\n"
-
-    video = getattr(lesson, 'video', None)
-    content_notes = (video.content_notes.strip() if video and video.content_notes else '')
-    if content_notes:
-        context_text += f"Video Content Notes:\n{content_notes}\n"
-
-    transcript = _get_lesson_transcript(lesson)
-    if transcript:
-        context_text += f"Video Transcript:\n{truncate_transcript(transcript)}\n"
-
-    has_real_content = bool(
-        (lesson.description and lesson.description.strip())
-        or lesson.notes.exists()
-        or lesson.mcqs.exists()
-        or content_notes
-        or transcript
+    task_id = str(uuid.uuid4())
+    set_ai_task_state(
+        task_id,
+        {
+            'status': 'queued',
+            'task_type': 'quiz',
+            'user_id': request.user.id,
+            'lesson_id': lesson.id,
+        },
     )
-    if not has_real_content:
-        return Response(
-            {'error': "This lesson doesn't have enough content yet to generate a quiz."},
-            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        )
-
-    # 3. Call AI Gateway
-    system_prompt = (
-        "You are an expert AI teaching assistant. Your task is to generate exactly 10 quiz questions "
-        "based on the provided lesson context. Prioritize the lecture transcript, notes, lesson content, and learning objectives.\n"
-        "Include an appropriate mix of Multiple Choice (exactly 4 options) and True/False (exactly 2 options) questions.\n\n"
-        "Return ONLY a valid JSON object matching this exact schema, with no surrounding text or markdown blocks:\n"
-        "{\n"
-        "  \"questions\": [\n"
-        "    {\n"
-        "      \"question\": \"Question text here\",\n"
-        "      \"question_type\": \"mcq\" OR \"true_false\",\n"
-        "      \"options\": [\"Option 1\", \"Option 2\", ...],\n"
-        "      \"correct_answer\": <integer index of correct option>,\n"
-        "      \"explanation\": \"Brief explanation of the answer\"\n"
-        "    }\n"
-        "  ]\n"
-        "}"
-    )
-
     try:
-        reply = generate_completion([
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Here is the lesson content:\n\n{context_text}"}
-        ])
-    except AiGatewayError:
-        logger.exception("Quiz generation failed for lesson %s", lesson_id)
+        generate_quiz_task.apply_async(
+            args=(request.user.id, lesson.id),
+            task_id=task_id,
+        )
+    except Exception:
+        logger.exception('Failed to enqueue quiz generation for lesson %s', lesson_id)
+        set_ai_task_state(
+            task_id,
+            {
+                'status': 'failed',
+                'task_type': 'quiz',
+                'user_id': request.user.id,
+                'lesson_id': lesson.id,
+                'error': 'Unable to generate quiz. Please try again.',
+                'status_code': status.HTTP_503_SERVICE_UNAVAILABLE,
+            },
+        )
         return Response(
-            {'error': "Unable to generate quiz. Please try again."},
+            {'error': 'Unable to generate quiz. Please try again.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
-    # 4. Parse & Validate
-    cleaned_reply = reply.strip()
-    if cleaned_reply.startswith("```json"):
-        cleaned_reply = cleaned_reply[7:]
-    if cleaned_reply.startswith("```"):
-        cleaned_reply = cleaned_reply[3:]
-    if cleaned_reply.endswith("```"):
-        cleaned_reply = cleaned_reply[:-3]
-    cleaned_reply = cleaned_reply.strip()
+    state = get_ai_task_state(task_id) or {}
+    return Response(
+        {'task_id': task_id, 'status': state.get('status', 'queued')},
+        status=status.HTTP_202_ACCEPTED,
+    )
 
-    try:
-        parsed = json.loads(cleaned_reply, strict=False)
-        questions_data = parsed.get("questions", [])
-        if not questions_data or len(questions_data) == 0:
-            raise ValueError("No questions found in AI response")
-            
-        valid_questions = []
-        for idx, q in enumerate(questions_data):
-            if not isinstance(q, dict):
-                continue
-                
-            question_text = q.get("question") or q.get("title") or q.get("prompt")
-            if not question_text:
-                continue
 
-            q_type = str(q.get("question_type", "")).lower()
-            options = q.get("options")
-            if not isinstance(options, list):
-                options = []
-            options = [str(o) for o in options]
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def ai_task_status(request, task_id):
+    """Poll status/result of an AI generation task owned by the requesting user."""
+    state = get_ai_task_state(task_id)
+    if state is None:
+        return Response({'error': 'Task not found'}, status=status.HTTP_404_NOT_FOUND)
 
-            if q_type in ["true_false", "true/false", "tf", "boolean"]:
-                q_type = "true_false"
-                if len(options) != 2:
-                    options = ["True", "False"]
-            else:
-                q_type = "mcq"
-                if len(options) < 2:
-                    continue
+    if state.get('user_id') != request.user.id:
+        return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
 
-            correct = q.get("correct_answer")
-            correct_idx = 0
-            if isinstance(correct, int):
-                correct_idx = correct
-            elif isinstance(correct, str):
-                if correct.isdigit():
-                    correct_idx = int(correct)
-                else:
-                    matched = False
-                    for o_idx, opt in enumerate(options):
-                        if opt.strip().lower() == correct.strip().lower():
-                            correct_idx = o_idx
-                            matched = True
-                            break
-                    if not matched:
-                        correct_idx = 0
-            
-            if correct_idx < 0 or correct_idx >= len(options):
-                correct_idx = 0
+    task_status = state.get('status', 'queued')
+    if task_status == 'completed':
+        body = {'status': 'completed', 'task_type': state.get('task_type')}
+        if 'flashcards' in state:
+            body['flashcards'] = state['flashcards']
+        if 'questions' in state:
+            body['questions'] = state['questions']
+        return Response(body, status=status.HTTP_200_OK)
 
-            explanation = q.get("explanation") or "Based on lecture content."
-
-            valid_questions.append({
-                "question": question_text,
-                "question_type": q_type,
-                "options": options,
-                "correct_answer": correct_idx,
-                "explanation": explanation
-            })
-            
-        if not valid_questions:
-            raise ValueError("No valid questions could be extracted from AI response")
-            
-    except Exception:
-        logger.exception(
-            "Malformed AI response for quiz on lesson %s. Raw reply: %r",
-            lesson_id, reply,
+    if task_status == 'failed':
+        return Response(
+            {
+                'status': 'failed',
+                'task_type': state.get('task_type'),
+                'error': state.get('error', 'AI generation failed'),
+            },
+            status=state.get('status_code', status.HTTP_500_INTERNAL_SERVER_ERROR),
         )
-        return Response({'error': 'Unable to generate quiz. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    # 5. Save and Return
-    created_questions = []
-    for idx, q_data in enumerate(valid_questions):
-        created_questions.append(GeneratedQuizQuestion(
-            user=request.user,
-            lesson=lesson,
-            question=q_data["question"],
-            question_type=q_data["question_type"],
-            options=q_data["options"],
-            correct_answer=q_data["correct_answer"],
-            explanation=q_data["explanation"],
-            order=idx
-        ))
-        
-    GeneratedQuizQuestion.objects.bulk_create(created_questions)
-    
-    saved_questions = GeneratedQuizQuestion.objects.filter(user=request.user, lesson=lesson).order_by('order')
-    track(events.AI_QUIZ_GENERATED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'count': len(created_questions)})
-    # The serializer automatically excludes correct_answer and explanation
-    return Response({'questions': GeneratedQuizQuestionSerializer(saved_questions, many=True).data})
+    return Response(
+        {'status': task_status, 'task_type': state.get('task_type')},
+        status=status.HTTP_202_ACCEPTED,
+    )
 
 
 @api_view(['POST'])
@@ -982,18 +761,23 @@ def sync_lesson_video_duration(request, cohort_slug, lesson_id):
     if duration_seconds <= 0:
         return Response({'error': 'duration_seconds must be greater than 0'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if hasattr(lesson, 'video') and lesson.video:
-        video = lesson.video
-        if video.duration_seconds != duration_seconds:
-            video.duration_seconds = duration_seconds
-            video.save()
-    else:
-        if lesson.estimated_duration_seconds != duration_seconds:
-            lesson.estimated_duration_seconds = duration_seconds
-            lesson.save(update_fields=['estimated_duration_seconds'])
+    lesson_id_val = lesson.id
+
+    def _enqueue_duration_sync():
+        try:
+            sync_lesson_duration_task.delay(lesson_id_val, duration_seconds)
+        except Exception as exc:
+            logger.warning(
+                'Failed to enqueue duration sync for lesson %s: %s',
+                lesson_id_val,
+                exc,
+            )
+
+    transaction.on_commit(_enqueue_duration_sync)
 
     return Response({
         'lessonId': lesson.id,
-        'estimatedDurationSeconds': lesson.estimated_duration_seconds
+        'estimatedDurationSeconds': duration_seconds,
+        'status': 'queued',
     })
 
