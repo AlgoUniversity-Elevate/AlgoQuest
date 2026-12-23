@@ -288,6 +288,46 @@ class CurriculumModelsAndViewsTests(APITestCase):
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(VideoNote.objects.filter(id=note_id).exists())
 
+    def test_videonote_admin_changelist_search_and_read_only(self):
+        other = User.objects.create_user(
+            username="curr-other@example.com",
+            email="curr-other@example.com",
+            password="TestPassword123!",
+        )
+        for owner in (self.user, other):
+            VideoNote.objects.create(
+                user=owner,
+                lesson=self.lesson_preview,
+                cohort=self.cohort,
+                content="binary search recap",
+                timestamp=12.0,
+            )
+        admin_user = User.objects.create_superuser(
+            username="curr-admin@example.com",
+            email="curr-admin@example.com",
+            password="TestPassword123!",
+        )
+        self.client.force_login(admin_user)
+
+        changelist = reverse("admin:curriculum_videonote_changelist")
+        response = self.client.get(changelist)
+        self.assertContains(response, "curr-student@example.com")
+        self.assertContains(response, "curr-other@example.com")
+        self.assertContains(response, "binary search recap")
+
+        response = self.client.get(changelist, {"q": "curr-student@example.com"})
+        self.assertEqual(response.context["cl"].result_count, 1)
+        self.assertNotContains(response, "curr-other@example.com")
+
+        add_response = self.client.get(reverse("admin:curriculum_videonote_add"))
+        self.assertEqual(add_response.status_code, status.HTTP_403_FORBIDDEN)
+
+        note = VideoNote.objects.first()
+        delete_response = self.client.get(
+            reverse("admin:curriculum_videonote_delete", args=[note.pk])
+        )
+        self.assertEqual(delete_response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_lesson_discussion_post_and_reply(self):
         self.client.force_authenticate(user=self.user)
         Enrollment.objects.create(
