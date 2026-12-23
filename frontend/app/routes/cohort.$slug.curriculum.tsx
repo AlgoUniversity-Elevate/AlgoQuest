@@ -2337,9 +2337,11 @@ export default function CurriculumPage() {
   // Redirect unauthenticated users to signin, preserving destination
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      navigate(`/signin?redirect=/cohort/${slug}/curriculum`);
+      const query = searchParams.toString();
+      const returnTo = `/cohort/${slug}/curriculum${query ? `?${query}` : ""}`;
+      navigate(`/signin?redirect=${encodeURIComponent(returnTo)}`);
     }
-  }, [authLoading, isAuthenticated, navigate, slug]);
+  }, [authLoading, isAuthenticated, navigate, slug, searchParams]);
 
   // Fetch curriculum
   useEffect(() => {
