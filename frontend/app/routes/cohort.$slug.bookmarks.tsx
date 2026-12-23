@@ -120,10 +120,10 @@ export default function BookmarksPage() {
                     to={`/cohort/${slug}/curriculum?lesson=${bookmark.lessonId}`}
                     className="block w-full mt-auto"
                   >
-                    <button className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary bg-primary/10 hover:bg-primary/20 px-4 py-2.5 rounded-xl transition-colors">
+                    <span className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary bg-primary/10 hover:bg-primary/20 px-4 py-2.5 rounded-xl transition-colors">
                       Review Lesson
                       <ArrowRight className="w-4 h-4" />
-                    </button>
+                    </span>
                   </Link>
                 </div>
               ))}
