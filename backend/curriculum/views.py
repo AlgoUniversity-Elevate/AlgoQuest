@@ -1083,12 +1083,10 @@ def lesson_assistant_ask(request, lesson_id):
             logger.info("No AI provider keys configured; serving lesson %s via extractive fallback.", lesson_id)                                                  
             mode = 'extractive'                                                                                                                                   
             answer, follow_up_prompts = extractive_fallback_answer(context_text, question, lesson.title)                                                          
-        except AiGatewayError:                                                                                                                                    
-            logger.exception("AI lesson assistant failed for lesson %s", lesson_id)                                                                               
-            return Response(                                                                                                                                      
-                {'error': 'AI assistant is temporarily unavailable. Please try again.'},                                                                          
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,                                                                                                       
-            )                                                                                                                                                     
+        except AiGatewayError:
+            logger.warning("AI gateway unavailable for lesson %s; serving via extractive fallback.", lesson_id, exc_info=True)
+            mode = 'extractive'
+            answer, follow_up_prompts = extractive_fallback_answer(context_text, question, lesson.title)                                                                                                                                                 
         except Exception:                                                                                                                                         
             logger.exception("Malformed AI assistant response for lesson %s", lesson_id)                                                                          
             return Response(                                                                                                                                      

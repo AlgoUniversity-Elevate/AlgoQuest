@@ -216,12 +216,14 @@ class LessonAssistantAPITests(APITestCase):
         self.assertGreaterEqual(len(response.data['followUpPrompts']), 1)                                                                                     
                                                                                                                                                                 
     @patch('curriculum.views.generate_completion')                                                                                                            
-    def test_gateway_failure_returns_503(self, mock_generate):                                                                                                
-        mock_generate.side_effect = AiGatewayError("Provider down")                                                                                           
-                                                                                                                                                                
-        response = self.client.post(                                                                                                                          
-            self.ask_url,                                                                                                                                     
-            {'question': 'What is consistent hashing?'},                                                                                                      
-            format='json',                                                                                                                                    
-        )                                                                                                                                                     
-        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE) 
+    def test_gateway_failure_falls_back_to_extractive(self, mock_generate):
+        mock_generate.side_effect = AiGatewayError("Provider down")
+
+        response = self.client.post(
+            self.ask_url,
+            {'question': 'What is consistent hashing?'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['mode'], 'extractive')
+        self.assertGreaterEqual(len(response.data['followUpPrompts']), 1) 
