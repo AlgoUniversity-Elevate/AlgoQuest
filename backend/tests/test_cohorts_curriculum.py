@@ -321,6 +321,12 @@ class CurriculumModelsAndViewsTests(APITestCase):
         add_response = self.client.get(reverse("admin:curriculum_videonote_add"))
         self.assertEqual(add_response.status_code, status.HTTP_403_FORBIDDEN)
 
+        note = VideoNote.objects.first()
+        delete_response = self.client.get(
+            reverse("admin:curriculum_videonote_delete", args=[note.pk])
+        )
+        self.assertEqual(delete_response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_lesson_discussion_post_and_reply(self):
         self.client.force_authenticate(user=self.user)
         Enrollment.objects.create(
