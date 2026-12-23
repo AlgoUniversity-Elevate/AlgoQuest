@@ -1,0 +1,20 @@
+name: Release SBOM
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate and attach SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          output-file: algoquest-sbom.spdx.json
+          upload-release-assets: true
