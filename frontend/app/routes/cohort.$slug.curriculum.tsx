@@ -23,6 +23,7 @@ import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
+import { LessonAssistantSidebar } from "~/components/curriculum/LessonAssistantSidebar";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
 import { Button } from "~/components/ui";
@@ -2317,11 +2318,22 @@ export default function CurriculumPage() {
   );
   const [focusMode, setFocusMode] = useState(false);
   const [showFocusModePrompt, setShowFocusModePrompt] = useState(false);
-
+  const [assistantOpen, setAssistantOpen] = useState(false);                                                                                                    
+                                                                                                                                                                  
+    const toggleAssistant = () => {                                                                                                                               
+      setAssistantOpen((prev) => {                                                                                                                                
+        const next = !prev;                                                                                                                                       
+        if (next && currentLesson) {                                                                                                                              
+          track(AnalyticsEvent.AI_ASSISTANT_OPENED, { lesson_id: currentLesson.id });                                                                             
+        }                                                                                                                                                         
+        return next;                                                                                                                                              
+      });                                                                                                                                                         
+    };                                                       
   const toggleFocusMode = () => {
     setFocusMode((prev) => {
       const next = !prev;
       if (next) setMobileSidebarOpen(false);
+                setAssistantOpen(false);
       return next;
     });
   };
@@ -2329,6 +2341,7 @@ export default function CurriculumPage() {
   const enterFocusMode = () => {
     setShowFocusModePrompt(false);
     setMobileSidebarOpen(false);
+    setAssistantOpen(false);
     setFocusMode(true);
   };
 
@@ -2619,6 +2632,19 @@ export default function CurriculumPage() {
                     <Lightbulb className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Focus</span>
                   </button>
+                  {activeView === "lesson" && currentLesson && (                                                                                              
+                        <button                                                                                                                                   
+                          type="button"                                                                                                                           
+                          onClick={toggleAssistant}                                                                                                               
+                          aria-label="Toggle AI Lesson Assistant"                                                                                                 
+                          aria-expanded={assistantOpen}                                                                                                           
+                          title="AI Lesson Assistant"                                                                                                             
+                          className={`${viewTabBase} ${assistantOpen ? viewTabActive : viewTabInactive}`}                                                         
+                        >                                                                                                                                         
+                          <Sparkles className="w-4 h-4 shrink-0" />                                                                                               
+                          <span className="hidden sm:inline">AI Assistant</span>                                                                                  
+                        </button>                                                                                                                                 
+                      )}              
                 </>
               }
             />
@@ -2758,6 +2784,14 @@ export default function CurriculumPage() {
             </motion.div>
           )}
         </motion.main>
+        {currentLesson && (                                                                                                                                   
+              <LessonAssistantSidebar                                                                                                                             
+                lessonId={currentLesson.id}                                                                                                                       
+                lessonTitle={currentLesson.title}                                                                                                                 
+                isOpen={assistantOpen && !focusMode && activeView === "lesson"}                                                                                   
+                onClose={() => setAssistantOpen(false)}                                                                                                           
+              />                                                                                                                                                  
+            )}        
       </motion.div>
     </div>
   );

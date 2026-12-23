@@ -32,6 +32,7 @@ export const AnalyticsEvent = {
   LESSON_VIDEO_STARTED: "lesson_video_started",
   LESSON_VIDEO_PAUSED: "lesson_video_paused",
   LESSON_VIDEO_COMPLETED: "lesson_video_completed",
+  AI_ASSISTANT_OPENED: "ai_assistant_opened",
   // Discovery
   SEARCH_PERFORMED: "search_performed",
   SEARCH_RESULT_CLICKED: "search_result_clicked",

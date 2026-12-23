@@ -1163,6 +1163,35 @@ export const api = {
       body: JSON.stringify({ answers }),
     });
   },
+  
+  async getLessonAssistantSuggestions(lessonId: number): Promise<LessonAssistantSuggestionsResponse> {                                                        
+        const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;                                                                  
+        if (!token) throw new Error("Not authenticated");                                                                                                         
+        return apiFetch<LessonAssistantSuggestionsResponse>(                                                                                                      
+          `/api/curriculum/lessons/${lessonId}/assistant/suggestions`,                                                                                            
+          {                                                                                                                                                       
+            method: "GET",                                                                                                                                        
+            headers: { Authorization: `Bearer ${token}` },                                                                                                        
+          },                                                                                                                                                      
+        );                                                                                                                                                        
+      },     
+   async askLessonAssistant(                                                                                                                                   
+        lessonId: number,                                                                                                                                         
+        question: string,                                                                                                                                         
+        history: LessonAssistantMessage[] = [],                                                                                                                   
+      ): Promise<LessonAssistantAskResponse> {                                                                                                                    
+        const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;                                                                  
+        if (!token) throw new Error("Not authenticated");                                                                                                         
+        return apiFetch<LessonAssistantAskResponse>(                                                                                                              
+          `/api/curriculum/lessons/${lessonId}/assistant`,                                                                                                        
+          {                                                                                                                                                       
+            method: "POST",                                                                                                                                       
+            headers: { Authorization: `Bearer ${token}` },                                                                                                        
+            body: JSON.stringify({ question, history }),                                                                                                          
+          },                                                                                                                                                      
+        );                                                                                                                                                        
+      },                                                                                                                                                          
+                 
 
   async syncVideoDuration(cohortSlug: string, lessonId: number, durationSeconds: number): Promise<{ lessonId: number; estimatedDurationSeconds: number }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
@@ -1251,6 +1280,23 @@ export interface QuizEvaluationResult {
     explanation: string;
   }[];
 }
+
+export interface LessonAssistantMessage {                                                                                                                     
+      role: "user" | "assistant";                                                                                                                                 
+      content: string;                                                                                                                                            
+    }                                                                                                                                                             
+                                                                                                                                                                  
+export interface LessonAssistantSuggestionsResponse {                                                                                                         
+      lessonId: number;                                                                                                                                           
+      hasContext: boolean;                                                                                                                                        
+      suggestedQuestions: string[];                                                                                                                               
+    }                                                                                                                                                             
+                                                                                                                                                                  
+export interface LessonAssistantAskResponse {                                                                                                                 
+      answer: string;                                                                                                                                             
+      followUpPrompts: string[];                                                                                                                                  
+      mode: "llm" | "extractive";                                                                                                                                 
+    }    
 
 export interface CurriculumLesson {
   id: number;
