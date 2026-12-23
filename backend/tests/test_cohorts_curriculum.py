@@ -299,7 +299,7 @@ class CurriculumModelsAndViewsTests(APITestCase):
                 user=owner,
                 lesson=self.lesson_preview,
                 cohort=self.cohort,
-                content="note",
+                content="binary search recap",
                 timestamp=12.0,
             )
         admin_user = User.objects.create_superuser(
@@ -313,6 +313,7 @@ class CurriculumModelsAndViewsTests(APITestCase):
         response = self.client.get(changelist)
         self.assertContains(response, "curr-student@example.com")
         self.assertContains(response, "curr-other@example.com")
+        self.assertContains(response, "binary search recap")
 
         response = self.client.get(changelist, {"q": "curr-student@example.com"})
         self.assertEqual(response.context["cl"].result_count, 1)

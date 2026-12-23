@@ -277,9 +277,14 @@ class HTMLEmbedAdmin(admin.ModelAdmin):
 
 @admin.register(VideoNote)
 class VideoNoteAdmin(admin.ModelAdmin):
-    list_display = ('user', 'lesson', 'timestamp', 'created_at')
+    list_display = ('user', 'lesson', 'content_preview', 'timestamp', 'created_at')
+    list_select_related = ('user', 'lesson')
     search_fields = ('user__email', 'lesson__title')
     raw_id_fields = ('user', 'lesson')
+
+    def content_preview(self, obj):
+        return obj.content[:60] + '...' if len(obj.content) > 60 else obj.content
+    content_preview.short_description = 'Note'
 
     def has_add_permission(self, request):
         return False
