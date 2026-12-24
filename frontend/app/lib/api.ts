@@ -951,6 +951,32 @@ export const api = {
     );
   },
 
+async getWeeklyLearningSummary(): Promise<{
+    weekStart: string;
+    weekEnd: string;
+    lessonsCompleted: number;
+    quizzesAttempted: number;
+    currentStreak: number;
+    studyTimeMinutes: number | null;
+    assignmentsSubmitted: number | null;
+    lastWeekLessonsCompleted: number;
+    achievements: string[];
+  }> {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("auth_token")
+        : null;
+
+    if (!token) throw new Error("Not authenticated");
+
+    return apiFetch("/api/progress/weekly-summary", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+
+
   async getBookmarks(): Promise<{ bookmarks: BookmarkedLesson[] }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");

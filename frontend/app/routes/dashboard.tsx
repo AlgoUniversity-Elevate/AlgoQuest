@@ -17,6 +17,7 @@ import {
   DashboardSkeleton,
   CourseCardsSkeleton,
 } from "~/components/DashboardSkeleton";
+import { WeeklySummaryCard } from "~/components/WeeklySummaryCard";
 import { useAuth } from "~/lib/auth";
 import {
   api,
@@ -201,6 +202,8 @@ export default function Dashboard() {
               Track your progress and continue learning.
             </p>
           </div>
+
+          <WeeklySummaryCard />
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
