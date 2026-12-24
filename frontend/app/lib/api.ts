@@ -719,6 +719,20 @@ export const api = {
     });
   },
 
+  async getRecommendations(
+    cohortSlug?: string,
+  ): Promise<AdaptiveRecommendationsResponse> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    const query = cohortSlug ? `?cohort=${encodeURIComponent(cohortSlug)}` : "";
+    return apiFetch<AdaptiveRecommendationsResponse>(
+      `/api/progress/recommendations${query}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+  },
+
   async updateProfile(data: Partial<{
     name: string;
     phone: string;
@@ -1362,6 +1376,71 @@ export interface BookmarkedLesson {
   cohortSlug: string;
   cohortIcon: string;
   bookmarkedAt: string;
+}
+
+export interface WeakTopicItem {
+  moduleId: number;
+  moduleTitle: string;
+  cohortSlug: string;
+  cohortName: string;
+  weaknessScore: number;
+  avgQuizScore: number | null;
+  lessonsCompleted: number;
+  totalLessons: number;
+  reasons: string[];
+}
+
+export interface RevisionQueueItem {
+  lessonId: number;
+  lessonTitle: string;
+  moduleId: number;
+  moduleTitle: string;
+  cohortSlug: string;
+  cohortName: string;
+  priority: number;
+  reason: string;
+  quizScorePercent: number | null;
+  notesCount: number;
+  timeSpentSeconds: number;
+  estimatedMinutes: number;
+  url: string;
+}
+
+export interface NextLessonItem {
+  lessonId: number;
+  lessonTitle: string;
+  moduleId: number;
+  moduleTitle: string;
+  cohortSlug: string;
+  cohortName: string;
+  estimatedMinutes: number;
+  reason: string;
+  url: string;
+}
+
+export interface WhatToDoTodayItem {
+  type: "revision" | "next_lesson";
+  lessonId: number;
+  lessonTitle: string;
+  moduleTitle: string;
+  cohortSlug: string;
+  cohortName: string;
+  reason: string;
+  estimatedMinutes: number;
+  url: string;
+}
+
+export interface AdaptiveRecommendationsResponse {
+  variant: "treatment" | "control";
+  summary: {
+    weakTopicsCount: number;
+    revisionCount: number;
+    nextLessonsCount: number;
+  };
+  weakTopics: WeakTopicItem[];
+  revisionQueue: RevisionQueueItem[];
+  nextLessons: NextLessonItem[];
+  whatToDoToday: WhatToDoTodayItem[];
 }
 
 export interface ProfileUser {

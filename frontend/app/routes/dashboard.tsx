@@ -17,6 +17,7 @@ import {
   DashboardSkeleton,
   CourseCardsSkeleton,
 } from "~/components/DashboardSkeleton";
+import { WhatToDoTodayWidget } from "~/components/WhatToDoTodayWidget";
 import { useAuth } from "~/lib/auth";
 import {
   api,
@@ -255,6 +256,9 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Personalised Learning Path */}
+          <WhatToDoTodayWidget />
 
           {/* Enrolled Courses */}
           <div className="mb-12">

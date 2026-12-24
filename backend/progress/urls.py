@@ -1,6 +1,7 @@
 # Copyright 2026 AlgoUniversity YC S21
 # SPDX-License-Identifier: Apache-2.0
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
@@ -11,4 +12,5 @@ urlpatterns = [
     path('/recent-lessons', views.recent_lessons_view, name='recent-lessons'),
     path('/lesson/<int:lesson_id>/bookmark', views.toggle_bookmark, name='toggle-bookmark'),
     path('/bookmarks', views.list_bookmarks, name='list-bookmarks'),
+    path('/recommendations', views.recommendations_view, name='learning-recommendations'),
 ]
