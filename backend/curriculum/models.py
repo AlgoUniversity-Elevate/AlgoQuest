@@ -313,6 +313,11 @@ class HTMLEmbed(models.Model):
         verbose_name = 'HTML Embed'
         verbose_name_plural = 'HTML Embeds'
 
+    def save(self, *args, **kwargs):
+        from .embed_sanitizer import sanitize_embed_html
+        self.embed_html = sanitize_embed_html(self.embed_html)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         label = self.title or f"Embed #{self.pk}"
         return f"{label} — {self.lesson.title}"
