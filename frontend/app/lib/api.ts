@@ -10,8 +10,21 @@
 import { AnalyticsEvent, apiHeaders, track } from "~/lib/analytics";
 
 // Configuration - Django backend URL
-// In production, this should be empty string (same domain) or the full URL
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+// In production, this should be empty string (same domain) or the full URL.
+// On SSR (Node), relative URLs cannot be fetched directly, so fall back to
+// INTERNAL_API_URL or localhost when VITE_API_BASE_URL is empty.
+export function resolveApiBaseUrl(
+  configuredUrl: string | undefined,
+  isServer = typeof window === "undefined",
+  internalServerUrl = typeof process !== "undefined" ? process.env?.INTERNAL_API_URL : undefined,
+): string {
+  if (isServer) {
+    return internalServerUrl || configuredUrl || "http://localhost:8000";
+  }
+  return configuredUrl ?? "http://localhost:8000";
+}
+
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 // Cohort interface - matches backend Cohort model
 export interface Cohort {

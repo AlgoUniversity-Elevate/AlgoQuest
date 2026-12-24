@@ -1,12 +1,13 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
-const SITE_URL = import.meta.env.VITE_SITE_URL || "https://algoquest.ai";
+import { resolveSiteUrl } from "~/lib/utils";
 
 export async function loader() {
+  const siteUrl = resolveSiteUrl();
   const robotsTxt = `User-agent: *
 Allow: /
 
-Sitemap: ${SITE_URL}/sitemap.xml
+Sitemap: ${siteUrl}/sitemap.xml
 `;
 
   return new Response(robotsTxt, {

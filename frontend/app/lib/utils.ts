@@ -39,3 +39,12 @@ export function formatDuration(seconds: number): string {
   }
   return `${minutes}m`;
 }
+
+/** Resolve public site URL at runtime for SSR SEO endpoints (robots.txt, sitemap.xml). */
+export function resolveSiteUrl(): string {
+  return (
+    (typeof process !== "undefined" && process.env?.SITE_URL) ||
+    import.meta.env.VITE_SITE_URL ||
+    "https://algoquest.ai"
+  );
+}

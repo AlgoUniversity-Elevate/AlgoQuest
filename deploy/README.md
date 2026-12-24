@@ -1,42 +1,76 @@
-# AlgoQuest - Production Deployment Guide
+# AlgoQuest - Deployment & CI/CD Guide
 
-Complete guide for deploying to Azure VM with Nginx, Gunicorn, and PM2.
+Automated continuous deployment and VM operations guide (Nginx, Gunicorn, PM2, PostgreSQL).
 
-> **Domain Configuration**: This guide uses `dev.example.com` as the default domain.
-> To switch to production (`example.com`), see the [Domain Switching](#switching-domains) section.
+> **Hosting status (#148 / #149):** This guide documents the VM-based deployment pipeline (`deploy.yml` + `rollback.yml`). The backend readiness probe (`/readyz`), same-origin frontend build fix, `backup_db.sh`, and `smoke_test.sh` also carry over directly if hosting transitions to Vercel (#148) + Render (#149).
 
 ## Architecture Overview
 
 ```
-                    ┌─────────────────────────────────────────┐
-                    │              Azure VM                    │
-                    │                                          │
-Internet ──────────►│  Nginx (443/80)                         │
-                    │    │                                     │
-                    │    ├── /api/*  ──► Gunicorn (8000)       │
-                    │    ├── /admin/* ──► Gunicorn (8000)      │
-                    │    ├── /static/* ──► Static Files        │
-                    │    └── /*  ──────► PM2/Node (3000)       │
-                    │                                          │
-                    └─────────────────────────────────────────┘
-                              │                    │
-                              ▼                    ▼
-                    ┌─────────────┐      ┌─────────────────┐
-                    │ Azure Redis │      │ Azure PostgreSQL │
-                    └─────────────┘      └─────────────────┘
+GitHub (merge to main)
+  │
+  ▼
+build-artifact ──► deploy-staging ──► [Manual Approval] ──► deploy-production
+                       │                                          │
+                       ▼ (pre-migrate pg_dump, migrate, /readyz)  ▼
+                   Auto-rollback on failure                  Auto-rollback on failure
 ```
 
-## Prerequisites
+On each target VM:
+- **Nginx (443/80)** proxies `/readyz`, `/api/*`, and `/admin/*` to **Gunicorn (`127.0.0.1:8000`)**, serves `/static/*` and `/media/*`, and proxies `/*` to **PM2/Node (`127.0.0.1:3000`)**.
+- Releases are extracted to `${APP_DIR}/releases/<sha>` and activated atomically via `${APP_DIR}/current`, while `${APP_DIR}/shared/` preserves `.env.*`, `venv/`, `media/`, `logs/`, and `backups/`.
 
-- Azure VM (Ubuntu 22.04 LTS recommended)
-- Domain pointed to VM's public IP
-- SSL certificates from ZeroSSL
-- Azure PostgreSQL database
-- Azure Redis Cache
+## Automated CI/CD Pipeline
+
+### 1. GitHub Environments (`staging` and `production`)
+
+Configure two environments under **Settings → Environments** in GitHub:
+
+| Kind | Name | Staging / Production Value |
+|------|------|----------------------------|
+| Secret | `DEPLOY_HOST` | Server IP or hostname |
+| Secret | `DEPLOY_USER` | SSH user (e.g. `appuser`) |
+| Secret | `DEPLOY_SSH_KEY` | Private SSH key for deployment |
+| Secret | `DEPLOY_KNOWN_HOSTS` | *(Optional)* `ssh-keyscan` output for strict host checking |
+| Variable | `DOMAIN` | e.g. `staging.example.com` / `example.com` |
+| Variable | `APP_DIR` | *(Optional)* defaults to `/home/appuser/AlgoQuest-LMS` |
+| Variable | `DEPLOY_PORT` | *(Optional)* defaults to `22` |
+
+Under **`production`** environment protection rules, enable **Required reviewers** so every release promoted from `staging` requires manual approval.
+
+### 2. Deployment & Automatic Rollback Flow (`.github/workflows/deploy.yml`)
+
+1. Merging to `main` builds the frontend once with `VITE_API_BASE_URL=""` (same-origin) and packages `algoquest-<sha>.tar.gz`.
+2. `deploy-staging` uploads the artifact and runs `deploy/deploy.sh`:
+   - Links shared `.env.*`, `media/`, and `logs/`.
+   - Runs `deploy/scripts/backup_db.sh` (`pg_dump`) before migrations.
+   - Runs `migrate --noinput` and `collectstatic --noinput`.
+   - Flips `${APP_DIR}/current` atomically and restarts Gunicorn & PM2.
+   - Runs `deploy/scripts/smoke_test.sh` against `https://${DOMAIN}/readyz` and `https://${DOMAIN}/`.
+   - If any step fails after switching, `deploy.sh` automatically reverts `${APP_DIR}/current` to `.previous_release` and restarts services.
+3. After `staging` passes and a reviewer approves `production`, `deploy-production` deploys the exact same artifact SHA.
+
+### 3. One-Click Rollback (`.github/workflows/rollback.yml`)
+
+In GitHub → **Actions → Rollback → Run workflow**:
+1. Select `environment` (`staging` or `production`).
+2. Leave `target_sha` blank to revert to the immediately preceding release (or enter a 7–40 lowercase hex release SHA).
+3. Optionally specify `restore_db_backup` (a `.dump` filename under `${APP_DIR}/shared/backups/`, no directory paths). **Note:** DB restore runs `pg_restore --clean`, which drops existing database objects before restoring the backup.
+
+Both inputs are validated by `deploy/scripts/validate_rollback_inputs.sh` before SSH connects and again on the target host via `deploy/scripts/remote_rollback.sh`.
 
 ---
 
-## Quick Reference (For Redeployment)
+## Prerequisites
+
+- Ubuntu 22.04/24.04 VM
+- Domain pointed to VM's public IP + SSL certs in `${APP_DIR}/certs/{fullchain.crt,private.key}`
+- PostgreSQL 16 database (`DATABASE_URL`)
+- `gettext-base` (`envsubst`) and `postgresql-client` (`pg_dump` / `pg_restore`) — installed by `deploy/setup.sh`
+
+---
+
+## Quick Reference (Manual VM Operations)
 
 ### SSH to Server
 ```bash
@@ -46,7 +80,13 @@ ssh user@your-vm-ip
 ### Deployment Commands
 ```bash
 cd /home/appuser/AlgoQuest-LMS
-./deploy/deploy.sh
+# Deploy a pre-built release tarball
+APP_DIR=/home/appuser/AlgoQuest-LMS ENVIRONMENT=staging DOMAIN=staging.example.com \
+  ./current/deploy/deploy.sh --artifact /tmp/algoquest-<sha>.tar.gz --sha <sha> --render-configs
+
+# Manual one-click rollback on the VM
+APP_DIR=/home/appuser/AlgoQuest-LMS ENVIRONMENT=staging DOMAIN=staging.example.com \
+  ./current/deploy/deploy.sh --rollback
 ```
 
 ### Service Management
@@ -384,37 +424,19 @@ psql $DATABASE_URL < backup_YYYYMMDD.sql
 
 ---
 
-## Switching Domains
+## Environment Configuration (No `sed`)
 
-To switch from `dev.example.com` to `example.com` (or any other domain):
+Environments (`dev`, `staging`, `production`) are configured strictly via environment variables and `envsubst` templates:
 
-### 1. Update SSL Certificates
-Upload new certificates for the target domain to `/home/appuser/AlgoQuest-LMS/certs/`.
+- [nginx.conf.template](nginx.conf.template) and [gunicorn.service.template](gunicorn.service.template) are rendered via `deploy/scripts/render_configs.sh`.
+- Update `${APP_DIR}/shared/.env.backend` and `${APP_DIR}/shared/.env.frontend`, then run:
 
-### 2. Update Nginx Config
 ```bash
-# Replace domain in nginx config
-sudo sed -i 's/dev.example.com/example.com/g' /etc/nginx/sites-available/algoquest
-
-# For production, you may want www redirect too:
-sudo nano /etc/nginx/sites-available/algoquest
-# Add: server_name example.com www.example.com;
-
-# Test and reload
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-### 3. Update Environment Files
-```bash
-cd /home/appuser/AlgoQuest-LMS
-
-# Backend
-sed -i 's/dev.example.com/example.com/g' .env.backend
-
-# Frontend (requires rebuild)
-sed -i 's/dev.example.com/example.com/g' .env.frontend
-cd frontend && npm run build
-pm2 restart algoquest-frontend
+APP_DIR=/home/appuser/AlgoQuest-LMS DOMAIN=example.com \
+  ./current/deploy/scripts/render_configs.sh
+sudo systemctl reload nginx
+sudo systemctl restart gunicorn
+pm2 restart algoquest-frontend --update-env
 ```
 
 ---
