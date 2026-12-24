@@ -158,4 +158,39 @@ describe("SignupForm", () => {
     await user.click(signInButton);
     expect(onSwitch).toHaveBeenCalledTimes(1);
   });
+
+  it("forwards ?ref= query parameter to api.signup", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.signup).mockResolvedValue({ user: mockUser, token: "tok" });
+    render(
+      <MemoryRouter initialEntries={["/signup?ref=REF12345"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <SignupForm />
+            <Toaster />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    await user.type(screen.getByPlaceholderText("John Doe"), "Alice");
+    await user.type(screen.getByPlaceholderText("you@example.com"), "a@b.com");
+    await user.type(screen.getByPlaceholderText("9876543210"), "9876543210");
+    const passwordInputs = document.querySelectorAll("input[type='password']");
+    await user.type(passwordInputs[0], "securepass");
+    await user.type(passwordInputs[1], "securepass");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() =>
+      expect(api.signup).toHaveBeenCalledWith(
+        "Alice",
+        "a@b.com",
+        "9876543210",
+        "securepass",
+        "uuid-test",
+        "hash-test",
+        "REF12345"
+      )
+    );
+  });
 });

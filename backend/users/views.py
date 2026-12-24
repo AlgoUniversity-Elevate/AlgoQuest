@@ -63,6 +63,11 @@ def signup_view(request):
 
     user = serializer.save()
 
+    ref_code = request.data.get('referral_code') or request.query_params.get('ref')
+    if ref_code:
+        from referrals.services import attribute_referral
+        attribute_referral(user, ref_code, request=request)
+
     device = None
     if not is_exempt_from_device_binding(user):
         device, error_response = check_device_for_login(

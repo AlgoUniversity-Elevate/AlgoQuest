@@ -49,3 +49,8 @@ CTF_TEAM_JOINED = 'ctf_team_joined'
 CTF_FLAG_SUBMITTED = 'ctf_flag_submitted'
 CTF_CHALLENGE_SOLVED = 'ctf_challenge_solved'
 CTF_HINT_UNLOCKED = 'ctf_hint_unlocked'
+
+# Referrals
+REFERRAL_CODE_ATTRIBUTED = 'referral_code_attributed'
+REFERRAL_REWARD_CREDITED = 'referral_reward_credited'
+REFERRAL_ABUSE_BLOCKED = 'referral_abuse_blocked'
