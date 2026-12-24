@@ -1,7 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
-import { Link, useLoaderData } from "react-router";
+import { Link, useLoaderData, useNavigate } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronDown, Mail, MessageCircle } from "lucide-react";
 import { Container, Badge, Button } from "~/components/ui";
@@ -145,6 +145,7 @@ export default function FAQPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { colorMode } = useTheme();
+  const navigate = useNavigate();
   const isDark = colorMode === "dark";
 
   const faqList = (apiFaqs && apiFaqs.length > 0 ? apiFaqs : fallbackFaqs) as FAQ[];
@@ -176,9 +177,13 @@ export default function FAQPage() {
               isAuthenticated ? (
                 <UserMenu />
               ) : (
-                <Link to="/signin">
-                  <Button variant="ghost" size="sm">Sign In</Button>
-                </Link>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => navigate("/signin")}
+                >
+                  Sign In
+                </Button>
               )
             )}
           </div>
