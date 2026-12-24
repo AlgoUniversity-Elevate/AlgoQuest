@@ -1,0 +1,29 @@
+---
+name: sbom
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Generate Python SBOM
+        run: |
+          pip install cyclonedx-bom
+          cyclonedx-py requirements -i requirements.txt -o sbom-python.json
+      - name: Generate Node SBOM
+        run: npx --yes @cyclonedx/cyclonedx-npm --output-file sbom-npm.json
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            sbom-python.json
+            sbom-npm.json
