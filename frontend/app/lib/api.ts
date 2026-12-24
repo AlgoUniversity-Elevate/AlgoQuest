@@ -154,6 +154,20 @@ export interface EnrollmentCheckResponse {
   enrollment?: Enrollment;
 }
 
+export interface PaymentOrderResponse {
+  orderId: string;
+  providerOrderId: string;
+  amountPaise: number;
+  currency: string;
+  keyId: string;
+}
+
+export interface VerifyPaymentResponse {
+  success: boolean;
+  enrollment: Enrollment;
+  redirectUrl: string;
+}
+
 export interface BatchEnrollment {
   id: number;
   name: string;
@@ -557,6 +571,29 @@ export const api = {
     return apiFetch<{ enrollment: Enrollment }>("/api/enrollments", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+  },
+
+
+  async createPaymentOrder(data: {
+    cohortId: string;
+    planId: string;
+  }): Promise<PaymentOrderResponse> {
+    return apiFetch<PaymentOrderResponse>("/api/payments/order", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+
+  async verifyPayment(data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }): Promise<VerifyPaymentResponse> {
+    return apiFetch<VerifyPaymentResponse>("/api/payments/verify", {
+      method: "POST",
       body: JSON.stringify(data),
     });
   },
