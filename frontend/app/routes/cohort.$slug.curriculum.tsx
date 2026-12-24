@@ -10,7 +10,6 @@ import {
   type CurriculumLesson,
   type CurriculumMCQ,
   type CurriculumResponse,
-  type CurriculumEmbed,
   type VideoNote,
   type LessonPost,
   type LessonReply,
@@ -23,6 +22,7 @@ import { useRecentLessons } from "~/hooks/useRecentLessons";
 import { AnalyticsEvent, track } from "~/lib/analytics";
 import { useScreenProtection } from "~/hooks/useScreenProtection";
 import { WatermarkOverlay } from "~/components/curriculum/WatermarkOverlay";
+import { EmbedViewer } from "~/components/curriculum/EmbedViewer";
 import { RoadmapView } from "~/components/roadmap/RoadmapView";
 import { CohortPageNav, COHORT_TAB_CLASS } from "~/components/CohortPageNav";
 import { Button } from "~/components/ui";
@@ -660,27 +660,6 @@ function NotesViewer({
         );
       })}
     </ul>
-  );
-}
-
-function EmbedViewer({ embeds }: { embeds: CurriculumEmbed[] }) {
-  if (embeds.length === 0) return null;
-  return (
-    <div className="space-y-6">
-      {embeds.map((embed) => (
-        <div key={embed.id}>
-          {embed.title && (
-            <p className="text-sm font-medium text-foreground mb-2">
-              {embed.title}
-            </p>
-          )}
-          <div
-            className="w-full [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:rounded-lg"
-            dangerouslySetInnerHTML={{ __html: embed.embedHtml }}
-          />
-        </div>
-      ))}
-    </div>
   );
 }
 
