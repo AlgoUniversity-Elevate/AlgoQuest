@@ -19,6 +19,7 @@ from curriculum.models import Lesson, Module, VideoNote
 from enrollments.models import Enrollment
 
 from .models import DailyActivity, LessonProgress, MCQAttempt, UserStreak, RecentlyViewedLesson, BookmarkedLesson
+from .recommendations import get_adaptive_recommendations
 
 def _modules_for_user(cohort, user):
     """Returns visible published modules for a user in a given cohort."""
@@ -966,3 +967,34 @@ def toggle_bookmark(request, lesson_id):
 
     track(events.LESSON_BOOKMARK_TOGGLED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'is_bookmarked': is_bookmarked})
     return Response({'isBookmarked': is_bookmarked})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def recommendations_view(request):
+    """GET /api/progress/recommendations?cohort=<slug>"""
+    cohort_slug = request.query_params.get('cohort') or None
+    if cohort_slug:
+        try:
+            cohort = Cohort.objects.get(slug=cohort_slug, is_active=True)
+        except Cohort.DoesNotExist:
+            return Response({'error': 'Cohort not found'}, status=status.HTTP_404_NOT_FOUND)
+        if not Enrollment.objects.filter(
+            user=request.user, cohort=cohort, status__in=['active', 'completed']
+        ).exists():
+            return Response({'error': 'Enrollment required'}, status=status.HTTP_403_FORBIDDEN)
+
+    data = get_adaptive_recommendations(request.user, cohort_slug=cohort_slug)
+    track(
+        events.ADAPTIVE_RECOMMENDATIONS_VIEWED,
+        user=request.user,
+        request=request,
+        properties={
+            'variant': data['variant'],
+            'cohort_slug': cohort_slug,
+            'weak_topics_count': data['summary']['weakTopicsCount'],
+            'revision_count': data['summary']['revisionCount'],
+            'next_lessons_count': data['summary']['nextLessonsCount'],
+        },
+    )
+    return Response(data)
