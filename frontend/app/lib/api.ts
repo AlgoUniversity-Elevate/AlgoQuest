@@ -441,12 +441,23 @@ export const api = {
     password: string,
     deviceUuid: string,
     fingerprintHash: string,
+    referralCode?: string,
   ): Promise<AuthResponse> {
+    const payload: Record<string, string> = {
+      name,
+      email,
+      phone,
+      password,
+      device_uuid: deviceUuid,
+      fingerprint_hash: fingerprintHash,
+    };
+    const trimmedRef = referralCode?.trim();
+    if (trimmedRef) {
+      payload.referral_code = trimmedRef;
+    }
     return apiFetch<AuthResponse>("/api/auth/signup", {
       method: "POST",
-      body: JSON.stringify({
-        name, email, phone, password, device_uuid: deviceUuid, fingerprint_hash: fingerprintHash,
-      }),
+      body: JSON.stringify(payload),
     });
   },
 

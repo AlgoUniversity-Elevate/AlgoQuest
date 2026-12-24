@@ -59,7 +59,9 @@ def attribute_referral(referred_user, raw_code, request=None):
 
 def credit_referral_for_paid_enrollment(enrollment, reward_amount=None):
     """Credit the referrer exact once when a referred user completes a paid enrollment.
-    Safe to call multiple times or from retried webhooks/saves."""
+    Only applies when ``enrollment.amount > 0`` (and status is 'active' or 'completed');
+    the current OSS self-enroll path creates ``amount=0`` enrollments and does not
+    trigger rewards. Safe to call multiple times or from retried webhooks/saves."""
     if enrollment.amount <= 0 or enrollment.status not in ('active', 'completed'):
         return None
 
