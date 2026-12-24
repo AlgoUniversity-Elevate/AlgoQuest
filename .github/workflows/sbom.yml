@@ -3,6 +3,8 @@ name: sbom
 on:
   release:
     types: [published]
+permissions:
+  contents: write
 jobs:
   sbom:
     runs-on: ubuntu-latest
