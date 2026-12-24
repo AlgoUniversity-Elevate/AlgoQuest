@@ -54,8 +54,10 @@ Under **`production`** environment protection rules, enable **Required reviewers
 
 In GitHub → **Actions → Rollback → Run workflow**:
 1. Select `environment` (`staging` or `production`).
-2. Leave `target_sha` blank to revert to the immediately preceding release (or enter a specific release SHA).
-3. Optionally specify `restore_db_backup` (a `.dump` filename from `${APP_DIR}/shared/backups/`) if a migration must be reverted.
+2. Leave `target_sha` blank to revert to the immediately preceding release (or enter a 7–40 lowercase hex release SHA).
+3. Optionally specify `restore_db_backup` (a `.dump` filename under `${APP_DIR}/shared/backups/`, no directory paths). **Note:** DB restore runs `pg_restore --clean`, which drops existing database objects before restoring the backup.
+
+Both inputs are validated by `deploy/scripts/validate_rollback_inputs.sh` before SSH connects and again on the target host via `deploy/scripts/remote_rollback.sh`.
 
 ---
 

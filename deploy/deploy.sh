@@ -23,6 +23,7 @@ warn() { echo -e "${YELLOW}[$(date '+%H:%M:%S')]${NC} $1"; }
 error() { echo -e "${RED}[$(date '+%H:%M:%S')]${NC} $1" >&2; exit 1; }
 
 APP_DIR="${APP_DIR:-/home/appuser/AlgoQuest-LMS}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENVIRONMENT="${ENVIRONMENT:-staging}"
 RELEASE_RETENTION="${RELEASE_RETENTION:-5}"
 HEALTHCHECK_URL="${HEALTHCHECK_URL:-http://127.0.0.1:8000/readyz}"
@@ -134,6 +135,19 @@ restore_database_if_requested() {
     if [[ -z "${dump_file}" ]]; then
         return 0
     fi
+    if [[ "${dump_file}" != */* ]]; then
+        dump_file="${SHARED_DIR}/backups/${dump_file}"
+    fi
+    local backup_name
+    backup_name="$(basename "${dump_file}")"
+    RESTORE_DB_BACKUP="${backup_name}" "${SCRIPT_DIR}/scripts/validate_rollback_inputs.sh"
+
+    local resolved_backups resolved_dir
+    resolved_backups="$(cd "${SHARED_DIR}/backups" && pwd -P)"
+    resolved_dir="$(cd "$(dirname "${dump_file}")" 2>/dev/null && pwd -P)" || error "Invalid DB backup path: ${dump_file}"
+    [[ "${resolved_dir}" == "${resolved_backups}" ]] || error "DB backup must reside inside ${SHARED_DIR}/backups/"
+
+    dump_file="${resolved_backups}/${backup_name}"
     [[ -f "${dump_file}" ]] || error "DB backup file not found: ${dump_file}"
     load_backend_env
     [[ -n "${DATABASE_URL:-}" ]] || error "DATABASE_URL is not set; cannot restore database."
@@ -152,6 +166,7 @@ perform_rollback() {
         fi
     fi
 
+    TARGET_SHA="${target_sha}" "${SCRIPT_DIR}/scripts/validate_rollback_inputs.sh"
     local target_dir="${RELEASES_DIR}/${target_sha}"
     [[ -d "${target_dir}" ]] || error "Rollback target release does not exist: ${target_dir}"
 
