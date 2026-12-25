@@ -58,6 +58,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         disabled={disabled || loading}
         {...props}
+        aria-busy={loading ? "true" : undefined}
       >
         {loading && <Loader2 className="w-4 h-4 animate-spin" />}
         {children}
