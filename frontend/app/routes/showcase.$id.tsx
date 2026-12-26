@@ -10,6 +10,7 @@ import {
   Loader2, MessageSquare, Send, Layers
 } from "lucide-react";
 import { Container, Button, Badge } from "~/components/ui";
+import { Navbar } from "~/components/layout";
 import { useAuth } from "~/lib/auth";
 import { api, type ShowcaseProject, type ShowcaseFeedback } from "~/lib/api";
 import { AnalyticsEvent, track } from "~/lib/analytics";
@@ -119,8 +120,11 @@ export default function ShowcaseDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-        <Loader2 className="w-6 h-6 text-emerald-400 animate-spin" />
+      <div className="min-h-screen bg-gray-950 flex flex-col">
+        <Navbar contextLabel="Project Showcase" />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-6 h-6 text-emerald-400 animate-spin" />
+        </div>
       </div>
     );
   }
@@ -142,20 +146,17 @@ export default function ShowcaseDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      {/* Nav */}
-      <div className="border-b border-white/5 bg-gray-950/80 sticky top-0 z-30 backdrop-blur-md">
-        <Container>
-          <div className="flex items-center gap-2 py-4 text-sm text-gray-500">
-            <Link to="/showcase" className="flex items-center gap-1.5 hover:text-white transition-colors">
-              <ArrowLeft className="w-4 h-4" /> Project Showcase
-            </Link>
-            <span>/</span>
-            <span className="text-white truncate max-w-48">{project.project_title}</span>
-          </div>
-        </Container>
-      </div>
+      <Navbar contextLabel="Project Showcase" />
 
       <Container className="py-8">
+        <div className="flex items-center gap-2 mb-6 text-sm text-gray-400">
+          <Link to="/showcase" className="flex items-center gap-1.5 hover:text-white transition-colors shrink-0">
+            <ArrowLeft className="w-4 h-4" /> Project Showcase
+          </Link>
+          <span>/</span>
+          <span className="text-white truncate max-w-64">{project.project_title}</span>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8">
           {/* Main content */}
           <div>
