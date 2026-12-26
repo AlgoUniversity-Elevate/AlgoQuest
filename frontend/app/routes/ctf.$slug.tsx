@@ -8,6 +8,7 @@ import { CheckCircle2, Copy, Flag, Loader2, LogOut, Search, Users, Clock, Lock, 
 import { Container, Button } from "~/components/ui";
 import { CtfHeader } from "~/components/ctf/CtfHeader";
 import { Countdown } from "~/components/ctf/Countdown";
+import { TierSidebar } from "~/components/ctf/TierSidebar";
 import { ChallengeModal } from "~/components/ctf/ChallengeModal";
 import { Scoreboard } from "~/components/ctf/Scoreboard";
 import { Markdown } from "~/components/ctf/Markdown";
@@ -133,7 +134,7 @@ export default function CtfEventPage() {
   useEffect(() => {
     if (tab !== "scoreboard") return;
     loadBoard();
-    const t = setInterval(loadBoard, 30_000);
+    const t = setInterval(loadBoard, 5_000) // unchanged boards cost a 304;
     return () => clearInterval(t);
   }, [tab, loadBoard]);
 
@@ -197,6 +198,8 @@ export default function CtfEventPage() {
             ) : !challenges ? (
               <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted" /></div>
             ) : (
+              <div className={ev.kind === "practice" ? "grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]" : ""}>
+              {ev.kind === "practice" && <TierSidebar challenges={challenges} onSelect={setOpenId} />}
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -237,6 +240,7 @@ export default function CtfEventPage() {
                     })}
                   </div>
                 )}
+              </div>
               </div>
             )}
           </div>

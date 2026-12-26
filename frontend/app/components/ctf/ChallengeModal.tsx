@@ -7,6 +7,8 @@ import { api, ApiError, type CtfChallengeDetail, type CtfPhase } from "~/lib/api
 import { useToast } from "~/lib/toast";
 import { CATEGORY_META, DIFFICULTY_META } from "~/lib/ctf";
 import { Markdown } from "./Markdown";
+import { InstancePanel } from "./InstancePanel";
+import { Writeups } from "./Writeups";
 
 interface Props {
   slug: string;
@@ -92,6 +94,8 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
             </div>
           )}
 
+          {ch.has_instance && <InstancePanel slug={slug} challengeId={ch.id} live={phase === "live"} />}
+
           {ch.files.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {ch.files.map((f) => (
@@ -147,6 +151,8 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
               {attemptsLeft !== null && <span className="text-muted">{attemptsLeft} attempt{attemptsLeft === 1 ? "" : "s"} left</span>}
             </div>
           </form>
+
+          {(ch.solved || phase === "ended") && <Writeups key={ch.id} slug={slug} challengeId={ch.id} />}
         </div>
       )}
     </Modal>

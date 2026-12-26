@@ -1,6 +1,6 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
-import type { CtfCategory, CtfDifficulty, CtfPhase } from "~/lib/api";
+import type { CtfCategory, CtfDifficulty, CtfPhase, CtfTier } from "~/lib/api";
 
 export const CATEGORY_META: Record<CtfCategory, { label: string; color: string }> = {
   web: { label: "Web", color: "text-sky-400 bg-sky-400/10 border-sky-400/30" },
@@ -43,3 +43,13 @@ export function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+export const TIERS: { key: CtfTier; label: string; description: string }[] = [
+  { key: "noob", label: "Noob", description: "Fundamentals, single-step solves, no prior security knowledge needed" },
+  { key: "script-kiddie", label: "Script Kiddie", description: "Core concepts, basic tools, guided problem solving" },
+  { key: "hacker", label: "Hacker", description: "Real tools, multi-step thinking, independent exploitation" },
+  { key: "pro-hacker", label: "Pro Hacker", description: "Competition-grade, chained exploits, creative approaches" },
+  { key: "elite-hacker", label: "Elite Hacker", description: "Multi-category chains, advanced techniques, open-ended" },
+  { key: "guru", label: "Guru", description: "The final boss, only the best survive" },
+  { key: "omniscient", label: "Omniscient", description: "You see everything, you know everything" },
+];

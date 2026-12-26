@@ -14,7 +14,7 @@ An open-source, cohort-based learning platform (LMS). Browse programs, enroll, f
 - Course player with curriculum, notes, bookmarks and a knowledge base.
 - Dashboard and leaderboard.
 - AI flashcards and quiz generation (Groq, with NVIDIA NIM as fallback).
-- Capture-the-flag arena (see [docs/ctf.md](docs/ctf.md))
+- Capture-the-flag arena, run as a separate service (see [docs/ctf.md](docs/ctf.md))
 - Passwordless OTP login and single-device account binding
 - Product analytics with PostHog (see [docs/analytics/posthog.md](docs/analytics/posthog.md))
 
@@ -130,7 +130,6 @@ AlgoQuest/
 │   ├── knowledge_base/     # Knowledge base content
 │   ├── progress/           # Learning progress and streaks
 │   ├── ai_gateway/         # AI provider gateway (flashcards, quizzes)
-│   ├── ctf/                # Capture-the-flag arena
 │   ├── devices/ security/  # Device binding and security
 │   ├── showcase/           # Project showcase
 │   ├── analytics/          # PostHog events

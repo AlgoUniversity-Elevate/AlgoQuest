@@ -8,6 +8,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.views.static import serve
 from progress import views as progress_views
+from .ctf_token import ctf_token_view
 
 
 def serve_media(request, path):
@@ -41,8 +42,8 @@ urlpatterns = [
     path('api/devices', include('devices.urls')),
     # Project Showcase routes
     path('api/showcase', include('showcase.urls')),
-    # CTF arena & competitions
-    path('api/ctf', include('ctf.urls')),
+    # Sign-in for the CTF service, which serves /api/ctf/ itself
+    path('api/ctf-token', ctf_token_view, name='ctf-token'),
 ]
 
 if settings.DEBUG:
