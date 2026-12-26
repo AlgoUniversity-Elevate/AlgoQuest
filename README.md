@@ -10,7 +10,7 @@ An open-source, cohort-based learning platform (LMS). Browse programs, enroll, f
 
 ## Features
 
-- Cohort programs with self-service enrollment (no payment integration included).
+- Cohort programs with self-service enrollment and optional Razorpay checkout (paid checkout turns on only when Razorpay keys are set).
 - Course player with curriculum, notes, bookmarks and a knowledge base.
 - Dashboard and leaderboard.
 - AI flashcards and quiz generation (Groq, with NVIDIA NIM as fallback).
@@ -126,6 +126,7 @@ AlgoQuest/
 │   ├── cohorts/            # Cohort & pricing models
 │   ├── content/            # Landing page content (testimonials, FAQs, etc.)
 │   ├── enrollments/        # User enrollments
+│   ├── payments/           # Optional Razorpay orders, verification & webhooks
 │   ├── curriculum/         # Modules, lessons, assignments
 │   ├── knowledge_base/     # Knowledge base content
 │   ├── progress/           # Learning progress and streaks
@@ -164,12 +165,18 @@ DATABASE_URL=postgres://user:pass@localhost:5432/<xxxx>
 ALLOWED_HOSTS=yourdomain.com,localhost
 CORS_ALLOWED_ORIGINS=https://yourdomain.com
 
+# Optional Razorpay checkout (leave blank to keep enrollment free)
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_BASE_URL=https://api.razorpay.com/v1
 ```
 
 ### Frontend (.env)
 
 ```bash
 VITE_API_BASE_URL=http://localhost:8000
+# Optional public Razorpay key id
+VITE_RAZORPAY_KEY_ID=
 ```
 
 ## Admin Features
@@ -210,8 +217,16 @@ The Django admin panel includes:
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
 | `/api/enrollments` | GET | Yes | List user's enrollments |
-| `/api/enrollments` | POST | Yes | Enroll in a cohort |
+| `/api/enrollments` | POST | Yes | Enroll in a free cohort (priced cohorts need checkout when payments are configured) |
 | `/api/enrollments/check` | GET | Optional | Check enrollment status |
+
+### Payments (optional Razorpay checkout)
+
+| Endpoint | Method | Auth | Description |
+|----------|--------|------|-------------|
+| `/api/payments/order` | POST | Yes | Create a server-priced order for a cohort plan |
+| `/api/payments/verify` | POST | Yes | Verify the checkout signature and atomically activate enrollment |
+| `/api/payments/webhook` | POST | Signature | Razorpay webhook that activates enrollment even if the browser closes |
 
 ## Testing
 

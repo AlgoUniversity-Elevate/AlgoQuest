@@ -23,6 +23,7 @@ urlpatterns = [
     path('api/auth/', include('users.urls')),
     path('api/cohorts', include('cohorts.urls')),
     path('api/enrollments', include('enrollments.urls')),
+    path('api/payments', include('payments.urls')),
     path('api/content/landing', include('content.urls')),
     # Batch routes
     path('api/batches', include('batches.urls')),

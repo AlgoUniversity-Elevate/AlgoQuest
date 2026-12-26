@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'users',
     'cohorts',
     'enrollments',
+    'payments',
     'content',
     'batches',
     'curriculum',
@@ -301,6 +302,10 @@ GROQ_KEY_COOLDOWN_SECONDS = int(os.getenv('GROQ_KEY_COOLDOWN_SECONDS', '60'))
 GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE = int(
     os.getenv('GROQ_KEY_COOLDOWN_SECONDS_AUTH_FAILURE', '3600')
 )
+
+RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '')
+RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '')
+RAZORPAY_BASE_URL = os.getenv('RAZORPAY_BASE_URL', 'https://api.razorpay.com/v1')
 
 POSTHOG_API_KEY = os.getenv('POSTHOG_API_KEY', '')
 POSTHOG_HOST = os.getenv('POSTHOG_HOST', 'https://us.i.posthog.com')
