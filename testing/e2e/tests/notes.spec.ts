@@ -22,7 +22,7 @@ async function getFirstLesson(
 }
 
 test.describe("Lesson notes diary", () => {
-  test("note created via API appears on the notes diary page", async ({ page, request }) => {
+  test("note has a visible delete button in the diary and lesson", async ({ page, request }) => {
     const token = await getToken(page);
     const lesson = await getFirstLesson(request, token!);
     expect(lesson, "No lesson found — run: python manage.py create_test_user").toBeTruthy();
@@ -40,15 +40,26 @@ test.describe("Lesson notes diary", () => {
     const { note } = await createRes.json();
     expect(note?.id).toBeTruthy();
 
-    await page.goto(`/cohort/${COHORT_SLUG}/notes`);
-    await expect(page).not.toHaveURL(/signin/);
-    await expect(page.getByText(noteContent)).toBeVisible({ timeout: 15000 });
-
-    // Clean up so repeated runs don't pile up notes
-    await request.delete(
-      `${API_BASE}/api/curriculum/${COHORT_SLUG}/lesson/${lesson.id}/notes/${note.id}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    try {
+      for (const path of [
+        `/cohort/${COHORT_SLUG}/notes`,
+        `/cohort/${COHORT_SLUG}/curriculum?lesson=${lesson.id}`,
+      ]) {
+        await page.goto(path);
+        await expect(page).not.toHaveURL(/signin/);
+        await expect(page.getByText(noteContent)).toBeVisible({ timeout: 15000 });
+        const noteRow = page.getByRole("listitem").filter({ hasText: noteContent });
+        const deleteButton = noteRow.getByRole("button", { name: "Delete note" });
+        await expect(deleteButton).toBeVisible();
+        await expect(deleteButton).toHaveCSS("opacity", "1");
+        await expect(deleteButton).toHaveAttribute("type", "button");
+      }
+    } finally {
+      await request.delete(
+        `${API_BASE}/api/curriculum/${COHORT_SLUG}/lesson/${lesson.id}/notes/${note.id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    }
   });
 
   test("notes diary page loads without redirecting to signin", async ({ page }) => {

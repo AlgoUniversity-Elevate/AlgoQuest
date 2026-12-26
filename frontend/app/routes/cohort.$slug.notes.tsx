@@ -143,7 +143,7 @@ export default function NotesDiaryPage() {
                     {group.notes.map((note) => (
                       <li
                         key={note.id}
-                        className="group flex items-start gap-3 rounded-lg border border-border bg-surface-1 px-4 py-3 hover:bg-surface-2 transition-colors"
+                        className="flex items-start gap-3 rounded-lg border border-border bg-surface-1 px-4 py-3 hover:bg-surface-2 transition-colors"
                       >
                         {/* Timestamp chip — deep-links to lesson at that moment */}
                         <Link
@@ -155,8 +155,10 @@ export default function NotesDiaryPage() {
                         </Link>
                         <p className="flex-1 text-sm text-foreground leading-snug break-words">{note.content}</p>
                         <button
+                          type="button"
+                          aria-label="Delete note"
                           onClick={() => handleDelete(note)}
-                          className="shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-red-500 transition-all"
+                          className="shrink-0 opacity-100 text-muted hover:text-red-500 transition-all"
                           title="Delete note"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
