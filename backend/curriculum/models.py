@@ -438,6 +438,7 @@ class Flashcard(models.Model):
     back = models.TextField(help_text="The answer or definition")
     order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    content_hash = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         ordering = ['order', 'created_at']
@@ -488,6 +489,7 @@ class GeneratedQuizQuestion(models.Model):
     generated_at = models.DateTimeField(auto_now_add=True)
     difficulty = models.CharField(max_length=20, default='medium', blank=True)
     version = models.CharField(max_length=20, blank=True)
+    content_hash = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         ordering = ['order', 'generated_at']
