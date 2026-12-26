@@ -1,18 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
-/**
- * Local proof spec for the paid checkout flow (issue #226).
- *
- * Skipped unless E2E_PAYMENTS=1. To run it locally:
- *   1. Start the stub Razorpay Orders API (this spec starts it on port 8123).
- *   2. Start the backend with:
- *        RAZORPAY_KEY_ID=rzp_test_local
- *        RAZORPAY_KEY_SECRET=local-test-secret
- *        RAZORPAY_BASE_URL=http://127.0.0.1:8123/v1
- *   3. Seed the three paid cohorts (issue226-paid-e2e, issue226-paid-e2e-error,
- *      issue226-paid-e2e-api) for the e2e user.
- *   4. Set TEST_USER_EMAIL, TEST_USER_PASSWORD, BASE_URL, API_URL and E2E_PAYMENTS=1.
- */
+// Paid checkout e2e (#226), gated by E2E_PAYMENTS=1 (starts stub Razorpay API on :8123).
+// Needs backend RAZORPAY_BASE_URL=http://127.0.0.1:8123/v1 (test key/secret), seeded issue226-paid-e2e* cohorts, and TEST_USER_*/BASE_URL/API_URL.
 import { test, expect } from "@playwright/test";
 import * as crypto from "crypto";
 import * as fs from "fs";

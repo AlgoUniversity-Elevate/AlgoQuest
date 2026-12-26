@@ -175,7 +175,7 @@ RAZORPAY_BASE_URL=https://api.razorpay.com/v1
 
 ```bash
 VITE_API_BASE_URL=http://localhost:8000
-# Optional public Razorpay key id (never put the key secret in the frontend)
+# Optional public Razorpay key id
 VITE_RAZORPAY_KEY_ID=
 ```
 
