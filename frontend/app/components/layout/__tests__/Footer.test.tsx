@@ -1,3 +1,4 @@
+
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -33,6 +34,25 @@ describe("Footer Component", () => {
 
     expect(screen.getByText(/2026 AlgoQuest/i)).toBeInTheDocument();
     expect(screen.getByText("Learn with purpose. Build with people.")).toBeInTheDocument();
+  });
+
+  it("renders the contact email passed through props", () => {
+    renderFooter({
+      contact: {
+        email: "help@algoquest.com",
+        phone: "1234567890",
+        footerTagline: "Learn with us",
+      },
+    });
+
+    const emailLink = screen.getByRole("link", {
+      name: "help@algoquest.com",
+    });
+
+    expect(emailLink).toHaveAttribute(
+      "href",
+      "mailto:help@algoquest.com"
+    );
   });
 
   it("renders minimal variant when variant='minimal'", () => {

@@ -14,8 +14,9 @@ interface FooterProps {
   } | null;
 }
 
-export function Footer({ variant = "default" }: FooterProps) {
+export function Footer({ variant = "default" , contact }: FooterProps) {
   const year = 2026;
+  const email = contact?.email || "contact@example.com";
 
   if (variant === "minimal") {
     return (
@@ -108,10 +109,10 @@ export function Footer({ variant = "default" }: FooterProps) {
               <ul className="space-y-3">
                 <li>
                   <a
-                    href="mailto:contact@example.com"
+                    href={`mailto:${email}`}
                     className="text-sm text-muted hover:text-foreground transition-colors duration-200 block break-all"
                   >
-                    contact@example.com
+                    {email}
                   </a>
                 </li>
               </ul>
