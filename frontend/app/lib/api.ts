@@ -312,6 +312,11 @@ export interface LandingPageContent {
 
 const AUTH_TOKEN_KEY = "auth_token";
 
+// The CTF arena is a separate service. In production nginx routes /api/ctf/ to
+// it on the API's own domain, so the URL only differs in development.
+const CTF_API_URL =
+  import.meta.env.VITE_CTF_API_URL || (import.meta.env.DEV ? "http://localhost:8001" : API_BASE_URL);
+
 // De-dupes concurrent refresh attempts so multiple simultaneous 401s only
 // trigger one /api/auth/refresh call.
 let refreshPromise: Promise<string> | null = null;
@@ -386,6 +391,61 @@ async function apiFetch<T>(endpoint: string, options?: RequestInit, _retried = f
     return undefined as T;
   }
 
+  return response.json();
+}
+
+// Short-lived token for the CTF service, tied to the session that requested it.
+let ctfToken: { value: string; session: string; expiresAt: number } | null = null;
+
+async function getCtfToken(): Promise<string | null> {
+  const session = typeof window !== "undefined" ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  if (!session) {
+    ctfToken = null;
+    return null;
+  }
+  if (ctfToken && ctfToken.session === session && Date.now() < ctfToken.expiresAt) return ctfToken.value;
+  try {
+    // Goes through apiFetch, so an expired AlgoQuest session is refreshed first.
+    const r = await apiFetch<{ token: string; expires_in: number }>("/api/ctf-token", { method: "POST" });
+    ctfToken = {
+      value: r.token,
+      session: localStorage.getItem(AUTH_TOKEN_KEY) ?? session,
+      expiresAt: Date.now() + (r.expires_in - 30) * 1000,
+    };
+    return r.token;
+  } catch {
+    return null; // public CTF pages still work signed out
+  }
+}
+
+/** fetch against the CTF service, retrying once with a fresh token on 401. */
+async function ctfRequest(endpoint: string, options?: RequestInit, _retried = false): Promise<Response> {
+  const token = await getCtfToken();
+  const response = await fetch(`${CTF_API_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...apiHeaders(),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options?.headers,
+    },
+  });
+  if (response.status === 401 && token && !_retried) {
+    ctfToken = null;
+    return ctfRequest(endpoint, options, true);
+  }
+  return response;
+}
+
+async function ctfFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const response = await ctfRequest(endpoint, options);
+  if (!response.ok) {
+    if (response.status >= 500 || response.status === 429) {
+      track(AnalyticsEvent.API_ERROR, { endpoint, status: response.status, method: options?.method ?? "GET" });
+    }
+    const data = await response.json().catch(() => ({ error: "Request failed" }));
+    throw new ApiError(data.error || data.detail || `HTTP ${response.status}`, response.status, data);
+  }
   return response.json();
 }
 
@@ -842,55 +902,51 @@ export const api = {
   // ── CTF ───────────────────────────────────────────────────────────────────
 
   async getCtfEvents(): Promise<{ events: CtfEvent[] }> {
-    return apiFetch<{ events: CtfEvent[] }>("/api/ctf/events");
+    return ctfFetch<{ events: CtfEvent[] }>("/api/ctf/events");
   },
 
   async getCtfEvent(slug: string): Promise<CtfEventDetail> {
-    return apiFetch<CtfEventDetail>(`/api/ctf/events/${slug}`);
+    return ctfFetch<CtfEventDetail>(`/api/ctf/events/${slug}`);
   },
 
   async registerCtf(
     slug: string,
     body: { action: "solo" } | { action: "create"; name: string } | { action: "join"; invite_code: string },
   ): Promise<{ my_team: CtfTeam }> {
-    return apiFetch(`/api/ctf/events/${slug}/register`, { method: "POST", body: JSON.stringify(body) });
+    return ctfFetch(`/api/ctf/events/${slug}/register`, { method: "POST", body: JSON.stringify(body) });
   },
 
   async leaveCtf(slug: string): Promise<{ left: boolean }> {
-    return apiFetch(`/api/ctf/events/${slug}/leave`, { method: "POST" });
+    return ctfFetch(`/api/ctf/events/${slug}/leave`, { method: "POST" });
   },
 
   async getCtfChallenges(slug: string): Promise<{ challenges: CtfChallengeSummary[]; phase: CtfPhase; my_team: CtfTeam | null }> {
-    return apiFetch(`/api/ctf/events/${slug}/challenges`);
+    return ctfFetch(`/api/ctf/events/${slug}/challenges`);
   },
 
   async getCtfChallenge(slug: string, id: number): Promise<{ challenge: CtfChallengeDetail }> {
-    return apiFetch(`/api/ctf/events/${slug}/challenges/${id}`);
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}`);
   },
 
   async submitCtfFlag(slug: string, id: number, flag: string): Promise<CtfSubmitResult> {
-    return apiFetch(`/api/ctf/events/${slug}/challenges/${id}/submit`, { method: "POST", body: JSON.stringify({ flag }) });
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/submit`, { method: "POST", body: JSON.stringify({ flag }) });
   },
 
   async unlockCtfHint(slug: string, id: number, hintId: number): Promise<{ hint: CtfHint }> {
-    return apiFetch(`/api/ctf/events/${slug}/challenges/${id}/hints/${hintId}/unlock`, { method: "POST" });
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/hints/${hintId}/unlock`, { method: "POST" });
   },
 
   async getCtfScoreboard(slug: string): Promise<CtfScoreboard> {
-    return apiFetch(`/api/ctf/events/${slug}/scoreboard`);
+    return ctfFetch(`/api/ctf/events/${slug}/scoreboard`);
   },
 
   async getCtfLeaderboard(): Promise<CtfGlobalLeaderboard> {
-    return apiFetch("/api/ctf/leaderboard");
+    return ctfFetch("/api/ctf/leaderboard");
   },
 
   /** Download an attachment with the auth header (plain <a href> can't send the bearer token). */
   async downloadCtfFile(slug: string, challengeId: number, file: { id: number; name: string }): Promise<void> {
-    const token = typeof window !== "undefined" ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
-    const res = await fetch(`${API_BASE_URL}/api/ctf/events/${slug}/challenges/${challengeId}/files/${file.id}`, {
-      credentials: "include",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await ctfRequest(`/api/ctf/events/${slug}/challenges/${challengeId}/files/${file.id}`);
     if (!res.ok) throw new ApiError("Download failed", res.status);
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
@@ -898,6 +954,30 @@ export const api = {
     a.download = file.name;
     a.click();
     URL.revokeObjectURL(url);
+  },
+
+  async getCtfInstance(slug: string, id: number): Promise<{ instance: CtfInstance | null }> {
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/instance`);
+  },
+
+  async startCtfInstance(slug: string, id: number): Promise<{ instance: CtfInstance | null }> {
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/instance`, { method: "POST" });
+  },
+
+  async stopCtfInstance(slug: string, id: number): Promise<{ instance: CtfInstance | null }> {
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/instance`, { method: "DELETE" });
+  },
+
+  async getCtfWriteups(slug: string, id: number): Promise<CtfWriteups> {
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/writeups`);
+  },
+
+  async saveCtfWriteup(slug: string, id: number, content: string): Promise<CtfWriteups> {
+    return ctfFetch(`/api/ctf/events/${slug}/challenges/${id}/writeups`, { method: "PUT", body: JSON.stringify({ content }) });
+  },
+
+  async getCtfProgress(): Promise<CtfProgress> {
+    return ctfFetch("/api/ctf/me/progress");
   },
 
   async getLessonChecklist(lessonId: number): Promise<LessonChecklist> {
@@ -1626,11 +1706,15 @@ export interface CtfEventDetail {
   can_play: boolean | null;
 }
 
+export type CtfTier =
+  "noob" | "script-kiddie" | "hacker" | "pro-hacker" | "elite-hacker" | "guru" | "omniscient";
+
 export interface CtfChallengeSummary {
   id: number;
   title: string;
   category: CtfCategory;
   difficulty: CtfDifficulty;
+  tier: CtfTier;
   points: number;
   solves: number;
   solved: boolean;
@@ -1663,6 +1747,29 @@ export interface CtfChallengeDetail {
   files: { id: number; name: string; size: number | null }[];
   hints: CtfHint[];
   recent_solvers: { team: string; solved_at: string; first_blood: boolean }[];
+  has_instance?: boolean;
+}
+
+export interface CtfInstance {
+  status: "pending" | "running" | "stopping" | "stopped" | "failed";
+  connection: string;
+  expires_at: string;
+}
+
+export interface CtfWriteups {
+  can_read: boolean;
+  can_write: boolean;
+  writeups: { id: number; author: string; content: string }[];
+  mine: { content: string; is_approved: boolean } | null;
+}
+
+export interface CtfProgress {
+  score: number;
+  solved: number;
+  first_bloods: number;
+  by_category: Record<string, number>;
+  badges: { id: string; label: string }[];
+  recent: { title: string; event: string; solved_at: string }[];
 }
 
 export interface CtfSubmitResult {

@@ -18,6 +18,7 @@ import {
   CourseCardsSkeleton,
 } from "~/components/DashboardSkeleton";
 import { useAuth } from "~/lib/auth";
+import { CtfProgressCard } from "~/components/ctf/CtfProgressCard";
 import {
   api,
   type Enrollment,
@@ -255,6 +256,8 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+
+          <CtfProgressCard className="mb-8" />
 
           {/* Enrolled Courses */}
           <div className="mb-12">

@@ -70,7 +70,6 @@ INSTALLED_APPS = [
     'showcase',
     'ai_gateway',
     'analytics',
-    'ctf',
 ]
 
 MIDDLEWARE = [
@@ -191,6 +190,13 @@ REST_FRAMEWORK = {
         'otp': os.getenv('THROTTLE_OTP', '10/min' if not _TESTING else '100000/min'),
     },
 }
+
+# CTF service (separate deployment). It trusts tokens signed with this shared
+# secret; keep it different from SECRET_KEY. Empty outside DEBUG = CTF sign-in off.
+CTF_JWT_SECRET = os.getenv('CTF_JWT_SECRET', '') or (
+    'dev-only-ctf-jwt-secret-do-not-use-in-production' if DEBUG else ''
+)
+CTF_TOKEN_LIFETIME_SECONDS = int(os.getenv('CTF_TOKEN_LIFETIME_SECONDS', '300'))
 
 # JWT Configuration
 # Access tokens are short-lived now that refresh is handled by the device-bound

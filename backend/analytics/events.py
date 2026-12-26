@@ -42,10 +42,3 @@ SHOWCASE_PROJECT_SUBMITTED = 'showcase_project_submitted'
 SHOWCASE_FEEDBACK_ADDED = 'showcase_feedback_added'
 BATCH_STUDENT_ASSIGNED = 'batch_student_assigned'
 BATCH_STUDENT_REMOVED = 'batch_student_removed'
-
-# CTF
-CTF_REGISTERED = 'ctf_registered'
-CTF_TEAM_JOINED = 'ctf_team_joined'
-CTF_FLAG_SUBMITTED = 'ctf_flag_submitted'
-CTF_CHALLENGE_SOLVED = 'ctf_challenge_solved'
-CTF_HINT_UNLOCKED = 'ctf_hint_unlocked'

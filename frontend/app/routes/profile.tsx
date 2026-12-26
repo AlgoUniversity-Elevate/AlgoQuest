@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { Button, Card, CardContent, Badge, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
+import { CtfProgressCard } from "~/components/ctf/CtfProgressCard";
 import { useToast } from "~/lib/toast";
 import { api, type ProfileData, type ProfileEnrollment } from "~/lib/api";
 import { SubmitModal } from "~/components/showcase/SubmitModal";
@@ -951,6 +952,8 @@ function Overview({
           </div>
           <ActivityHeatmap data={activityHeatmap} range={range} />
         </div>
+
+        <CtfProgressCard />
 
         {/* Badges & Achievements */}
         <div>

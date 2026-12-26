@@ -1,0 +1,37 @@
+# AlgoQuest CTF service - Gunicorn Systemd Service
+# Location: /etc/systemd/system/gunicorn-ctf.service
+#
+# Commands:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gunicorn-ctf
+#   sudo systemctl status gunicorn-ctf
+#   sudo journalctl -u gunicorn-ctf -f
+
+[Unit]
+Description=AlgoQuest CTF Backend (Gunicorn)
+After=network.target
+
+[Service]
+User=appuser
+Group=www-data
+WorkingDirectory=/home/appuser/ctf-backend/backend
+Environment="PATH=/home/appuser/ctf-backend/backend/venv/bin"
+EnvironmentFile=/home/appuser/ctf-backend/.env
+# Loopback only: nginx terminates TLS and proxies /api/ctf/, /ctf-admin/, /ctf-static/
+ExecStart=/home/appuser/ctf-backend/backend/venv/bin/gunicorn \
+    --bind 127.0.0.1:8001 \
+    --workers 3 \
+    --timeout 60 \
+    --access-logfile - \
+    --error-logfile - \
+    config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
