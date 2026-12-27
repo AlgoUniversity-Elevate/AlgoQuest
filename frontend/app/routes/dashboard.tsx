@@ -196,7 +196,7 @@ export default function Dashboard() {
           {/* Welcome Section */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              Welcome back, {user?.name?.split(" ")[0]}!
+              Welcome back, {user?.name?.trim().split(/\s+/)[0] || "there"}!
             </h1>
             <p className="text-muted">
               Track your progress and continue learning.
