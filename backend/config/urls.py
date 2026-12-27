@@ -44,6 +44,8 @@ urlpatterns = [
     path('api/showcase', include('showcase.urls')),
     # Sign-in for the CTF service, which serves /api/ctf/ itself
     path('api/ctf-token', ctf_token_view, name='ctf-token'),
+    # CTF API (local dev: served by this process; prod: separate service)
+    path('api/ctf', include('ctf.urls')),
 ]
 
 if settings.DEBUG:
