@@ -21,6 +21,10 @@ DEVICE_TRANSFER_REQUESTED = 'device_transfer_requested'
 
 # Enrollment
 ENROLLMENT_CREATED = 'enrollment_created'
+REFUND_REQUESTED = 'refund_requested'
+REFUND_APPROVED = 'refund_approved'
+REFUND_REJECTED = 'refund_rejected'
+REFUND_FAILED = 'refund_failed'
 
 # Learning
 LESSON_COMPLETED = 'lesson_completed'

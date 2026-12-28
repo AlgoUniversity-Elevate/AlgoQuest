@@ -3,11 +3,12 @@
 from django.db.models import F
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from rest_framework.response import Response
 
-from .models import Enrollment
-from .serializers import EnrollmentSerializer, CreateEnrollmentSerializer
+from . import refunds as refund_service
+from .models import Enrollment, Refund
+from .serializers import EnrollmentSerializer, CreateEnrollmentSerializer, RefundSerializer
 from analytics import events, track
 from cohorts.models import Cohort
 
@@ -122,3 +123,77 @@ def enrollment_check(request):
             'enrolled': False,
             'authenticated': True,
         })
+
+
+def _refund_error_response(exc):
+    return Response({'error': str(exc), 'code': exc.code}, status=exc.http_status)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def enrollment_refund(request, enrollment_id):
+    """GET: refund eligibility for the user's enrollment. POST: request a refund."""
+    try:
+        enrollment = Enrollment.objects.select_related('cohort').get(
+            pk=enrollment_id, user=request.user
+        )
+    except Enrollment.DoesNotExist:
+        return Response({'error': 'Enrollment not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'GET':
+        e = refund_service.check_eligibility(enrollment)
+        return Response({
+            'eligible': e.eligible,
+            'reason': e.reason,
+            'progressPercent': e.progress_percent,
+            'daysLeft': e.days_left,
+            'windowDays': enrollment.cohort.refund_window_days,
+            'maxProgressPercent': enrollment.cohort.refund_max_progress_percent,
+        })
+
+    try:
+        refund = refund_service.request_refund(
+            enrollment, reason=request.data.get('reason', ''), request=request
+        )
+    except refund_service.RefundError as exc:
+        return _refund_error_response(exc)
+    return Response({'refund': RefundSerializer(refund).data}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_refunds(request):
+    qs = Refund.objects.filter(user=request.user).select_related('enrollment__cohort', 'user', 'reviewed_by')
+    return Response({'refunds': RefundSerializer(qs, many=True).data})
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def admin_refund_list(request):
+    qs = Refund.objects.select_related('enrollment__cohort', 'user', 'reviewed_by')
+    status_filter = request.query_params.get('status')
+    if status_filter:
+        qs = qs.filter(status=status_filter)
+    return Response({'refunds': RefundSerializer(qs, many=True).data})
+
+
+def _decide(request, refund_id, action):
+    try:
+        refund = action(refund_id, request.user, note=request.data.get('note', ''), request=request)
+    except Refund.DoesNotExist:
+        return Response({'error': 'Refund not found'}, status=status.HTTP_404_NOT_FOUND)
+    except refund_service.RefundError as exc:
+        return _refund_error_response(exc)
+    return Response({'refund': RefundSerializer(refund).data})
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def admin_refund_approve(request, refund_id):
+    return _decide(request, refund_id, refund_service.approve_refund)
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def admin_refund_reject(request, refund_id):
+    return _decide(request, refund_id, refund_service.reject_refund)
