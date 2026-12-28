@@ -67,8 +67,8 @@ cp .env.example .env
 python manage.py migrate
 
 # Seed data
-python manage.py seed_data           # Cohorts & pricing
 python manage.py seed_landing_content # Landing page content
+python manage.py seed_data           # Cohorts & pricing
 
 # Create admin user
 python manage.py createsuperuser
