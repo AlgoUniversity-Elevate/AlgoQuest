@@ -11,7 +11,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, phone: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, phone: string, password: string, referralCode?: string) => Promise<void>;
   logout: () => Promise<void>;
   requestOtp: (email: string) => Promise<{ message: string }>;
   loginWithOtp: (email: string, otp: string) => Promise<void>;
@@ -62,9 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.user);
   }, []);
 
-  const signup = useCallback(async (name: string, email: string, phone: string, password: string) => {
+  const signup = useCallback(async (name: string, email: string, phone: string, password: string, referralCode?: string) => {
     const { deviceUuid, fingerprintHash } = await getDeviceIdentity();
-    const response = await api.signup(name, email, phone, password, deviceUuid, fingerprintHash);
+    const response = await api.signup(name, email, phone, password, deviceUuid, fingerprintHash, referralCode);
     localStorage.setItem(AUTH_TOKEN_KEY, response.token);
     setUser(response.user);
   }, []);

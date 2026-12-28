@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Input } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
@@ -12,11 +13,14 @@ import { useToast } from "~/lib/toast";
 interface SignupFormProps {
   onSuccess?: () => void;
   onSwitchToLogin?: () => void;
+  referralCode?: string;
 }
 
-export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
+export function SignupForm({ onSuccess, onSwitchToLogin, referralCode }: SignupFormProps) {
   const { signup } = useAuth();
   const toast = useToast();
+  const [searchParams] = useSearchParams();
+  const activeReferralCode = (referralCode ?? searchParams.get("ref") ?? "").trim() || undefined;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -49,7 +53,7 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "signup" });
     try {
-      await signup(name, email, phone, password);
+      await signup(name, email, phone, password, activeReferralCode);
       toast.success("Account created! Welcome aboard.");
       onSuccess?.();
     } catch (err) {

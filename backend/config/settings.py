@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'users',
     'cohorts',
     'enrollments',
+    'referrals.apps.ReferralsConfig',
     'content',
     'batches',
     'curriculum',
