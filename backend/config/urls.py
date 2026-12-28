@@ -3,12 +3,15 @@
 """
 URL configuration for config project.
 """
-from django.contrib import admin
-from django.urls import path, include
 from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
 from django.views.static import serve
+
 from progress import views as progress_views
 from .ctf_token import ctf_token_view
+
+from .health import healthz, readyz
 
 
 def serve_media(request, path):
@@ -46,6 +49,8 @@ urlpatterns = [
     path('api/ctf-token', ctf_token_view, name='ctf-token'),
     # CTF API (local dev: served by this process; prod: separate service)
     path('api/ctf', include('ctf.urls')),
+    path('healthz', healthz, name='healthz'),
+    path('readyz', readyz, name='readyz'),
 ]
 
 if settings.DEBUG:

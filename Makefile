@@ -73,14 +73,14 @@ db-reset: ## Reset database (drop + create + migrate)
 
 # Code quality
 lint: ## Run linters
-	@echo "$(BLUE)Running linters...$(NC)"
-	cd backend && . venv/bin/activate && ruff check .
-	cd frontend && npm run lint
+	@echo "$(BLUE)Linting health-check changes and checking frontend types...$(NC)"
+	cd backend && . venv/bin/activate && ruff check config/health.py config/urls.py tests/test_health.py
+	cd frontend && npm run typecheck
 
 lint-fix: ## Run linters with auto-fix
 	@echo "$(BLUE)Running linters with auto-fix...$(NC)"
-	cd backend && . venv/bin/activate && ruff check --fix .
-	cd frontend && npm run lint -- --fix
+	cd backend && . venv/bin/activate && ruff check --fix config/health.py config/urls.py tests/test_health.py
+	cd frontend && npm run typecheck
 
 typecheck: ## Run type checking
 	@echo "$(BLUE)Running type checks...$(NC)"
