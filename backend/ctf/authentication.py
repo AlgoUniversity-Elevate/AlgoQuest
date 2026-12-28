@@ -30,5 +30,4 @@ class CTFTokenAuthentication(BaseAuthentication):
             user = User.objects.get(pk=user_id)
         except (User.DoesNotExist, ValueError):
             raise AuthenticationFailed('Invalid user.')
-        user.is_staff = claims.get('is_staff', False)
         return user, claims
