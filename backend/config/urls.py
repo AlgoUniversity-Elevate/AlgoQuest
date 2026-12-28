@@ -46,6 +46,8 @@ urlpatterns = [
     path('api/ctf-token', ctf_token_view, name='ctf-token'),
     # CTF API (local dev: served by this process; prod: separate service)
     path('api/ctf', include('ctf.urls')),
+    # RAG Lesson Assistant
+    path('api/rag', include('rag.urls')),
 ]
 
 if settings.DEBUG:

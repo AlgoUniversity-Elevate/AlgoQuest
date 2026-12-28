@@ -4,7 +4,7 @@ from django.db import migrations
 
 
 def sync_video_durations(apps, schema_editor):
-    from curriculum.models import Video
+    Video = apps.get_model('curriculum', 'Video')
     videos = Video.objects.filter(duration_seconds=0)
     for video in videos:
         video.save()
