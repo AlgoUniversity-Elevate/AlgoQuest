@@ -4,7 +4,7 @@ import json
 from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
-from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed
+from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed, VideoNote
 
 
 
@@ -273,3 +273,24 @@ class HTMLEmbedAdmin(admin.ModelAdmin):
     list_filter = ('lesson__module__cohort',)
     search_fields = ('title', 'lesson__title')
     fields = ('lesson', 'title', 'embed_html', 'order')
+
+
+@admin.register(VideoNote)
+class VideoNoteAdmin(admin.ModelAdmin):
+    list_display = ('user', 'lesson', 'content_preview', 'timestamp', 'created_at')
+    list_select_related = ('user', 'lesson')
+    search_fields = ('user__email', 'lesson__title')
+    raw_id_fields = ('user', 'lesson')
+
+    def content_preview(self, obj):
+        return obj.content[:60] + '...' if len(obj.content) > 60 else obj.content
+    content_preview.short_description = 'Note'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
