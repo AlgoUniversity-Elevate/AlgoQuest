@@ -35,6 +35,14 @@ describe("Footer Component", () => {
     expect(screen.getByText("Learn with purpose. Build with people.")).toBeInTheDocument();
   });
 
+  it("shows the contact details it is given instead of the placeholder", () => {
+    renderFooter({ contact: { email: "hello@algoquest.test", phone: "+91 98765 43210", footerTagline: "" } });
+
+    expect(screen.getByRole("link", { name: "hello@algoquest.test" })).toHaveAttribute("href", "mailto:hello@algoquest.test");
+    expect(screen.getByText("+91 98765 43210")).toBeInTheDocument();
+    expect(screen.queryByText("contact@example.com")).not.toBeInTheDocument();
+  });
+
   it("renders minimal variant when variant='minimal'", () => {
     renderFooter({ variant: "minimal" });
 
