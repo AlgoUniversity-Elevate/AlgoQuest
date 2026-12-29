@@ -46,6 +46,8 @@ urlpatterns = [
     path('api/ctf-token', ctf_token_view, name='ctf-token'),
     # CTF API (local dev: served by this process; prod: separate service)
     path('api/ctf', include('ctf.urls')),
+    # Mentor 1:1 session booking & calendar sync
+    path('api/mentorship', include('mentorship.urls')),
 ]
 
 if settings.DEBUG:
