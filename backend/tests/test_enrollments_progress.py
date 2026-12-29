@@ -1,3 +1,5 @@
+from django.contrib import admin
+from django.test import SimpleTestCase
 import datetime
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
@@ -321,3 +323,20 @@ class ProgressModelsAndViewsTests(APITestCase):
         self.assertEqual(res.data["stats"]["lessonsCompleted"], 1)
         self.assertIn("badges", res.data)
         self.assertIn("activityHeatmap", res.data)
+
+
+class BookmarkedLessonAdminTests(SimpleTestCase):
+    def test_bookmarked_lesson_is_registered_in_admin(self):
+        self.assertIn(BookmarkedLesson, admin.site._registry)
+
+    def test_bookmarked_lesson_admin_list_display(self):
+        model_admin = admin.site._registry[BookmarkedLesson]
+        self.assertEqual(model_admin.list_display, ['user', 'lesson', 'created_at'])
+
+    def test_bookmarked_lesson_admin_search_fields(self):
+        model_admin = admin.site._registry[BookmarkedLesson]
+        self.assertEqual(model_admin.search_fields, ['user__email', 'lesson__title'])
+
+    def test_bookmarked_lesson_admin_raw_id_fields(self):
+        model_admin = admin.site._registry[BookmarkedLesson]
+        self.assertEqual(model_admin.raw_id_fields, ['user', 'lesson'])
