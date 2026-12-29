@@ -4,7 +4,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from import_export import resources
 from import_export.admin import ImportExportMixin
-from .models import User, LoginAttempt, LoginOTP, PasswordResetOTP
+from .models import User, LoginAttempt, LoginOTP, PasswordResetOTP, CohortRoleAssignment
+from .admin_mixins import PlatformAdminOnlyMixin
 
 
 class UserResource(resources.ModelResource):
@@ -16,7 +17,7 @@ class UserResource(resources.ModelResource):
 
 
 @admin.register(User)
-class UserAdmin(ImportExportMixin, BaseUserAdmin):
+class UserAdmin(PlatformAdminOnlyMixin, ImportExportMixin, BaseUserAdmin):
     resource_class = UserResource
     list_display = ['email', 'first_name', 'phone', 'is_staff', 'date_joined']
     list_filter = ['is_staff', 'is_superuser', 'is_active']
@@ -29,7 +30,7 @@ class UserAdmin(ImportExportMixin, BaseUserAdmin):
 
 
 @admin.register(LoginAttempt)
-class LoginAttemptAdmin(admin.ModelAdmin):
+class LoginAttemptAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('email', 'attempts', 'last_attempt_at', 'locked_until', 'account_locked')
     list_filter = ('locked_until',)
     search_fields = ('email',)
@@ -50,7 +51,7 @@ class LoginAttemptAdmin(admin.ModelAdmin):
 
 
 @admin.register(LoginOTP)
-class LoginOTPAdmin(admin.ModelAdmin):
+class LoginOTPAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('user', 'created_at', 'expires_at', 'used', 'attempts', 'is_valid_now')
     list_filter = ('used',)
     search_fields = ('user__email',)
@@ -66,7 +67,7 @@ class LoginOTPAdmin(admin.ModelAdmin):
 
 
 @admin.register(PasswordResetOTP)
-class PasswordResetOTPAdmin(admin.ModelAdmin):
+class PasswordResetOTPAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('user', 'created_at', 'expires_at', 'used', 'attempts', 'has_reset_session', 'reset_session_expires_at')
     list_filter = ('used',)
     search_fields = ('user__email',)
@@ -79,3 +80,17 @@ class PasswordResetOTPAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(CohortRoleAssignment)
+class CohortRoleAssignmentAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
+    list_display = ('user', 'cohort', 'batch', 'role', 'assigned_by', 'created_at')
+    list_filter = ('role', 'cohort')
+    search_fields = ('user__email', 'cohort__name', 'batch__name')
+    raw_id_fields = ('user', 'assigned_by')
+    ordering = ('-created_at',)
+
+    def save_model(self, request, obj, form, change):
+        if not obj.assigned_by_id:
+            obj.assigned_by = request.user
+        super().save_model(request, obj, form, change)

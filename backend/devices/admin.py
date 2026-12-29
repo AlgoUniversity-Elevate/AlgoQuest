@@ -3,11 +3,12 @@
 from django.contrib import admin
 from django.utils import timezone
 
+from users.admin_mixins import PlatformAdminOnlyMixin
 from .models import Device, DeviceAuditLog, DeviceTransferRequest
 
 
 @admin.register(Device)
-class DeviceAdmin(admin.ModelAdmin):
+class DeviceAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('user', 'device_uuid', 'status', 'platform', 'first_seen_at', 'last_seen_at')
     list_filter = ('status', 'platform')
     search_fields = ('user__email', 'device_uuid')
@@ -28,7 +29,7 @@ class DeviceAdmin(admin.ModelAdmin):
 
 
 @admin.register(DeviceTransferRequest)
-class DeviceTransferRequestAdmin(admin.ModelAdmin):
+class DeviceTransferRequestAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('user', 'status', 'old_device', 'requested_device_uuid', 'created_at', 'reviewed_by')
     list_filter = ('status', 'created_at')
     search_fields = ('user__email', 'requested_device_uuid')
@@ -94,7 +95,7 @@ class DeviceTransferRequestAdmin(admin.ModelAdmin):
 
 
 @admin.register(DeviceAuditLog)
-class DeviceAuditLogAdmin(admin.ModelAdmin):
+class DeviceAuditLogAdmin(PlatformAdminOnlyMixin, admin.ModelAdmin):
     list_display = ('user', 'event_type', 'device', 'ip_address', 'created_at')
     list_filter = ('event_type', 'created_at')
     search_fields = ('user__email', 'ip_address')
