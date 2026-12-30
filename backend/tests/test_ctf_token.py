@@ -39,3 +39,17 @@ class CtfTokenTests(APITestCase):
     def test_unconfigured(self):
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.post('/api/ctf-token').status_code, 503)
+
+
+@override_settings(CTF_JWT_SECRET=SECRET)
+class CtfTokenIsNotAnApiCredentialTests(APITestCase):
+    """A CTF token is only for the CTF service; it must not open the main API."""
+
+    def test_ctf_token_is_rejected_by_the_main_api(self):
+        user = get_user_model().objects.create_user(
+            username='eve@x.com', email='eve@x.com', password='Pass12345!')
+        self.client.force_authenticate(user)
+        token = self.client.post('/api/ctf-token').json()['token']
+        self.client.force_authenticate(None)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(self.client.post('/api/ctf-token').status_code, 401)

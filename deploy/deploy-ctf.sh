@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-CTF_DIR="${CTF_DIR:-/home/appuser/ctf-backend}"
+CTF_DIR="${CTF_DIR:-$HOME/ctf-backend}"
 BACKEND_DIR="$CTF_DIR/backend"
 IMPORT_CHALLENGES=true
 [ "${1:-}" = "--skip-challenges" ] && IMPORT_CHALLENGES=false
@@ -12,9 +12,13 @@ log() { echo "[$(date '+%H:%M:%S')] $1"; }
 [ -f "$CTF_DIR/.env" ] || { echo "Missing $CTF_DIR/.env (see deploy/README.md)"; exit 1; }
 
 cd "$CTF_DIR"
-log "Pulling latest CTF code..."
-git fetch origin
-git reset --hard origin/main
+if [ -d .git ]; then
+    log "Pulling latest CTF code..."
+    git fetch origin
+    git reset --hard origin/main
+else
+    log "No git checkout in $CTF_DIR: using the files already there (rsync them first)"
+fi
 
 cd "$BACKEND_DIR"
 [ -d venv ] || python3 -m venv venv
@@ -32,6 +36,11 @@ python manage.py collectstatic --noinput
 if [ "$IMPORT_CHALLENGES" = true ]; then
     log "Importing challenges..."
     python manage.py import_challenges ../challenges
+fi
+# Arpanet SSH wargame: scores its levels when its secret is configured
+if [ -n "${ARPANET_SECRET:-}" ]; then
+    log "Importing Arpanet levels..."
+    python manage.py import_arpanet
 fi
 python manage.py check --deploy --fail-level ERROR
 deactivate

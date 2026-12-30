@@ -44,7 +44,8 @@ for arg in "$@"; do
 done
 
 # Configuration
-APP_DIR="/home/appuser/AlgoQuest-LMS"
+APP_DIR="${APP_DIR:-/home/appuser/AlgoQuest-LMS}"
+PM2_APP="${PM2_APP:-algoquest-frontend}"
 BACKEND_DIR="$APP_DIR/backend"
 FRONTEND_DIR="$APP_DIR/frontend"
 
@@ -118,9 +119,27 @@ if [ "$BACKEND_ONLY" = false ]; then
 
     # Restart PM2
     log "Restarting PM2..."
-    pm2 restart algoquest-frontend
+    pm2 restart "$PM2_APP"
 
     success "Frontend deployment complete"
+fi
+
+# ===================
+# CTF nginx routes (idempotent, rolls back if nginx rejects the config)
+# ===================
+SNIPPET_SRC="$APP_DIR/deploy/nginx-ctf-routes.conf"
+SNIPPET_DST="/etc/nginx/snippets/ctf-routes.conf"
+if [ -f "$SNIPPET_SRC" ] && [ -f "$SNIPPET_DST" ] && ! cmp -s "$SNIPPET_SRC" "$SNIPPET_DST"; then
+    log "Updating CTF nginx routes..."
+    sudo cp "$SNIPPET_DST" "$SNIPPET_DST.bak"
+    sudo cp "$SNIPPET_SRC" "$SNIPPET_DST"
+    if sudo nginx -t 2>/dev/null; then
+        sudo systemctl reload nginx
+        success "CTF nginx routes updated"
+    else
+        sudo cp "$SNIPPET_DST.bak" "$SNIPPET_DST"
+        warn "nginx rejected the new CTF routes; restored the previous snippet"
+    fi
 fi
 
 # ===================
@@ -137,7 +156,7 @@ else
 fi
 
 # Check PM2
-if pm2 show algoquest-frontend > /dev/null 2>&1; then
+if pm2 show "$PM2_APP" > /dev/null 2>&1; then
     PM2_STATUS=$(pm2 jlist | python3 -c "import sys,json; apps=json.load(sys.stdin); print(apps[0]['pm2_env']['status'] if apps else 'unknown')")
     if [ "$PM2_STATUS" = "online" ]; then
         success "PM2 frontend is running"
@@ -145,7 +164,7 @@ if pm2 show algoquest-frontend > /dev/null 2>&1; then
         warn "PM2 frontend status: $PM2_STATUS"
     fi
 else
-    error "PM2 frontend not found! Check: pm2 logs algoquest-frontend"
+    error "PM2 frontend not found! Check: pm2 logs $PM2_APP"
 fi
 
 # Check Nginx
@@ -162,6 +181,6 @@ echo "=========================================="
 echo ""
 echo "Useful commands:"
 echo "  View backend logs:  sudo journalctl -u gunicorn -f"
-echo "  View frontend logs: pm2 logs algoquest-frontend"
+echo "  View frontend logs: pm2 logs $PM2_APP"
 echo "  View nginx logs:    sudo tail -f /var/log/nginx/algoquest.error.log"
 echo ""
