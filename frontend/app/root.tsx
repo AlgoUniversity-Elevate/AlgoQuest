@@ -54,15 +54,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
-        {/* Restore persisted theme/color-mode before first paint to prevent flash */}
-        <script dangerouslySetInnerHTML={{ __html: `
-          try {
-            var t = localStorage.getItem('algoquest-theme');
-            var m = localStorage.getItem('algoquest-color-mode');
-            if (t) document.documentElement.setAttribute('data-theme', t);
-            if (m) document.documentElement.setAttribute('data-color-mode', m);
-          } catch(e) {}
-        `}} />
+        {/* Restore persisted theme/color-mode before first paint to prevent flash.
+            A same-origin file, not an inline script, so CSP can require script-src 'self'. */}
+        <script src="/theme-init.js" />
       </head>
       <body>
         <ThemeProvider>
