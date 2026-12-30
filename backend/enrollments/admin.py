@@ -3,6 +3,7 @@
 from django.contrib import admin
 from import_export import resources
 from import_export.admin import ImportExportModelAdmin
+from users.admin_mixins import CohortScopedAdminMixin
 from .models import Enrollment
 
 
@@ -15,7 +16,8 @@ class EnrollmentResource(resources.ModelResource):
 
 
 @admin.register(Enrollment)
-class EnrollmentAdmin(ImportExportModelAdmin):
+class EnrollmentAdmin(CohortScopedAdminMixin, ImportExportModelAdmin):
+    cohort_lookup = 'cohort_id'
     resource_class = EnrollmentResource
     list_display = ['user', 'cohort', 'status', 'amount', 'enrolled_at']
     list_filter = ['status', 'cohort']

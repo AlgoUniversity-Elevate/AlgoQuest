@@ -13,6 +13,7 @@ from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 
 from .models import Batch, BatchEnrollment, BulkEnrollmentJob, BulkEnrollmentRow
 from . import admin_bulk_views
+from users.admin_mixins import CohortScopedAdminMixin
 
 User = get_user_model()
 
@@ -116,7 +117,8 @@ import_students_from_csv.short_description = "Import students from CSV"
 # ---------------------------------------------------------------------------
 
 @admin.register(Batch)
-class BatchAdmin(admin.ModelAdmin):
+class BatchAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    batch_lookup = 'id'
     list_display = ['name', 'cohort', 'start_date', 'end_date', 'is_active', 'student_count']
     list_filter = ['cohort', 'is_active']
     search_fields = ['name', 'cohort__name']
@@ -132,7 +134,8 @@ class BatchAdmin(admin.ModelAdmin):
 # ---------------------------------------------------------------------------
 
 @admin.register(BatchEnrollment)
-class BatchEnrollmentAdmin(admin.ModelAdmin):
+class BatchEnrollmentAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    batch_lookup = 'batch_id'
     list_display = ['user_email', 'batch_name', 'cohort_name', 'enrolled_at', 'assigned_by']
     list_filter = ['batch__cohort', 'batch']
     search_fields = ['user__email', 'batch__name']

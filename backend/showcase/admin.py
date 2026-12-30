@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from django.contrib import admin
 from django.utils import timezone
+from users.admin_mixins import CohortScopedAdminMixin
+from users.rbac import can_leave_showcase_feedback
 from .models import ProjectSubmission, ProjectFeedback
 
 
@@ -12,7 +14,7 @@ class ProjectFeedbackInline(admin.TabularInline):
     fields = ['author', 'content', 'created_at']
 
     def has_add_permission(self, request, obj=None):
-        return request.user.is_staff
+        return can_leave_showcase_feedback(request.user, obj.cohort if obj else None)
 
 
 def approve_and_add_to_wall(modeladmin, request, queryset):
@@ -38,7 +40,8 @@ reject_submissions.short_description = 'Reject submissions'
 
 
 @admin.register(ProjectSubmission)
-class ProjectSubmissionAdmin(admin.ModelAdmin):
+class ProjectSubmissionAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'cohort_id'
     list_display = ['project_title', 'name', 'github_id', 'cohort', 'status', 'submitted_at', 'reviewed_by']
     list_filter = ['status', 'cohort', 'submitted_at']
     search_fields = ['project_title', 'name', 'github_id', 'email']

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -163,3 +164,68 @@ class PasswordResetOTP(models.Model):
         ordering = ['-created_at']
         verbose_name = "Password Reset OTP"
         verbose_name_plural = "Password Reset OTPs"
+
+
+class CohortRoleAssignment(models.Model):
+    ROLE_TA = 'ta'
+    ROLE_INSTRUCTOR = 'instructor'
+    ROLE_CHOICES = (
+        (ROLE_TA, 'Teaching Assistant'),
+        (ROLE_INSTRUCTOR, 'Instructor'),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='cohort_role_assignments',
+    )
+    cohort = models.ForeignKey(
+        'cohorts.Cohort',
+        on_delete=models.CASCADE,
+        related_name='role_assignments',
+    )
+    batch = models.ForeignKey(
+        'batches.Batch',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='role_assignments',
+    )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='granted_role_assignments',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'cohort_role_assignments'
+        ordering = ('-created_at',)
+        constraints = (
+            models.UniqueConstraint(
+                fields=['user', 'cohort', 'role'],
+                condition=models.Q(batch__isnull=True),
+                name='unique_cohort_level_role_assignment',
+            ),
+            models.UniqueConstraint(
+                fields=['user', 'cohort', 'batch', 'role'],
+                condition=models.Q(batch__isnull=False),
+                name='unique_batch_level_role_assignment',
+            ),
+        )
+
+    def clean(self):
+        super().clean()
+        if self.batch_id and self.cohort_id and self.batch.cohort_id != self.cohort_id:
+            raise ValidationError({'batch': 'Selected batch does not belong to the selected cohort.'})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        scope = f'{self.cohort.name} / {self.batch.name}' if self.batch_id else self.cohort.name
+        return f'{self.user.email} ({self.get_role_display()} - {scope})'

@@ -11,6 +11,9 @@ from django.urls import reverse
 from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 
+from users.admin_mixins import CohortScopedAdminMixin, PlatformAdminOnlyMixin
+from users.rbac import can_edit_pricing
+
 from .models import Cohort, PricingPlan
 
 
@@ -131,9 +134,19 @@ class PricingPlanInline(admin.TabularInline):
     fields = ['plan_id', 'name', 'badge', 'original_price', 'price', 'price_per_month', 'gst_rate', 'total', 'description', 'highlight', 'display_order']
     ordering = ['display_order']
 
+    def has_add_permission(self, request, obj=None):
+        return can_edit_pricing(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return can_edit_pricing(request.user)
+
+    def has_delete_permission(self, request, obj=None):
+        return can_edit_pricing(request.user)
+
 
 @admin.register(Cohort)
-class CohortAdmin(ImportExportModelAdmin):
+class CohortAdmin(CohortScopedAdminMixin, ImportExportModelAdmin):
+    cohort_lookup = 'id'
     resource_class = CohortResource
     list_display = ['name', 'slug', 'level', 'duration', 'price', 'enrolled_count', 'is_active']
     list_filter = ['level', 'is_active']
@@ -195,9 +208,18 @@ class CohortAdmin(ImportExportModelAdmin):
         }),
     )
 
+    def has_add_permission(self, request):
+        return can_edit_pricing(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return can_edit_pricing(request.user)
+
+    def has_delete_permission(self, request, obj=None):
+        return can_edit_pricing(request.user)
+
 
 @admin.register(PricingPlan)
-class PricingPlanAdmin(ImportExportModelAdmin):
+class PricingPlanAdmin(PlatformAdminOnlyMixin, ImportExportModelAdmin):
     resource_class = PricingPlanResource
     list_display = ['cohort', 'name', 'plan_id', 'price', 'total', 'highlight', 'display_order']
     list_filter = ['cohort', 'highlight']

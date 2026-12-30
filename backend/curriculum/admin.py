@@ -4,7 +4,8 @@ import json
 from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
-from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed
+from users.admin_mixins import CohortScopedAdminMixin
+from .models import Module, Lesson, Video, Notes, MCQ, HTMLEmbed, LessonPost, LessonReply
 
 
 
@@ -196,7 +197,8 @@ class MCQInline(admin.StackedInline):
 
 
 @admin.register(Module)
-class ModuleAdmin(admin.ModelAdmin):
+class ModuleAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'cohort_id'
     list_display = ('title', 'cohort', 'batch_label', 'order', 'is_published', 'lesson_count')
     list_filter = ('cohort', 'batches', 'is_published')
     search_fields = ('title', 'cohort__name', 'batches__name')
@@ -230,7 +232,8 @@ class ModuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(Lesson)
-class LessonAdmin(admin.ModelAdmin):
+class LessonAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'module__cohort_id'
     list_display = ('title', 'module', 'module_cohort', 'order', 'lesson_type', 'is_published', 'is_free_preview')
     list_filter = ('module__cohort', 'lesson_type', 'is_published')
     search_fields = ('title', 'module__title')
@@ -242,7 +245,8 @@ class LessonAdmin(admin.ModelAdmin):
 
 
 @admin.register(Video)
-class VideoAdmin(admin.ModelAdmin):
+class VideoAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'lesson__module__cohort_id'
     form = VideoAdminForm
     list_display = ('title', 'lesson', 'instructor', 'instructor_name_override', 'provider', 'duration_seconds', 'created_at')
     list_filter = ('provider', 'instructor')
@@ -251,7 +255,8 @@ class VideoAdmin(admin.ModelAdmin):
 
 
 @admin.register(Notes)
-class NotesAdmin(admin.ModelAdmin):
+class NotesAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'lesson__module__cohort_id'
     form = NotesAdminForm
     list_display = ('title', 'lesson', 'file_type', 'order')
     list_filter = ('file_type',)
@@ -259,7 +264,8 @@ class NotesAdmin(admin.ModelAdmin):
 
 
 @admin.register(MCQ)
-class MCQAdmin(admin.ModelAdmin):
+class MCQAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'lesson__module__cohort_id'
     form = MCQAdminForm
     list_display = ('__str__', 'lesson', 'order')
     search_fields = ('question', 'lesson__title')
@@ -267,9 +273,28 @@ class MCQAdmin(admin.ModelAdmin):
 
 
 @admin.register(HTMLEmbed)
-class HTMLEmbedAdmin(admin.ModelAdmin):
+class HTMLEmbedAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'lesson__module__cohort_id'
     form = HTMLEmbedInlineForm
     list_display = ('__str__', 'lesson', 'order', 'created_at')
     list_filter = ('lesson__module__cohort',)
     search_fields = ('title', 'lesson__title')
     fields = ('lesson', 'title', 'embed_html', 'order')
+
+
+@admin.register(LessonPost)
+class LessonPostAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'lesson__module__cohort_id'
+    list_display = ('user', 'lesson', 'is_pinned', 'edit_count', 'created_at')
+    list_filter = ('is_pinned', 'lesson__module__cohort')
+    search_fields = ('user__email', 'content', 'lesson__title')
+    ordering = ('-is_pinned', '-created_at')
+
+
+@admin.register(LessonReply)
+class LessonReplyAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'post__lesson__module__cohort_id'
+    list_display = ('user', 'post', 'edit_count', 'created_at')
+    list_filter = ('post__lesson__module__cohort',)
+    search_fields = ('user__email', 'content')
+    ordering = ('-created_at',)

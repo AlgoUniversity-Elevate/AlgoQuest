@@ -3,6 +3,7 @@
 from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
+from users.admin_mixins import CohortScopedAdminMixin
 from .models import KnowledgeBase, KnowledgeBaseSection, KnowledgeBaseArticle
 
 
@@ -144,7 +145,8 @@ class KnowledgeBaseSectionInline(admin.StackedInline):
 
 
 @admin.register(KnowledgeBase)
-class KnowledgeBaseAdmin(admin.ModelAdmin):
+class KnowledgeBaseAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'cohort_id'
     list_display = ['cohort', 'title', 'section_count', 'is_active', 'updated_at']
     list_filter = ['is_active']
     search_fields = ['cohort__name', 'title']
@@ -164,7 +166,8 @@ class KnowledgeBaseAdmin(admin.ModelAdmin):
 
 
 @admin.register(KnowledgeBaseSection)
-class KnowledgeBaseSectionAdmin(admin.ModelAdmin):
+class KnowledgeBaseSectionAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'knowledge_base__cohort_id'
     list_display = ['title', 'knowledge_base', 'order', 'article_count', 'is_active', 'updated_at']
     list_filter = ['is_active', 'knowledge_base__cohort']
     search_fields = ['title', 'knowledge_base__cohort__name']
@@ -182,7 +185,8 @@ class KnowledgeBaseSectionAdmin(admin.ModelAdmin):
 
 
 @admin.register(KnowledgeBaseArticle)
-class KnowledgeBaseArticleAdmin(admin.ModelAdmin):
+class KnowledgeBaseArticleAdmin(CohortScopedAdminMixin, admin.ModelAdmin):
+    cohort_lookup = 'section__knowledge_base__cohort_id'
     form = ArticleAdminForm
     list_display = ['title', 'section', 'order', 'is_published', 'updated_at']
     list_filter = ['is_published', 'section__knowledge_base__cohort']
