@@ -321,3 +321,25 @@ class ProgressModelsAndViewsTests(APITestCase):
         self.assertEqual(res.data["stats"]["lessonsCompleted"], 1)
         self.assertIn("badges", res.data)
         self.assertIn("activityHeatmap", res.data)
+
+    def test_profile_update_bio_max_length_allowed(self):
+        self.client.force_authenticate(user=self.user)
+        bio = "a" * 160
+
+        res = self.client.patch(reverse("profile"), {"bio": bio}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["user"]["bio"], bio)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, bio)
+
+    def test_profile_update_bio_too_long_rejected(self):
+        self.client.force_authenticate(user=self.user)
+        self.user.bio = "existing bio"
+        self.user.save()
+
+        res = self.client.patch(reverse("profile"), {"bio": "a" * 161}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "existing bio")

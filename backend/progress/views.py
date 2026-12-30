@@ -639,6 +639,9 @@ def _get_profile(request):
     })
 
 
+MAX_BIO_LENGTH = 160
+
+
 def _update_profile(request):
     user = request.user
     data = request.data
@@ -648,7 +651,13 @@ def _update_profile(request):
     if 'phone' in data:
         user.phone = data['phone']
     if 'bio' in data:
-        user.bio = data['bio']
+        bio = data['bio']
+        if isinstance(bio, str) and len(bio) > MAX_BIO_LENGTH:
+            return Response(
+                {'error': f'bio must be {MAX_BIO_LENGTH} characters or fewer'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.bio = bio
     if 'linkedinUrl' in data:
         user.linkedin_url = data['linkedinUrl']
     if 'githubUrl' in data:
