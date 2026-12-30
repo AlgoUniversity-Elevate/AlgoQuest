@@ -1,7 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, Lightbulb, Loader2, Lock, Send, Droplet, Terminal } from "lucide-react";
+import { CheckCircle2, Download, Lightbulb, Loader2, Lock, Send, Droplet, Terminal, TerminalSquare, Copy, Check } from "lucide-react";
 import { Modal, Button } from "~/components/ui";
 import { api, ApiError, type CtfChallengeDetail, type CtfPhase } from "~/lib/api";
 import { useToast } from "~/lib/toast";
@@ -9,6 +9,7 @@ import { CATEGORY_META, DIFFICULTY_META } from "~/lib/ctf";
 import { Markdown } from "./Markdown";
 import { InstancePanel } from "./InstancePanel";
 import { Writeups } from "./Writeups";
+import { TerminalPanel } from "./TerminalPanel";
 
 interface Props {
   slug: string;
@@ -24,9 +25,11 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
   const [flag, setFlag] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showTerminal, setShowTerminal] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    setCh(null); setFlag(""); setResult(null);
+    setCh(null); setFlag(""); setResult(null); setShowTerminal(false);
     if (challengeId == null) return;
     let cancelled = false;
     api.getCtfChallenge(slug, challengeId)
@@ -72,11 +75,18 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
   const cat = ch ? CATEGORY_META[ch.category] : null;
   const attemptsLeft = ch && ch.max_attempts ? Math.max(ch.max_attempts - ch.attempts, 0) : null;
 
-  return (
-    <Modal isOpen={challengeId !== null} onClose={onClose} size="lg" title={ch?.title ?? "Loading…"}>
-      {!ch ? (
-        <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted" /></div>
-      ) : (
+  const plainPasswordTier = ch && (ch.tier === "script-kiddie" || ch.tier === "hacker");
+  const sshLogin = ch?.connection_info?.startsWith("ssh ") ? ch.connection_info : null;
+
+  function copyConnection() {
+    if (!sshLogin) return;
+    navigator.clipboard.writeText(sshLogin).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  }
+
+  const body = ch && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {cat && <span className={`px-2 py-0.5 rounded-full border ${cat.color}`}>{cat.label}</span>}
@@ -90,8 +100,21 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
 
           {ch.connection_info && (
             <div className="flex items-center gap-2 rounded-lg bg-surface-3 border border-border px-3 py-2 font-mono text-xs break-all">
-              <Terminal className="w-4 h-4 shrink-0 text-muted" /> {ch.connection_info}
+              <Terminal className="w-4 h-4 shrink-0 text-muted" /> <span className="flex-1">{ch.connection_info}</span>
+              {sshLogin && (
+                <button type="button" onClick={copyConnection} title="Copy" aria-label="Copy SSH command"
+                  className="shrink-0 p-1 rounded text-muted hover:text-foreground hover:bg-surface-2 transition-colors">
+                  {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              )}
             </div>
+          )}
+
+          {sshLogin && (
+            <button type="button" onClick={() => setShowTerminal((v) => !v)}
+              className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-surface-2 transition-colors">
+              <TerminalSquare className="w-3.5 h-3.5" /> {showTerminal ? "Hide terminal" : "Open terminal here"}
+            </button>
           )}
 
           {ch.has_instance && <InstancePanel slug={slug} challengeId={ch.id} live={phase === "live"} />}
@@ -136,7 +159,7 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
           <form onSubmit={submit} className="space-y-2">
             <div className="flex gap-2">
               <input
-                value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="AQ{...}" autoComplete="off" spellCheck={false}
+                value={flag} onChange={(e) => setFlag(e.target.value)} placeholder={plainPasswordTier ? "the password you found" : "AQ{...}"} autoComplete="off" spellCheck={false}
                 disabled={ch.solved || phase !== "live" || attemptsLeft === 0} aria-label="Flag"
                 className="flex-1 min-w-0 rounded-lg bg-surface-2 border border-border px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
               />
@@ -154,6 +177,21 @@ export function ChallengeModal({ slug, challengeId, phase, onClose, onSolved }: 
 
           {(ch.solved || phase === "ended") && <Writeups key={ch.id} slug={slug} challengeId={ch.id} />}
         </div>
+  );
+
+  return (
+    <Modal isOpen={challengeId !== null} onClose={onClose} size={showTerminal ? "xl" : "lg"} title={ch?.title ?? "Loading…"}>
+      {!ch ? (
+        <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted" /></div>
+      ) : showTerminal ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:h-[70vh]">
+          <div className="overflow-y-auto pr-1 lg:h-full">{body}</div>
+          <div className="lg:h-full">
+            <TerminalPanel />
+          </div>
+        </div>
+      ) : (
+        body
       )}
     </Modal>
   );

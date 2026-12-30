@@ -1735,6 +1735,7 @@ export interface CtfChallengeDetail {
   title: string;
   category: CtfCategory;
   difficulty: CtfDifficulty;
+  tier: CtfTier;
   description: string;
   author: string;
   tags: string[];
