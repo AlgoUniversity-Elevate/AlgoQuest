@@ -321,3 +321,56 @@ class ProgressModelsAndViewsTests(APITestCase):
         self.assertEqual(res.data["stats"]["lessonsCompleted"], 1)
         self.assertIn("badges", res.data)
         self.assertIn("activityHeatmap", res.data)
+
+    def test_profile_update_rejects_invalid_urls(self):
+        self.client.force_authenticate(user=self.user)
+
+        for field, bad_value in [
+            ("githubUrl", "notaurl"),
+            ("linkedinUrl", "notaurl"),
+            ("websiteUrl", "javascript:alert(1)"),
+            ("websiteUrl", "ftp://example.com"),
+        ]:
+            res = self.client.patch(
+                reverse("profile"),
+                {field: bad_value, "name": "Should Not Persist"},
+                format="json",
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.github_url, "")
+        self.assertEqual(self.user.linkedin_url, "")
+        self.assertEqual(self.user.website_url, "")
+        self.assertNotEqual(self.user.first_name, "Should Not Persist")
+
+    def test_profile_update_saves_http_urls_and_clears_empty_string(self):
+        self.client.force_authenticate(user=self.user)
+
+        res = self.client.patch(
+            reverse("profile"),
+            {
+                "githubUrl": "https://github.com/example",
+                "linkedinUrl": "https://www.linkedin.com/in/example",
+                "websiteUrl": "http://example.com",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["user"]["githubUrl"], "https://github.com/example")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.github_url, "https://github.com/example")
+        self.assertEqual(self.user.linkedin_url, "https://www.linkedin.com/in/example")
+        self.assertEqual(self.user.website_url, "http://example.com")
+
+        # Empty string clears each field
+        res_clear = self.client.patch(
+            reverse("profile"),
+            {"githubUrl": "", "linkedinUrl": "", "websiteUrl": ""},
+            format="json",
+        )
+        self.assertEqual(res_clear.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.github_url, "")
+        self.assertEqual(self.user.linkedin_url, "")
+        self.assertEqual(self.user.website_url, "")
