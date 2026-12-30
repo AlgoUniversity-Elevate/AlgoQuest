@@ -21,6 +21,7 @@ Group=ctfterm
 # Loopback only: nginx proxies /ctf-term/ to this port over a websocket.
 ExecStart=/usr/local/bin/ttyd \
     --interface 127.0.0.1 --port 7681 \
+    --writable \
     --max-clients 40 \
     --client-option disableLeaveAlert=true \
     -t titleFixed="AlgoQuest Wargame Terminal" \
