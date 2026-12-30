@@ -1,6 +1,7 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { Fragment, type ReactNode } from "react";
+import { Target } from "lucide-react";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -45,18 +46,29 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ""));
       blocks.push(<ul key={k++} className="list-disc pl-5 space-y-1">{items.map((it, j) => <li key={j}>{inline(it, `l${k}-${j}`)}</li>)}</ul>);
     } else if (/^#{1,3}\s+/.test(line)) {
-      blocks.push(<h4 key={k++} className="font-semibold text-foreground">{inline(line.replace(/^#{1,3}\s+/, ""), `h${k}`)}</h4>);
+      blocks.push(
+        <h4 key={k++} className="pt-1 text-[0.7rem] font-semibold uppercase tracking-wider text-muted border-t border-border/60 first:border-t-0 first:pt-0">
+          {inline(line.replace(/^#{1,3}\s+/, ""), `h${k}`)}
+        </h4>,
+      );
       i++;
     } else if (line.trim() === "") {
       i++;
     } else {
       const para: string[] = [];
       while (i < lines.length && lines[i].trim() !== "" && !lines[i].startsWith("```") && !/^\s*[-*]\s+/.test(lines[i]) && !/^#{1,3}\s+/.test(lines[i])) para.push(lines[i++]);
-      blocks.push(
-        <p key={k++}>
-          {para.map((p, j) => <Fragment key={j}>{j > 0 && <br />}{inline(p, `p${k}-${j}`)}</Fragment>)}
-        </p>,
-      );
+      const body = <>{para.map((p, j) => <Fragment key={j}>{j > 0 && <br />}{inline(p, `p${k}-${j}`)}</Fragment>)}</>;
+      // A "**Goal.**" lead paragraph (the convention used by the wargame levels) gets its own callout.
+      if (/^\*\*Goal\.\*\*/.test(para[0] ?? "")) {
+        blocks.push(
+          <div key={k++} className="flex gap-2.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5 text-foreground">
+            <Target className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
+            <p>{body}</p>
+          </div>,
+        );
+      } else {
+        blocks.push(<p key={k++}>{body}</p>);
+      }
     }
   }
   return <div className={`space-y-3 text-sm leading-relaxed text-muted ${className}`}>{blocks}</div>;

@@ -1,0 +1,39 @@
+# AlgoQuest CTF in-page terminal - ttyd, wrapping SSH into the Arpanet wargame container.
+# Location: /etc/systemd/system/ttyd.service
+#
+# ttyd itself never runs as root and is given no command but the wrapper script below,
+# so it can start that script and nothing else. The wrapper is in turn the login shell
+# of "ctfterm", an account with no password, no sudo rights and no SSH access of its own
+# to this host (see deploy/README.md for the one-time setup).
+#
+# Commands:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ttyd
+#   sudo journalctl -u ttyd -f
+
+[Unit]
+Description=AlgoQuest CTF in-page terminal (ttyd)
+After=network.target gunicorn-ctf.service
+
+[Service]
+User=ctfterm
+Group=ctfterm
+# Loopback only: nginx proxies /ctf-term/ to this port over a websocket.
+ExecStart=/usr/local/bin/ttyd \
+    --interface 127.0.0.1 --port 7681 \
+    --max-clients 40 \
+    --client-option disableLeaveAlert=true \
+    -t titleFixed="AlgoQuest Wargame Terminal" \
+    -t 'theme={"background": "#0a0a0a"}' \
+    /home/ctfterm/ctf-term-wrapper.sh
+Restart=always
+RestartSec=3
+# Hardening: this unit already runs unprivileged; these just narrow it further.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/ctfterm
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
