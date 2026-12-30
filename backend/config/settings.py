@@ -70,7 +70,6 @@ INSTALLED_APPS = [
     'showcase',
     'ai_gateway',
     'analytics',
-    'ctf',
 ]
 
 MIDDLEWARE = [
@@ -176,7 +175,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 _TESTING = 'test' in sys.argv or 'pytest' in sys.modules
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'ctf.authentication.CTFTokenAuthentication',
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     # Secure by default: every view requires authentication unless it
@@ -199,11 +197,6 @@ CTF_JWT_SECRET = os.getenv('CTF_JWT_SECRET', '') or (
     'dev-only-ctf-jwt-secret-do-not-use-in-production' if DEBUG else ''
 )
 CTF_TOKEN_LIFETIME_SECONDS = int(os.getenv('CTF_TOKEN_LIFETIME_SECONDS', '300'))
-
-# Arpanet wargame container. ARPANET_HOST is the public hostname players SSH into;
-# ARPANET_SECRET must match the secret the Docker image was built with.
-ARPANET_HOST = os.getenv('ARPANET_HOST', 'localhost')
-ARPANET_SECRET = os.getenv('ARPANET_SECRET', '')
 
 # JWT Configuration
 # Access tokens are short-lived now that refresh is handled by the device-bound
