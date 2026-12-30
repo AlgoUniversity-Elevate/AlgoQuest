@@ -15,7 +15,7 @@ interface FooterProps {
 }
 
 export function Footer({ variant = "default" }: FooterProps) {
-  const year = 2026;
+  const year = new Date().getFullYear();
 
   if (variant === "minimal") {
     return (
@@ -38,7 +38,7 @@ export function Footer({ variant = "default" }: FooterProps) {
             <p className="text-muted text-sm leading-relaxed mb-6">
               Make your next move in software engineering with guided learning, practical work, and a community beside you.
             </p>
-            
+
             {/* AlgoUniversity logo image only */}
             <div>
               <Link to="/" className="inline-block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
@@ -49,7 +49,7 @@ export function Footer({ variant = "default" }: FooterProps) {
 
           {/* Right Navigation & Contact Columns */}
           <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12">
-            
+
             {/* EXPLORE */}
             <div>
               <h4 className="text-xs uppercase tracking-[0.15em] text-foreground font-semibold mb-4">

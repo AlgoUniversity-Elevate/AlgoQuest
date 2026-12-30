@@ -15,6 +15,7 @@ function renderFooter(props: React.ComponentProps<typeof Footer> = {}) {
 }
 
 describe("Footer Component", () => {
+  const currentYear = new Date().getFullYear();
   it("renders default footer with columns, explore links, and contact information", () => {
     renderFooter();
 
@@ -31,14 +32,14 @@ describe("Footer Component", () => {
     expect(screen.getByText("Contact")).toBeInTheDocument();
     expect(screen.getByText("contact@example.com")).toBeInTheDocument();
 
-    expect(screen.getByText(/2026 AlgoQuest/i)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${currentYear} AlgoQuest`, "i"))).toBeInTheDocument();
     expect(screen.getByText("Learn with purpose. Build with people.")).toBeInTheDocument();
   });
 
   it("renders minimal variant when variant='minimal'", () => {
     renderFooter({ variant: "minimal" });
 
-    expect(screen.getByText(/2026 AlgoQuest/i)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${currentYear} AlgoQuest`, "i"))).toBeInTheDocument();
     expect(screen.queryByText("Explore")).not.toBeInTheDocument();
     expect(screen.queryByText("Contact")).not.toBeInTheDocument();
   });
