@@ -1,8 +1,9 @@
 // Copyright 2026 AlgoUniversity YC S21
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useEffect } from "react";
-import { Link, useLoaderData } from "react-router";
-import { api, type Cohort, type PricingPlan, type Enrollment, type Instructor, type Testimonial, type FAQ, type PainPoint, type Transformation, type Achievement, type LandingPageContent } from "~/lib/api";
+import { Link, useLoaderData, useNavigate } from "react-router";
+import { api, ApiError, type Cohort, type PricingPlan, type Enrollment, type Instructor, type Testimonial, type FAQ, type PainPoint, type Transformation, type Achievement, type LandingPageContent } from "~/lib/api";
+import { openRazorpayCheckout } from "~/lib/razorpay";
 import { useAuth } from "~/lib/auth";
 import { useTheme } from "~/lib/theme";
 import { AuthModal, UserMenu } from "~/components/auth";
@@ -818,6 +819,7 @@ interface EnrollModalProps {
 }
 
 function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequired, onClose }: EnrollModalProps) {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<EnrollStatus>('idle');
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -838,6 +840,35 @@ function EnrollModal({ cohort, selectedPlan, user, isAuthenticated, onAuthRequir
     setErrorMessage("");
 
     try {
+      if (selectedPlan.total > 0) {
+        let order;
+        try {
+          order = await api.createPaymentOrder({
+            cohortId: cohort.id,
+            planId: selectedPlan.id,
+          });
+        } catch (error) {
+          // Payments are optional; keep the free enrollment path when disabled.
+          if (!(error instanceof ApiError) || error.status !== 503) {
+            throw error;
+          }
+          await api.createEnrollment({ cohortId: cohort.id, cohortSlug: cohort.slug });
+          track(AnalyticsEvent.CHECKOUT_COMPLETED, checkoutProps);
+          setStatus('success');
+          return;
+        }
+
+        const payment = await openRazorpayCheckout(order, {
+          name: cohort.name,
+          description: selectedPlan.name,
+          prefill: { name: user.name, email: user.email, contact: user.phone },
+        });
+        const result = await api.verifyPayment(payment);
+        track(AnalyticsEvent.CHECKOUT_COMPLETED, checkoutProps);
+        navigate(result.redirectUrl || `/cohort/${cohort.slug}/hub`);
+        return;
+      }
+
       await api.createEnrollment({ cohortId: cohort.id, cohortSlug: cohort.slug });
       track(AnalyticsEvent.CHECKOUT_COMPLETED, checkoutProps);
       setStatus('success');

@@ -10,6 +10,7 @@ from .models import Enrollment
 from .serializers import EnrollmentSerializer, CreateEnrollmentSerializer
 from analytics import events, track
 from cohorts.models import Cohort
+from payments.services import is_paid_cohort, payments_enabled
 
 
 @api_view(['GET', 'POST'])
@@ -51,6 +52,12 @@ def enrollments_view(request):
                 return Response(
                     {'error': 'Already enrolled in this cohort'},
                     status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if payments_enabled() and is_paid_cohort(cohort):
+                return Response(
+                    {'error': 'This cohort requires payment. Use the checkout flow to enroll.'},
+                    status=status.HTTP_403_FORBIDDEN
                 )
 
             enrollment = Enrollment.objects.create(
