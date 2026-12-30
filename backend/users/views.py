@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 import logging
 import uuid
+from django.core.exceptions import ValidationError as DjangoValidationError
+from .validators import BreachedPasswordValidator
 from datetime import timedelta
 
 from django.conf import settings
@@ -292,6 +294,11 @@ def reset_password_view(request):
 
     if len(password) < 6:
         return Response({'error': 'Password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        BreachedPasswordValidator().validate(password)
+    except DjangoValidationError as e:
+        return Response({'error': e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     user = reset_token.user
     user.set_password(password)
@@ -689,6 +696,11 @@ def password_reset_set_password_view(request):
 
     if password != confirm_password:
         return Response({'error': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        BreachedPasswordValidator().validate(password)
+    except DjangoValidationError as e:
+        return Response({'error': e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     user = otp_record.user
     user.set_password(password)
