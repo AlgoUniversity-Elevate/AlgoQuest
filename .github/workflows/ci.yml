@@ -149,6 +149,25 @@ jobs:
       - name: Wait for servers to be ready
         run: npx --yes wait-on -t 60000 http-get://localhost:8000/api/cohorts http://localhost:3000
 
+      - name: Run visual regression tests
+        working-directory: testing/e2e
+        env:
+          BASE_URL: http://localhost:3000
+          TEST_USER_EMAIL: testuser@example.com
+          TEST_USER_PASSWORD: TestPass123!
+          TEST_COHORT_SLUG: system-design
+        run: npm run test:visual -- --update-snapshots=none
+
+      - name: Upload visual regression results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-results
+          path: |
+            testing/e2e/test-results/**/*.png
+            testing/e2e/playwright-report/
+          retention-days: 7
+
       - name: Run e2e tests
         working-directory: testing/e2e
         env:
@@ -156,7 +175,7 @@ jobs:
           TEST_USER_EMAIL: testuser@example.com
           TEST_USER_PASSWORD: TestPass123!
           TEST_COHORT_SLUG: system-design
-        run: npm test
+        run: npm run test:e2e
 
       - name: Show server logs on failure
         if: failure()
