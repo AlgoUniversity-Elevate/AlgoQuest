@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { api } from "~/lib/api";
 import { useToast } from "~/lib/toast";
 import { BrandLogo } from "~/components/ui/BrandLogo";
+import { Eye, EyeOff } from "lucide-react";
 
 const PWD_RESET_TOKEN_KEY = "pwd_reset_token";
 
@@ -23,6 +24,8 @@ export default function ResetPassword() {
   const [tokenChecked, setTokenChecked] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [clientError, setClientError] = useState("");
   const [apiError, setApiError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -71,12 +74,12 @@ export default function ResetPassword() {
 
   if (!resetToken) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="text-center">
-          <p className="text-gray-300 mb-4">Your reset session has expired or is invalid.</p>
+          <p className="text-muted mb-4">Your reset session has expired or is invalid.</p>
           <Link
             to="/forgot-password"
-            className="text-indigo-400 hover:text-indigo-300 text-sm transition-colors"
+            className="text-foreground underline decoration-primary hover:text-muted text-sm transition-colors"
           >
             Request a new reset code
           </Link>
@@ -86,60 +89,86 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link to="/">
-            <BrandLogo size="auth" surface="dark" className="mx-auto mb-6" />
+            <BrandLogo size="auth" className="mx-auto mb-6" />
           </Link>
-          <h1 className="text-2xl font-bold text-white mb-2">Set a new password</h1>
-          <p className="text-sm text-gray-400">Choose a strong password for your account.</p>
+          <h1 className="text-2xl font-bold text-foreground mb-2">Set a new password</h1>
+          <p className="text-sm text-muted">Choose a strong password for your account.</p>
         </div>
 
-        <div className="bg-[#1a1a1a] border border-gray-800 rounded-2xl p-8">
+        <div className="bg-surface-1 border border-border rounded-2xl p-8">
           <form onSubmit={handleSubmit} className="space-y-4">
             {(clientError || apiError) && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+              <div className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-sm">
                 {clientError || apiError}
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-300">New password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                autoComplete="new-password"
-                className="w-full px-4 py-2.5 rounded-lg bg-[#0f0f0f] border border-gray-700
-                           text-white placeholder-gray-600 text-sm
-                           focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              />
+              <label htmlFor="new-password" className="block text-sm font-medium text-foreground">
+                New password
+              </label>
+              <div className="relative">
+                <input
+                  id="new-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  autoComplete="new-password"
+                  className="w-full px-4 py-2.5 pr-10 rounded-lg bg-surface-2 border border-border
+                             text-foreground placeholder:text-muted text-sm
+                             focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Hide new password" : "Show new password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-300">Confirm password</label>
-              <input
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat your new password"
-                autoComplete="new-password"
-                className="w-full px-4 py-2.5 rounded-lg bg-[#0f0f0f] border border-gray-700
-                           text-white placeholder-gray-600 text-sm
-                           focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              />
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-foreground">
+                Confirm password
+              </label>
+              <div className="relative">
+                <input
+                  id="confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat your new password"
+                  autoComplete="new-password"
+                  className="w-full px-4 py-2.5 pr-10 rounded-lg bg-surface-2 border border-border
+                             text-foreground placeholder:text-muted text-sm
+                             focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((value) => !value)}
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500
+              className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover
                          disabled:opacity-60 disabled:cursor-not-allowed
-                         text-white text-sm font-semibold transition-colors"
+                         text-primary-foreground text-sm font-semibold transition-colors"
             >
               {isLoading ? "Saving…" : "Set New Password"}
             </button>
@@ -147,15 +176,15 @@ export default function ResetPassword() {
             <button
               type="button"
               onClick={handleSkip}
-              className="w-full text-center text-xs text-gray-500 hover:text-gray-300 transition-colors"
+              className="w-full text-center text-xs text-muted hover:text-foreground transition-colors"
             >
               Skip for now (you'll need to reset again to log in)
             </button>
           </form>
         </div>
 
-        <p className="mt-6 text-center text-sm text-gray-500">
-          <Link to="/" className="text-gray-400 hover:text-gray-200 transition-colors">
+        <p className="mt-6 text-center text-sm text-muted">
+          <Link to="/" className="text-muted hover:text-foreground transition-colors">
             &larr; Back to login
           </Link>
         </p>
