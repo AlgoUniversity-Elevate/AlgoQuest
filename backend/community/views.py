@@ -1,3 +1,5 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -40,7 +42,7 @@ def _serialize_thread(thread):
         'acceptedReplyId': thread.accepted_reply_id,
         'author': {'id': thread.author_id, 'name': _user_name(thread.author)},
         'createdAt': thread.created_at,
-        'replies': [_serialize_reply(reply) for reply in thread.replies.select_related('author').all()],
+        'replies': [_serialize_reply(reply) for reply in thread.replies.all()],
     }
 
 
@@ -51,7 +53,11 @@ def threads(request, cohort_slug):
     if error:
         return error
     if request.method == 'GET':
-        qs = CommunityThread.objects.filter(cohort=cohort).select_related('author', 'accepted_reply')
+        qs = (
+            CommunityThread.objects.filter(cohort=cohort)
+            .select_related('author', 'accepted_reply')
+            .prefetch_related('replies__author')
+        )
         return Response({'threads': [_serialize_thread(t) for t in qs]})
 
     title = (request.data.get('title') or '').strip()

@@ -1,3 +1,5 @@
+# Copyright 2026 AlgoUniversity YC S21
+# SPDX-License-Identifier: Apache-2.0
 from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
@@ -19,6 +21,7 @@ class Migration(migrations.Migration):
                 ('body', models.TextField()),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
             ],
+            options={'ordering': ['created_at']},
         ),
         migrations.CreateModel(
             name='CommunityThread',
