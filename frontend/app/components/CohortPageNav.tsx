@@ -15,6 +15,7 @@ import {
   Sun,
   Moon,
   Bookmark,
+  MessageCircle,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "~/lib/theme";
@@ -27,6 +28,7 @@ export type CohortNavTab =
   | "roadmap"
   | "leaderboard"
   | "knowledge-base"
+  | "community"
   | "notes"
   | "bookmarks";
 
@@ -47,6 +49,7 @@ const NAV_ITEMS: CohortNavItem[] = [
 // Grouped under the Resources dropdown — always rendered, never hideable, identical on every page.
 const RESOURCE_ITEMS: CohortNavItem[] = [
   { tab: "knowledge-base", label: "Knowledge Base", to: (slug) => `/cohort/${slug}/knowledge-base`, icon: BookOpen },
+  { tab: "community", label: "Community", to: (slug) => `/cohort/${slug}/community`, icon: MessageCircle },
   { tab: "notes", label: "My Notes", to: (slug) => `/cohort/${slug}/notes`, icon: StickyNote },
   { tab: "bookmarks", label: "Bookmarks", to: (slug) => `/cohort/${slug}/bookmarks`, icon: Bookmark },
 ];

@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'curriculum',
     'progress',
     'knowledge_base',
+    'community',
     'security',
     'devices',
     'showcase',
