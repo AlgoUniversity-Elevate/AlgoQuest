@@ -13,7 +13,7 @@ export default defineConfig({
     exclude: ["node_modules", "build", ".cache"],
     coverage: {
       provider: "v8",
-      reporter: ["text", "html", "lcov"],
+      reporter: ["text", "html", "lcov", "json-summary"],
       reportsDirectory: "../testing/coverage/frontend",
       include: ["app/**/*.{ts,tsx}"],
       exclude: [
@@ -21,7 +21,6 @@ export default defineConfig({
         "app/**/*.test.{ts,tsx}",
         "app/**/*.spec.{ts,tsx}",
         "app/welcome/**",
-        "app/routes/**",
         "app/root.tsx",
         "app/entry.client.tsx",
         "app/entry.server.tsx",

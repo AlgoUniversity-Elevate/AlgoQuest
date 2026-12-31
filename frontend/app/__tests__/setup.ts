@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom";
+import { server } from "./msw/server";
 
 // Mock window.scrollY, scrollTo, and related APIs that jsdom doesn't implement
 Object.defineProperty(window, "scrollY", { value: 0, writable: true });
@@ -21,3 +22,7 @@ beforeAll(() => {
 afterAll(() => {
   console.error = originalError;
 });
+
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
