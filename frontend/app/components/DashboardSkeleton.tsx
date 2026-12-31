@@ -55,7 +55,7 @@ export function DashboardSkeleton() {
     <div className="min-h-screen bg-background">
       <div className="bg-surface-1 border-b border-border">
         <Container>
-          <div className="py-6">
+          <div className="h-16 flex items-center">
             <SkeletonBox className="h-8 w-40" />
           </div>
         </Container>

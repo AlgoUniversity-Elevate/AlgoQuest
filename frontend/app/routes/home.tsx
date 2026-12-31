@@ -4,9 +4,8 @@ import { useState, useEffect } from "react";
 import { useLoaderData, Link } from "react-router";
 import { api, type Cohort } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import { Footer } from "~/components/layout";
+import { Footer, Navbar } from "~/components/layout";
 import {
-  Navbar,
   EditorialHero,
   StatsStrip,
   ChoosePathSection,
@@ -47,6 +46,13 @@ export function meta() {
   ];
 }
 
+const HOME_NAV_LINKS = [
+  { label: "Programs", href: "#programs" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "Learning model", href: "#learning-model" },
+  { label: "FAQ", href: "#faq" },
+];
+
 export default function Home() {
   const { cohorts: allCohorts, content } = useLoaderData<typeof loader>();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -80,7 +86,7 @@ export default function Home() {
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
 
       {/* 1. Navbar / Header */}
-      <Navbar />
+      <Navbar showPromoBanner navLinks={HOME_NAV_LINKS} />
 
       {/* 3. Hero */}
       <EditorialHero stats={content?.stats} />

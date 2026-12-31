@@ -20,7 +20,7 @@ vi.mock("~/components/GlobalSearch", () => ({
   GlobalSearch: () => <div data-testid="global-search" />,
 }));
 
-vi.mock("~/components/auth", () => ({
+vi.mock("~/components/auth/UserMenu", () => ({
   UserMenu: () => <div data-testid="user-menu" />,
 }));
 
@@ -65,7 +65,7 @@ describe("CohortPageNav Component", () => {
 
     expect(screen.getByText("Dev Season 2026")).toBeInTheDocument();
     expect(screen.getByAltText("AlgoUniversity")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Toggle color mode" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /switch to (light|dark) theme/i })).toBeInTheDocument();
     expect(screen.getByTestId("global-search")).toBeInTheDocument();
   });
 

@@ -11,7 +11,7 @@ const LOGO_HEIGHT = 343;
 // height to stay legible — don't go below `inline`.
 const SIZES = {
   /** Site headers / navbars */
-  nav: "h-10 md:h-11",
+  nav: "h-8 sm:h-10 md:h-11",
   /** Footer brand block */
   footer: "h-12 md:h-14",
   /** Sign-in, sign-up, password flows */

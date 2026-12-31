@@ -72,7 +72,7 @@ export function UserMenu() {
             <User className="w-3.5 h-3.5 text-primary" />
           </div>
         )}
-        <span className="text-sm font-semibold text-foreground max-w-[120px] truncate">
+        <span className="hidden sm:inline text-sm font-semibold text-foreground max-w-[120px] truncate">
           {user.name}
         </span>
         <ChevronDown

@@ -57,13 +57,19 @@ import { api } from "~/lib/api";
 
 const mockUser = { id: "1", email: "user@example.com", name: "Alice", phone: "", avatar: "" };
 
-function Wrapper({ initialPath = "/" }: { initialPath?: string }) {
+function Wrapper({
+  initialPath = "/",
+  props = {},
+}: {
+  initialPath?: string;
+  props?: React.ComponentProps<typeof Navbar>;
+}) {
   return (
     <MemoryRouter initialEntries={[initialPath]}>
       <ToastProvider>
         <ThemeProvider>
           <AuthProvider>
-            <Navbar />
+            <Navbar {...props} />
           </AuthProvider>
         </ThemeProvider>
       </ToastProvider>
@@ -143,5 +149,58 @@ describe("Navbar", () => {
     await user.click(screen.getByRole("button", { name: /open menu/i }));
     const logInLinks = screen.getAllByRole("link", { name: /log in/i });
     expect(logInLinks.length).toBeGreaterThan(0);
+  });
+
+  it("uses static sticky positioning across pages", async () => {
+    render(<Wrapper />);
+    const header = await screen.findByRole("banner");
+    expect(header).toHaveClass("sticky", "top-0");
+    expect(header).not.toHaveClass("fixed");
+  });
+
+  it("renders promo banner only when showPromoBanner is true", async () => {
+    const { rerender } = render(<Wrapper />);
+    await waitFor(() =>
+      expect(screen.queryByText(/limited seats available/i)).not.toBeInTheDocument()
+    );
+
+    rerender(<Wrapper props={{ showPromoBanner: true }} />);
+    expect(screen.getByText(/limited seats available/i)).toBeInTheDocument();
+  });
+
+  it("renders contextLabel, rightActions, and subNav slots", async () => {
+    render(
+      <Wrapper
+        props={{
+          contextLabel: "System Design Cohort",
+          rightActions: <span data-testid="right-action">Action</span>,
+          subNav: <nav aria-label="Secondary nav">Sub Link</nav>,
+        }}
+      />
+    );
+    expect(await screen.findByText("System Design Cohort")).toBeInTheDocument();
+    expect(screen.getByTestId("right-action")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Secondary nav" })).toBeInTheDocument();
+  });
+
+  it("invokes onSignInClick when provided instead of linking to /signin", async () => {
+    const user = userEvent.setup();
+    const onSignInClick = vi.fn();
+    render(<Wrapper props={{ onSignInClick }} />);
+    const loginBtn = await screen.findByRole("button", { name: /log in/i });
+    await user.click(loginBtn);
+    expect(onSignInClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes mobile menu on Escape key", async () => {
+    const user = userEvent.setup();
+    render(<Wrapper />);
+    const openBtn = await screen.findByRole("button", { name: /open menu/i });
+    await user.click(openBtn);
+    expect(screen.getByRole("button", { name: /close menu/i })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /open menu/i })).toBeInTheDocument()
+    );
   });
 });

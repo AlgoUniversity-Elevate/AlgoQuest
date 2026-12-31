@@ -6,13 +6,9 @@ import { motion, AnimatePresence } from "motion/react";
 import { ChevronDown, Mail, MessageCircle } from "lucide-react";
 import { Container, Badge, Button } from "~/components/ui";
 import { ScrollReveal } from "~/components/animations";
-import { Footer } from "~/components/layout";
+import { Footer, Navbar } from "~/components/layout";
 import { api } from "~/lib/api";
 import { cn } from "~/lib/utils";
-import { useAuth } from "~/lib/auth";
-import { UserMenu } from "~/components/auth";
-import { useTheme } from "~/lib/theme";
-import { BrandLogo } from "~/components/ui/BrandLogo";
 
 export async function loader() {
   const content = await api.getLandingPageContent().catch(() => null);
@@ -143,9 +139,6 @@ export default function FAQPage() {
   const { faqs: apiFaqs } = useLoaderData<typeof loader>();
   const [activeCategory, setActiveCategory] = useState<Category>("All");
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { colorMode } = useTheme();
-  const isDark = colorMode === "dark";
 
   const faqList = (apiFaqs && apiFaqs.length > 0 ? apiFaqs : fallbackFaqs) as FAQ[];
   const filtered =
@@ -159,31 +152,7 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header
-        className={cn(
-          "backdrop-blur-lg border-b sticky top-0 z-50",
-          isDark
-            ? "bg-zinc-900/90 border-zinc-800"
-            : "bg-white/90 border-zinc-200"
-        )}
-      >
-        <Container>
-          <div className={cn("flex items-center justify-between h-16", isDark && "force-dark")}>
-            <Link to="/">
-              <BrandLogo size="nav" />
-            </Link>
-            {!authLoading && (
-              isAuthenticated ? (
-                <UserMenu />
-              ) : (
-                <Link to="/signin">
-                  <Button variant="ghost" size="sm">Sign In</Button>
-                </Link>
-              )
-            )}
-          </div>
-        </Container>
-      </header>
+      <Navbar />
 
       {/* Hero */}
       <section className="relative py-20 sm:py-28 overflow-hidden">
@@ -214,7 +183,7 @@ export default function FAQPage() {
       </section>
 
       {/* Category Tabs */}
-      <div className="border-b border-border bg-surface-1/50 sticky top-16 z-40 backdrop-blur-sm">
+      <div className="border-b border-border bg-surface-1/50 sticky top-16 z-30 backdrop-blur-sm">
         <Container>
           <div className="flex items-center gap-1 overflow-x-auto py-3 no-scrollbar">
             {categories.map((cat) => (

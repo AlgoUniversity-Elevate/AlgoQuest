@@ -101,20 +101,26 @@ export default function CohortHub() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" showPageNav={false} />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
 
   if (error || !cohort) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-500 mb-4">{error ?? "Cohort not found."}</p>
-          <Link to="/dashboard" className="text-primary underline text-sm">
-            Back to Dashboard
-          </Link>
+      <div className="min-h-screen bg-background flex flex-col">
+        <CohortPageNav slug={slug!} cohortName="" showPageNav={false} />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <p className="text-red-500 mb-4">{error ?? "Cohort not found."}</p>
+            <Link to="/dashboard" className="text-primary underline text-sm">
+              Back to Dashboard
+            </Link>
+          </div>
         </div>
       </div>
     );
