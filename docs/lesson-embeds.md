@@ -1,0 +1,5 @@
+# Lesson HTML Embeds
+
+Instructors may add external `<iframe>` embeds (Loom, Figma, CodeSandbox, Google Forms, YouTube) or static HTML in Django Admin (**Curriculum → Lessons → HTML Embeds**).
+- **Allowed:** `<iframe src="https://...">` (`title`, `width`, `height`, `allow`, `allowfullscreen`, `frameborder`, `loading`, `referrerpolicy`, layout `style`), text/lists/tables (`div`, `span`, `p`, `h1`–`h6`, `code`, `pre`, `table`, `ul`/`ol`/`li`), `a` (`http`/`https`/`mailto`; `_blank` forces `rel="noopener noreferrer"`), `img`, `video`, `audio`, `source`.
+- **Blocked & isolated:** `<script>`, `<style>`, `<svg>`, `<math>`, `<form>`, `<input>`, `<button>`, `<object>`, `<embed>`, `<template>`, `<base>`, `<meta>`, `<link>`, comments, `on*` handlers, `javascript:`/`data:` URLs, nested `srcdoc`/`sandbox`/`name`, and unsafe CSS (`url()`, `position: fixed`, `\`). Server-side `sanitize_embed_html` runs on save/read/admin, and `EmbedViewer.tsx` renders inside `<iframe sandbox srcdoc>` (without `allow-same-origin` or `allow-top-navigation`) + `script-src 'none'` CSP.

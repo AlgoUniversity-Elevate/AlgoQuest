@@ -5,6 +5,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from cohorts.models import Cohort, PricingPlan
+from curriculum.admin import HTMLEmbedInlineForm
+from curriculum.embed_sanitizer import sanitize_embed_html
 from curriculum.models import (
     HTMLEmbed,
     Lesson,
@@ -320,3 +322,23 @@ class CurriculumModelsAndViewsTests(APITestCase):
         )
         self.assertEqual(upvote_res.status_code, status.HTTP_200_OK)
         self.assertTrue(upvote_res.data["upvoted"])
+
+    def test_html_embed_sanitizes_malicious_payloads_on_save_and_read(self):
+        legit = HTMLEmbed.objects.create(lesson=self.lesson_preview, title="Loom", order=1, embed_html='<iframe src="https://www.loom.com/embed/abc123" allowfullscreen style="width: 100%;"></iframe>')
+        self.assertIn('src="https://www.loom.com/embed/abc123"', legit.embed_html)
+        malicious = HTMLEmbed.objects.create(
+            lesson=self.lesson_preview, title="Bad", order=2,
+            embed_html='<script>localStorage.getItem("auth_token")</script><svg onload="1"></svg><img src="https://example.com/ok.png" onerror="1"><iframe src="javascript:1" srcdoc="<script>1</script>" sandbox="allow-same-origin" onload="1"></iframe><a href="java&#x09;script:1" target="_blank">x</a><div style="position: fixed; background: u\\72l(https://evil.test/a)">hi</div><!-- c -->',
+        )
+        for bad in ("<script", "<svg", "onerror", "onload", "javascript:", "srcdoc", "allow-same-origin", "position: fixed", "\\72", "<!--"):
+            self.assertNotIn(bad, malicious.embed_html.lower())
+        HTMLEmbed.objects.filter(pk=malicious.pk).update(embed_html='<p>Safe</p><script>alert(1)</script>')
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get(reverse("lesson-detail", args=[self.cohort.slug, self.lesson_preview.id]))
+        served = {e["id"]: e["embedHtml"] for e in res.data["lesson"]["embeds"]}[malicious.id]
+        self.assertIn("<p>Safe</p>", served)
+        self.assertNotIn("<script", served.lower())
+
+    def test_html_embed_admin_form_and_blank_link_rel(self):
+        self.assertFalse(HTMLEmbedInlineForm(data={"lesson": self.lesson_preview.id, "title": "Bad", "embed_html": "<script>1</script>", "order": 1}).is_valid())
+        self.assertIn('rel="noopener noreferrer"', sanitize_embed_html('<a href="https://example.com" target="_blank">Docs</a>'))
