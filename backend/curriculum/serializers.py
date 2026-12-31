@@ -224,7 +224,7 @@ class VideoNoteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = VideoNote
-        fields = ('id', 'lessonId', 'lessonTitle', 'content', 'timestamp', 'createdAt')
+        fields = ('id', 'lessonId', 'lessonTitle', 'content', 'tags', 'timestamp', 'createdAt')
         read_only_fields = ('id', 'lessonId', 'lessonTitle', 'createdAt')
 
 

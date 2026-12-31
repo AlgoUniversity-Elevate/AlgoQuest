@@ -419,6 +419,7 @@ class VideoNote(models.Model):
         related_name='video_notes'
     )
     content = models.TextField()
+    tags = models.JSONField(default=list, blank=True)
     timestamp = models.FloatField(help_text="Video position in seconds, e.g. 142.3")
     created_at = models.DateTimeField(auto_now_add=True)
 

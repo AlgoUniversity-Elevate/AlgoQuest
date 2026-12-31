@@ -1073,13 +1073,28 @@ export const api = {
     });
   },
 
-  async createLessonNote(cohortSlug: string, lessonId: number, content: string, timestamp: number): Promise<{ note: VideoNote }> {
+  async createLessonNote(cohortSlug: string, lessonId: number, content: string, timestamp: number, tags: string[] = []): Promise<{ note: VideoNote }> {
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) throw new Error("Not authenticated");
     return apiFetch<{ note: VideoNote }>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}/notes`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ content, timestamp }),
+      body: JSON.stringify({ content, timestamp, tags }),
+    });
+  },
+
+  async updateLessonNote(
+    cohortSlug: string,
+    lessonId: number,
+    noteId: number,
+    updates: { content?: string; tags?: string[] },
+  ): Promise<{ note: VideoNote }> {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    if (!token) throw new Error("Not authenticated");
+    return apiFetch<{ note: VideoNote }>(`/api/curriculum/${cohortSlug}/lesson/${lessonId}/notes/${noteId}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(updates),
     });
   },
 
@@ -1375,6 +1390,7 @@ export interface VideoNote {
   lessonId: number;
   lessonTitle: string;
   content: string;
+  tags: string[];
   timestamp: number;
   createdAt: string;
 }
