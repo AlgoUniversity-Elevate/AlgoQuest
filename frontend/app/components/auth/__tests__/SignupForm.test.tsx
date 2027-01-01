@@ -158,4 +158,29 @@ describe("SignupForm", () => {
     await user.click(signInButton);
     expect(onSwitch).toHaveBeenCalledTimes(1);
   });
+
+  it("trims and lowercases email on signup without modifying password or other fields", async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    vi.mocked(api.signup).mockResolvedValue({ user: mockUser, token: "tok" });
+    render(<Wrapper><SignupForm onSuccess={onSuccess} /></Wrapper>);
+
+    await user.type(screen.getByPlaceholderText("John Doe"), " Ada Lovelace ");
+    await user.type(screen.getByPlaceholderText("you@example.com"), " Ada@School.com ");
+    await user.type(screen.getByPlaceholderText("9876543210"), "9876543210");
+    const passwordInputs = document.querySelectorAll("input[type='password']");
+    await user.type(passwordInputs[0], " MyPass!123 ");
+    await user.type(passwordInputs[1], " MyPass!123 ");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(api.signup).toHaveBeenCalledWith(
+      " Ada Lovelace ",
+      "ada@school.com",
+      "9876543210",
+      " MyPass!123 ",
+      "uuid-test",
+      "hash-test"
+    );
+  });
 });

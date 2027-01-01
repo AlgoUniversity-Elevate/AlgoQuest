@@ -71,7 +71,7 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "login", method: "password" });
     try {
-      await login(email, password);
+      await login(email.trim().toLowerCase(), password);
       toast.success("Welcome back!");
       onSuccess?.();
     } catch (err) {
@@ -88,12 +88,13 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
 
   const handleSendOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email || otpCooldown > 0) return;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || otpCooldown > 0) return;
     setIsLoading(true);
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "login", method: "otp_request" });
     try {
-      await requestOtp(email);
+      await requestOtp(normalizedEmail);
       toast.success("If an account exists with that email, a code has been sent.");
       setOtpSent(true);
       setOtpCooldown(OTP_RESEND_COOLDOWN_SECONDS);
@@ -110,7 +111,7 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "login", method: "otp_verify" });
     try {
-      await loginWithOtp(email, otpCode);
+      await loginWithOtp(email.trim().toLowerCase(), otpCode);
       toast.success("Welcome back!");
       onSuccess?.();
     } catch (err) {

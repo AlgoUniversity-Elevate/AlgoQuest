@@ -49,7 +49,7 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "signup" });
     try {
-      await signup(name, email, phone, password);
+      await signup(name, email.trim().toLowerCase(), phone, password);
       toast.success("Account created! Welcome aboard.");
       onSuccess?.();
     } catch (err) {

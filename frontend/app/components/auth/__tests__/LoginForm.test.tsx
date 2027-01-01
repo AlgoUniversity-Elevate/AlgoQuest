@@ -174,4 +174,44 @@ describe("LoginForm", () => {
     await user.click(screen.getByRole("button", { name: /sign up/i }));
     expect(onSwitch).toHaveBeenCalledTimes(1);
   });
+
+  it("trims and lowercases email on password login without modifying password", async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    vi.mocked(api.login).mockResolvedValue({
+      user: { id: "1", email: "ada@school.com", name: "Ada", phone: "", avatar: "" },
+      token: "tok",
+    });
+    render(<Wrapper><LoginForm onSuccess={onSuccess} /></Wrapper>);
+
+    await user.type(screen.getByPlaceholderText("you@example.com"), " Ada@School.com ");
+    await user.type(document.querySelector("input[type='password']")!, " MyPass!123 ");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(api.login).toHaveBeenCalledWith("ada@school.com", " MyPass!123 ", "uuid-123", "hash-abc");
+  });
+
+  it("trims and lowercases email for OTP request and verification", async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    vi.mocked(api.requestLoginOtp).mockResolvedValue({ message: "Code sent" });
+    vi.mocked(api.verifyLoginOtp).mockResolvedValue({
+      user: { id: "1", email: "ada@school.com", name: "Ada", phone: "", avatar: "" },
+      token: "tok",
+    });
+    render(<Wrapper><LoginForm onSuccess={onSuccess} /></Wrapper>);
+
+    await user.click(screen.getByRole("button", { name: /one-time code/i }));
+    await user.type(screen.getByPlaceholderText("you@example.com"), " Ada@School.com ");
+    await user.click(screen.getByRole("button", { name: /send code/i }));
+
+    await waitFor(() => expect(api.requestLoginOtp).toHaveBeenCalledWith("ada@school.com"));
+
+    await user.type(screen.getByPlaceholderText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: /verify & sign in/i }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(api.verifyLoginOtp).toHaveBeenCalledWith("ada@school.com", "123456", "uuid-123", "hash-abc");
+  });
 });
