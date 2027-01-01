@@ -254,6 +254,11 @@ function formatTimestamp(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/** Reads the `t` query param as seconds. Anything but a plain non-negative number is ignored. */
+function parseSeekParam(value: string | null): number | undefined {
+  return value !== null && /^\d+(\.\d+)?$/.test(value) ? Number(value) : undefined;
+}
+
 // Singleton promise so the YT API script is only injected once
 let ytApiPromise: Promise<void> | null = null;
 function loadYouTubeAPI(): Promise<void> {
@@ -279,7 +284,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   cohortSlug?: string;
   lessonId?: number;
   currentDuration?: number;
-}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration }, ref) {
+  /** Seconds to start from when the lesson was opened through a timestamp link. */
+  startAt?: number;
+}>(function VideoPlayer({ videoUrl, thumbnailUrl, cohortSlug, lessonId, currentDuration, startAt }, ref) {
   const { user } = useAuth();
   const youtubeVideoId = extractYouTubeId(videoUrl);
   const ytContainerRef  = useRef<HTMLDivElement>(null);
@@ -292,8 +299,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   const [ytEnded, setYtEnded] = useState(false);
   // Whether we are currently in fullscreen
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // Whether the user has clicked the thumbnail to start the player
-  const [started, setStarted] = useState(false);
+  // Whether the player has been started, by clicking the thumbnail or by a timestamp link
+  const [started, setStarted] = useState(startAt !== undefined);
   // Hides the black iframe until the player signals it's ready
   const [ytReady, setYtReady] = useState(false);
 
@@ -327,7 +334,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
   }, []);
 
   // ── YouTube player lifecycle ──────────────────────────────────────────────
-  // Only initialize the player after the user clicks the thumbnail.
+  // Only initialize the player after the user clicks the thumbnail
+  // (or opens a timestamp link, which skips the thumbnail).
   // This avoids an immediate iframe load and preserves the custom thumbnail.
   useEffect(() => {
     if (!youtubeVideoId || !started || !ytContainerRef.current) return;
@@ -355,6 +363,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         events: {
           onReady: (event: any) => {
             setYtReady(true);
+            if (startAt !== undefined) event.target?.seekTo?.(startAt, true);
             const duration = event.target?.getDuration?.() ?? 0;
             if (duration > 0 && cohortSlug && lessonId && Math.abs(duration - (currentDuration ?? 0)) > 5) {
               api.syncVideoDuration(cohortSlug, lessonId, Math.round(duration)).catch(() => {});
@@ -385,7 +394,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
     }, [youtubeVideoId, started]);
   // Reset player state when the video changes (user navigates to another lesson)
   useEffect(() => {
-    setStarted(false);
+    setStarted(startAt !== undefined);
     setYtEnded(false);
   }, [youtubeVideoId]);
 
@@ -538,6 +547,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, {
         disablePictureInPicture
         className="w-full h-full"
         onContextMenu={blockContextMenu}
+        onLoadedMetadata={(e) => {
+          if (startAt !== undefined) e.currentTarget.currentTime = startAt;
+        }}
       />
       {/* Canvas watermark — survives CSS hiding & DOM removal */}
       <WatermarkOverlay
@@ -1877,6 +1889,7 @@ function LessonContent({
   isBookmarked,
   onToggleBookmark,
   focusMode = false,
+  startAt,
 }: {
   lesson: CurriculumLesson;
   cohortSlug: string;
@@ -1884,6 +1897,7 @@ function LessonContent({
   isBookmarked?: boolean;
   onToggleBookmark?: (lessonId: number, e: React.MouseEvent) => void;
   focusMode?: boolean;
+  startAt?: number;
 }) {
   const showVideo = !!lesson.video;
   const showNotes = !!(lesson.notes && lesson.notes.length > 0);
@@ -2002,6 +2016,7 @@ function LessonContent({
             cohortSlug={cohortSlug}
             lessonId={lesson.id}
             currentDuration={lesson.estimatedDurationSeconds}
+            startAt={startAt}
           />
 
           {/* Meta row, inline note form, and notes panel — fade out together as one group */}
@@ -2333,6 +2348,13 @@ export default function CurriculumPage() {
   };
 
   const lessonIdParam = searchParams.get("lesson");
+  // Captured once on mount: loadLesson rewrites the URL and drops `t`.
+  // Cleared when the user moves on, so coming back doesn't seek again.
+  const [linkedSeek, setLinkedSeek] = useState(() => ({
+    lessonId: Number(lessonIdParam),
+    seconds: parseSeekParam(searchParams.get("t")),
+  }));
+  const clearLinkedSeek = () => setLinkedSeek((prev) => ({ ...prev, seconds: undefined }));
 
   // Redirect unauthenticated users to signin, preserving destination
   useEffect(() => {
@@ -2433,6 +2455,7 @@ export default function CurriculumPage() {
 
   const handleSelectLesson = (lessonId: number) => {
     if (!slug) return;
+    if (lessonId !== linkedSeek.lessonId) clearLinkedSeek();
     loadLesson(slug, lessonId);
     setActiveView("lesson");
   };
@@ -2603,7 +2626,10 @@ export default function CurriculumPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveView("roadmap")}
+                    onClick={() => {
+                      clearLinkedSeek();
+                      setActiveView("roadmap");
+                    }}
                     className={`${viewTabBase} ${activeView === "roadmap" ? viewTabActive : viewTabInactive}`}
                   >
                     <MapIcon className="w-4 h-4 shrink-0" />
@@ -2738,6 +2764,7 @@ export default function CurriculumPage() {
                     isBookmarked={bookmarkedLessonIds.has(currentLesson.id)}
                     onToggleBookmark={handleToggleBookmark}
                     focusMode={focusMode}
+                    startAt={currentLesson.id === linkedSeek.lessonId ? linkedSeek.seconds : undefined}
                   />
                 </div>
               ) : lessonLoading ? (
