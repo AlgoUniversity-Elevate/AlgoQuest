@@ -107,16 +107,31 @@ The full `pytest` run in CI and locally collects both `tests/` and each app's
 `backend/coverage.xml`. Use `--no-cov` for targeted runs so the full-suite
 minimum does not apply to a subset.
 
-The minimum in `backend/pytest.ini` is a floor. Raise it when the full suite
+The 61% minimum in `backend/pytest.ini` was checked with Python 3.13 and
+PostgreSQL 16, matching CI, and with Python 3.12 and SQLite. Raise it when the full suite
 reliably clears the next percentage point. Check individual apps from `backend/`
 after a full run with `coverage report --rcfile=pytest.ini --include='enrollments/*'`.
 Replace `enrollments` with `users` or `devices` for the other critical paths.
 
-`codecov.yml` compares project coverage to the base commit with zero tolerance
+In GitHub Actions, `tests/conftest.py` writes a table to the job summary and
+fails the job if coverage drops below 64% for users, 83% for devices or 90%
+for enrollments. These are independent floors, so gains in one app cannot
+hide a drop below another app's minimum. Raise the first two toward 90%.
+To exercise the same check locally, set `GITHUB_STEP_SUMMARY` to the path
+of a writable Markdown file when running the full suite.
+
+Once report uploads are enabled, `codecov.yml` compares project coverage to the base commit with zero tolerance
 for decreases. It sets 90% targets for changed code and each critical app.
 There is no payments app in this repository. These checks and PR comments
 require maintainers to enable Codecov and upload `backend/coverage.xml` from
-both main and PR builds. The pytest floor works without that integration.
+both main and PR builds. The pytest checks work without that integration.
+
+For maintainers enabling uploads, the Codecov action runs from the repository
+root, even though the pytest step runs in `backend/`. After the pytest step,
+select `backend/coverage.xml` explicitly with the action's `files` input and
+set `disable_search: true`. Configure authentication in the project's CI
+settings according to Codecov's public repository policy. Verify a report
+on main before relying on PR comparisons. Do not expose secrets to fork builds.
 
 Configured in `backend/pytest.ini`:
 * **Included**: All backend apps (`users`, `cohorts`, `curriculum`, `enrollments`, `progress`, `devices`, `security`, etc.).
