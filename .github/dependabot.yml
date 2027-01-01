@@ -1,14 +1,21 @@
+---
 version: 2
 updates:
-  - package-ecosystem: pip
-    directory: /backend
-    schedule: { interval: weekly }
-  - package-ecosystem: npm
-    directory: /frontend
-    schedule: { interval: weekly }
-  - package-ecosystem: npm
-    directory: /testing/e2e
-    schedule: { interval: weekly }
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: weekly }
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
