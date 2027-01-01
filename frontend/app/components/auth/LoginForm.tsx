@@ -71,7 +71,8 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
 
     track(AnalyticsEvent.AUTH_SUBMITTED, { flow: "login", method: "password" });
     try {
-      await login(email, password);
+      const normalizedEmail = email.trim().toLowerCase();
+       await login(normalizedEmail, password);
       toast.success("Welcome back!");
       onSuccess?.();
     } catch (err) {
