@@ -130,6 +130,11 @@ export default function CtfEventPage() {
   const loadBoard = useCallback(() => { api.getCtfScoreboard(slug).then(setBoard).catch(() => {}); }, [slug]);
 
   useEffect(() => { if (!authLoading) loadDetail(); }, [authLoading, isAuthenticated, loadDetail]);
+useEffect(() => {
+  if (detail?.event.title) {
+    document.title = `${detail.event.title} | CTF | AlgoUniversity`;
+  }
+}, [detail?.event.title]);
   useEffect(() => { if (!authLoading) loadChallenges(); }, [authLoading, loadChallenges, team?.id]);
   useEffect(() => {
     if (tab !== "scoreboard") return;
