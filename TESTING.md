@@ -79,14 +79,14 @@ From the `backend/` directory:
   ```
 * **Run a specific test suite file**:
   ```bash
-  pytest tests/test_users_auth.py
-  pytest tests/test_cohorts_curriculum.py
-  pytest tests/test_enrollments_progress.py
-  pytest tests/test_devices_security.py
+  pytest --no-cov tests/test_users_auth.py
+  pytest --no-cov tests/test_cohorts_curriculum.py
+  pytest --no-cov tests/test_enrollments_progress.py
+  pytest --no-cov tests/test_devices_security.py
   ```
 * **Run with coverage reporting**:
   ```bash
-  pytest --cov=. --cov-report=term
+  pytest --cov-report=term-missing
   ```
 
 ---
@@ -102,12 +102,28 @@ Configured in `frontend/vitest.config.ts`:
   * Third-party wrappers with external API side-effects (`app/lib/analytics.ts`, `app/lib/device.ts`).
 
 ### Backend Coverage
+The full `pytest` run in CI and locally collects both `tests/` and each app's
+`tests.py`. It prints combined statement and branch coverage and writes
+`backend/coverage.xml`. Use `--no-cov` for targeted runs so the full-suite
+minimum does not apply to a subset.
+
+The minimum in `backend/pytest.ini` is a floor. Raise it when the full suite
+reliably clears the next percentage point. Check individual apps from `backend/`
+after a full run with `coverage report --rcfile=pytest.ini --include='enrollments/*'`.
+Replace `enrollments` with `users` or `devices` for the other critical paths.
+
+`codecov.yml` compares project coverage to the base commit with zero tolerance
+for decreases. It sets 90% targets for changed code and each critical app.
+There is no payments app in this repository. These checks and PR comments
+require maintainers to enable Codecov and upload `backend/coverage.xml` from
+both main and PR builds. The pytest floor works without that integration.
+
 Configured in `backend/pytest.ini`:
 * **Included**: All backend apps (`users`, `cohorts`, `curriculum`, `enrollments`, `progress`, `devices`, `security`, etc.).
 * **Excluded**:
   * Virtual environment directories (`*/venv/*`).
   * Database migrations (`*/migrations/*`).
-  * Test suites (`*/tests/*`).
+  * Test suites (`*/tests/*` and `*/tests.py`).
   * Entry scripts (`manage.py`, `config/asgi.py`, `config/wsgi.py`).
 
 ---

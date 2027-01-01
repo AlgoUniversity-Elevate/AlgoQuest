@@ -4,6 +4,8 @@
 
 # AlgoQuest by AlgoUniversity YC S21
 
+[![Backend coverage floor 61%](https://img.shields.io/badge/backend_coverage_floor-61%25-blue)](TESTING.md#backend-coverage)
+
 An open-source, cohort-based learning platform (LMS). Browse programs, enroll, follow a curriculum with lessons, notes and quizzes, and track progress on a dashboard. Includes AI-generated flashcards and quizzes, a capture-the-flag arena and device-bound logins.
 
 > **Note:** All landing-page content (mentors, testimonials, stats, FAQs) in the seed data is **fake sample content**. Replace it, and the logos and branding, with your own before deploying. See [TRADEMARKS.md](TRADEMARKS.md).
