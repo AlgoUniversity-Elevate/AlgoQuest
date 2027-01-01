@@ -31,7 +31,13 @@ describe("Button", () => {
     render(<Button loading>Loading</Button>);
     const btn = screen.getByRole("button");
     expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("aria-busy", "true");
     expect(screen.getByTestId("loader-icon")).toBeInTheDocument();
+  });
+
+  it("does not expose busy state when not loading", () => {
+    render(<Button>Ready</Button>);
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-busy");
   });
 
   it("does not call onClick when disabled", async () => {
