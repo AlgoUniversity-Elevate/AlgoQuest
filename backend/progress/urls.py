@@ -11,4 +11,5 @@ urlpatterns = [
     path('/recent-lessons', views.recent_lessons_view, name='recent-lessons'),
     path('/lesson/<int:lesson_id>/bookmark', views.toggle_bookmark, name='toggle-bookmark'),
     path('/bookmarks', views.list_bookmarks, name='list-bookmarks'),
+    path('/weekly-summary', views.weekly_learning_summary, name='weekly-learning-summary'),
 ]

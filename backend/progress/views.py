@@ -966,3 +966,69 @@ def toggle_bookmark(request, lesson_id):
 
     track(events.LESSON_BOOKMARK_TOGGLED, user=request.user, request=request, properties={'lesson_id': lesson.id, 'is_bookmarked': is_bookmarked})
     return Response({'isBookmarked': is_bookmarked})
+
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def weekly_learning_summary(request):
+    """
+    GET /api/progress/weekly-summary
+
+    Returns the current week's learning summary (Monday to today).
+    """
+    today = timezone.localdate()
+
+    week_start = today - timedelta(days=today.weekday())
+    week_end = today + timedelta(days=1)
+
+    user = request.user
+
+    lessons_completed = LessonProgress.objects.filter(
+        user=user,
+        completed=True,
+        completed_at__date__gte=week_start,
+        completed_at__date__lt=week_end,
+    ).count()
+
+    quizzes_attempted = MCQAttempt.objects.filter(
+        user=user,
+        attempted_at__date__gte=week_start,
+        attempted_at__date__lt=week_end,
+    ).count()
+
+    streak = UserStreak.objects.filter(user=user).first()
+
+    return Response({
+        'weekStart': week_start.isoformat(),
+        'weekEnd': (week_end - timedelta(days=1)).isoformat(),
+        'lessonsCompleted': lessons_completed,
+        'quizzesAttempted': quizzes_attempted,
+        'currentStreak': (
+            streak.current_streak
+            if streak and streak.last_active_date
+            and streak.last_active_date >= today - timedelta(days=1)
+            else 0
+        ),
+
+        # These metrics need reliable tracking before they can be reported.
+        'studyTimeMinutes': None,
+        'assignmentsSubmitted': None,
+
+        'lastWeekLessonsCompleted': LessonProgress.objects.filter(
+            user=user,
+            completed=True,
+            completed_at__date__gte=week_start - timedelta(days=7),
+            completed_at__date__lt=week_start,
+        ).count(),
+        'achievements': [
+            label for earned, label in [
+                (lessons_completed >= 1, 'First lesson of the week'),
+                (lessons_completed >= 5, '5 lessons this week'),
+                (quizzes_attempted >= 3, '3 quiz attempts'),
+            ] if earned
+        ],
+    })
+
+
+
