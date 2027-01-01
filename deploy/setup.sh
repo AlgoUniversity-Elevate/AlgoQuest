@@ -77,8 +77,12 @@ apt install -y build-essential libpq-dev git curl
 log "Setting up application directory..."
 mkdir -p $APP_DIR
 mkdir -p $APP_DIR/logs
-mkdir -p $APP_DIR/certs
 chown -R $APP_USER:$APP_USER $APP_DIR
+
+# Create root-only directory for manual TLS certs (certbot uses /etc/letsencrypt)
+mkdir -p /etc/ssl/algoquest
+chown root:root /etc/ssl/algoquest
+chmod 700 /etc/ssl/algoquest
 
 # ===================
 # Configure Firewall
@@ -97,7 +101,10 @@ echo "Next steps:"
 echo "  1. Clone repository:"
 echo "     cd $APP_DIR && git clone https://github.com/V4T54L/AlgoQuest-LMS.git ."
 echo ""
-echo "  2. Upload SSL certificates to $APP_DIR/certs/"
+echo "  2. Provision TLS certificates with Certbot (recommended):"
+echo "     sudo apt install -y certbot python3-certbot-nginx"
+echo "     sudo certbot certonly --nginx -d your-domain.com"
+echo "     (Or place manual certs in /etc/ssl/algoquest/ with chmod 600 on privkey.pem)"
 echo ""
 echo "  3. Create environment files:"
 echo "     cp deploy/.env.backend.example .env.backend"
