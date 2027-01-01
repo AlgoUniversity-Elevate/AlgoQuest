@@ -13,7 +13,7 @@ python-dotenv==1.2.2
 requests==2.34.2
 sqlparse==0.6.1
 urllib3==2.8.1
-gunicorn==23.0.0
+gunicorn==27.0.1
 
 mutagen==1.48.1
 yt-dlp==2026.7.4
