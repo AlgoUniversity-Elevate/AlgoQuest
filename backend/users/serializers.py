@@ -28,7 +28,7 @@ class SignupSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
     phone = serializers.CharField(max_length=15, required=False, allow_blank=True)
-    password = serializers.CharField(min_length=6, write_only=True)
+    password = serializers.CharField(min_length=8, write_only=True)
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
