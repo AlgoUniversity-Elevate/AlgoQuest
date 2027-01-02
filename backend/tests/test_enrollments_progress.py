@@ -1,4 +1,3 @@
-import datetime
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.urls import reverse
@@ -103,6 +102,39 @@ class EnrollmentModelAndViewsTests(APITestCase):
         }, format="json")
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(Enrollment.objects.filter(user=self.user, cohort=self.cohort).exists())
+
+    def test_check_enrollment_requires_cohort_and_hides_anonymous_membership(self):
+        url = reverse("enrollment-check")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.get(url, {"cohortId": self.cohort.slug})
+        self.assertEqual(response.data, {"enrolled": False, "authenticated": False})
+
+    def test_check_enrollment_by_id_and_slug(self):
+        self.client.force_authenticate(user=self.user)
+        url = reverse("enrollment-check")
+        for key in ("missing", self.cohort.slug):
+            response = self.client.get(url, {"cohortId": key})
+            self.assertEqual(response.data, {"enrolled": False, "authenticated": True})
+
+        payload = {"cohortId": str(self.cohort.id), "cohortSlug": self.cohort.slug}
+        created = self.client.post(reverse("enrollments"), payload, format="json")
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        for key in (self.cohort.slug, self.cohort.id):
+            response = self.client.get(url, {"cohortId": key})
+            self.assertTrue(response.data["authenticated"])
+            self.assertTrue(response.data["enrolled"])
+            self.assertEqual(response.data["enrollment"], created.data["enrollment"])
+
+        duplicate = self.client.post(reverse("enrollments"), payload, format="json")
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.cohort.refresh_from_db()
+        self.assertEqual(self.cohort.enrolled_count, 1)
+
+    def test_invalid_enrollment_does_not_create_a_record(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(reverse("enrollments"), {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Enrollment.objects.filter(user=self.user).exists())
 
     def test_enrollments_view_requires_authentication(self):
         res = self.client.get(reverse("enrollments"))

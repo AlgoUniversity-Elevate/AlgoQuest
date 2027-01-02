@@ -37,6 +37,7 @@ class TrackTests(TestCase):
         with patch('analytics.client.posthog.capture', side_effect=RuntimeError('boom')):
             client.track(events.LOGIN_FAILED)  # must not raise
 
+    @override_settings(POSTHOG_IDENTIFY_PII=True)
     def test_identify_omits_phone_and_respects_pii_flag(self):
         user = User.objects.create_user('u2', 'u2@example.com', 'pw', phone='9999999999')
         with patch('analytics.client.posthog.set') as st:
