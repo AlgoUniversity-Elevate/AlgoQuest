@@ -133,7 +133,7 @@ class LessonSerializer(serializers.ModelSerializer):
         return NotesSerializer(obj.notes.all(), many=True, context=self.context).data
 
     def get_mcqs(self, obj):
-        return MCQWithAnswerSerializer(obj.mcqs.all(), many=True, context=self.context).data
+        return MCQSerializer(obj.mcqs.all(), many=True, context=self.context).data
 
     def get_embeds(self, obj):
         return HTMLEmbedSerializer(obj.embeds.all(), many=True, context=self.context).data
