@@ -114,7 +114,7 @@ describe("SignupForm", () => {
     );
   });
 
-  it("shows error when password is less than 6 characters", async () => {
+  it("shows error when password is less than 8 characters", async () => {
     const user = userEvent.setup();
     render(<Wrapper><SignupForm /></Wrapper>);
 
@@ -127,7 +127,7 @@ describe("SignupForm", () => {
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     await waitFor(() =>
-      expect(screen.getByText(/at least 6 characters/i)).toBeInTheDocument()
+      expect(screen.getByText(/at least 8 characters/i)).toBeInTheDocument()
     );
   });
 

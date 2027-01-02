@@ -290,8 +290,8 @@ def reset_password_view(request):
     if not reset_token.is_valid():
         return Response({'error': 'Invalid or expired reset link.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if len(password) < 6:
-        return Response({'error': 'Password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(password) < 8:
+        return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
 
     user = reset_token.user
     user.set_password(password)
@@ -684,8 +684,8 @@ def password_reset_set_password_view(request):
     if not otp_record.is_reset_session_valid():
         return Response({'error': 'Invalid or expired reset session.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if len(password) < 6:
-        return Response({'error': 'Password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(password) < 8:
+        return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
 
     if password != confirm_password:
         return Response({'error': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
